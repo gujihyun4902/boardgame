@@ -11,6 +11,7 @@ import * as chat from './chat.js';
 let ui = null;          // main.js가 넘겨주는 화면 도구
 let match = null;       // 지금 하는 판
 let lobby = null;       // 지금 있는 방(시작 전)
+let keepChat = false;   // 같은 멤버로 다시 하기: 다음 대기실에서 대화를 이어 가요
 const $ = (id) => document.getElementById(id);
 const FACES = ['#ff7a59', '#5b7cff', '#4fcfa6', '#f6a821', '#b892ff', '#ff6f91'];
 const ROOM_KEY = 'bg_room';
@@ -147,7 +148,8 @@ async function showLobby(g, room) {
     room: (r) => { if (lobby !== L || !r) return; L.room = r; if (r.status === 'play') { closeLobby(); playRoom(g, r); } else draw(); },
     ready: loadSeats,
   });
-  if (lobby === L) chat.chatJoin(room.code, ui.getNick(), (m) => L.stop.chat(m));
+  if (lobby === L) chat.chatJoin(room.code, ui.getNick(), (m) => L.stop.chat(m), keepChat);
+  keepChat = false;
   // 듣기 시작하기 전에 시작됐을 수도 있어요
   const fresh = await net.getRoom(room.code).catch(() => null);
   if (fresh && fresh.status === 'play' && lobby === L) { closeLobby(); playRoom(g, fresh); }
@@ -160,7 +162,7 @@ async function playRoom(g, room) {
   const names = [...seats.map((s) => s.name), ...Array.from({ length: room.bots }, (_, i) => '데구리 ' + (i + 1))];
   const bots = names.map((_, i) => i >= seats.length);
   const me = seats.findIndex((s) => s.client === net.clientId());
-  startMatch(g, { names, bots, me, seed: room.seed, net: room.code, humans: seats.length });
+  startMatch(g, { names, bots, me, seed: room.seed, net: room.code, humans: seats.length, host: room.host === net.clientId(), roomBots: room.bots });
 }
 
 // ---------- 한 판 ----------
@@ -227,6 +229,7 @@ async function startMatch(g, opt) {
   if (opt.net) {
     M.stop = await net.listen(opt.net, {
       chat: chat.chatReceive,
+      again: (msg) => { if (M.alive && msg && /^\d{4}$/.test(msg.code)) { ui.toast(`${msg.by || '방장'}이(가) 새 판을 열었어요!`); goAgain(M, msg.code); } },
       move: (m) => ingest(M, [m]),
       reconnect: () => refetch(M),
       room: (r) => { if (r && r.status === 'done' && M.alive) refetch(M); },
@@ -335,15 +338,61 @@ function finish(M, res) {
   if (M.net) { forgetRoom(); net.updateRoom(M.net, { status: 'done' }).catch(() => {}); }
   sound.play(win ? 'win' : 'lose');
   const order = M.names.map((nm, i) => i).sort((a, b) => (res.scores ? res.scores[b] - res.scores[a] : 0));
-  later(M, 900, () => {
+  $('timer').textContent = '결과';
+  M.showResult = () => {
     ui.openDialog(`<div class="art">${kit.mascot(6, win ? 'wow' : 'sad')}</div>
       <h2>${win ? '이겼다!' : M.me < 0 ? '끝났어!' : '아쉬워!'}</h2>
       <ol class="rank-list">${order.map((i) => `<li${res.winners.includes(i) ? ' class="win"' : ''}><span>${ui.esc(M.names[i])}${i === M.me ? ' (나)' : ''}</span><b>${res.scores ? ui.esc(g.score && g.score.format ? g.score.format(res.scores[i]) : res.scores[i]) : ''}</b></li>`).join('')}</ol>
       <p class="small">${M.net ? (win ? '순위표에 올렸어요' : '이긴 사람만 순위표에 올라가요') : '연습 판은 순위표에 안 올라가요'}</p>
-      <div class="btns"><button class="pb btn" data-x>판 보기</button><button class="pb btn main" data-home>목록으로</button></div>`);
+      <div class="btns"><button class="pb btn main" data-again style="flex-basis:100%">${!M.net ? '한 판 더' : M.host ? '같은 멤버로 다시 하기' : '방장이 다시 열면 같이 가요'}</button></div>
+      <div class="btns"><button class="pb btn" data-x>판 보기</button><button class="pb btn" data-home>목록으로</button></div>`);
     $('dlg').querySelector('[data-x]').onclick = ui.closeDialog;
     $('dlg').querySelector('[data-home]').onclick = () => { ui.closeDialog(); stopMatch(); ui.showHome(); };
-  });
+    const again = $('dlg').querySelector('[data-again]');
+    if (M.net && !M.host) again.disabled = true;
+    again.onclick = () => playAgain(M);
+  };
+  later(M, 900, M.showResult);
+}
+
+// 같은 멤버로 다시 하기. 연습은 바로 새 판, 방은 방장이 새 방을 만들고 모두에게 알려서 같이 대기실로 가요
+async function playAgain(M) {
+  if (!M.net) {
+    ui.closeDialog();
+    return startMatch(M.g, { names: M.names, bots: M.bots, me: M.me, seed: Math.floor(Math.random() * 2 ** 31), net: null });
+  }
+  if (!M.host || M.againBusy) return;
+  M.againBusy = true;
+  try {
+    const code = await net.createRoom(M.g.id, ui.getNick());
+    if (M.roomBots) await net.updateRoom(code, { bots: Math.min(M.roomBots, M.g.players.max - 1) });
+    try { await M.stop.again({ code, by: ui.getNick() }); } catch {}
+    goAgain(M, code);
+  } catch (e) { ui.toast(e.message); M.againBusy = false; }
+}
+function goAgain(M, code) {
+  if (M.going) return;
+  M.going = true;
+  keepChat = true;
+  ui.closeDialog();
+  stopMatchKeepChat();
+  enterRoom(M.g, code);
+}
+// 판을 닫되 대화는 남겨요 (다음 대기실에서 이어 가요)
+function stopMatchKeepChat() {
+  if (!match) return;
+  match.alive = false;
+  match.timers.forEach(clearTimeout);
+  if (match.stop) match.stop();
+  try { match.handle && match.handle.dispose && match.handle.dispose(); } catch {}
+  match = null;
+  chat.chatPause();
+}
+
+// 머리글 '규칙/결과' 버튼: 끝난 판이면 결과 창을 다시 열어요
+export function timerClick() {
+  if (match && match.done && match.showResult) { match.showResult(); return true; }
+  return false;
 }
 
 // 시험용(?test): 지금 판 상태 보기

@@ -12,14 +12,16 @@ const chat = { code: null, me: '', send: null, msgs: [], unread: 0, panels: new 
 const colorOf = (name) => { let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return FACES[h % FACES.length]; };
 
 // 방에 들어갈 때(방 화면, 게임 화면 모두). 같은 방이면 대화가 이어져요
-export function chatJoin(code, myName, sendFn) {
-  if (chat.code !== code) { chat.msgs = [{ sys: true, t: '대화는 저장되지 않아요 · 지금 방에 있는 사람만 봐요' }]; chat.unread = 0; }
+// keep: 방 번호가 바뀌어도 대화를 이어 가요(같은 멤버로 다시 하기)
+export function chatJoin(code, myName, sendFn, keep = false) {
+  if (chat.code !== code && !(keep && chat.code)) { chat.msgs = [{ sys: true, t: '대화는 저장되지 않아요 · 지금 방에 있는 사람만 봐요' }]; chat.unread = 0; }
   chat.code = code; chat.me = myName; chat.send = sendFn;
   renderAll();
 }
 // 방 연결이 바뀌는 동안(방 화면 → 게임 화면) 잠깐 보낼 곳이 없어요
 export function chatPause() { chat.send = null; }
 // 방을 아주 나갈 때
+export const chatCode = () => chat.code;
 export function chatLeave() {
   chat.code = null; chat.send = null; chat.msgs = []; chat.unread = 0; chat.panels.clear();
   closeSheet(); hideBubble(); renderAll();
