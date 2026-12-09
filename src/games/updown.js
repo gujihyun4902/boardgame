@@ -48,8 +48,10 @@ function heat(n) {
 }
 const face = (n, cls = '', style = '', attr = '') =>
   `<div class="uk-cf ${cls}" style="--h:${heat(n)};${style}"${attr}><i class="tl">${n}</i><b>${n}</b><i class="br">${n}</i></div>`;
-// 스티커 이모티콘: ❌ 건드리지 마 · ⭕ 써도 돼 · 🙏 부탁해 · 😱 헉 · 👍 좋아
-const EMO = ['❌', '⭕', '🙏', '😱', '👍'];
+// 스티커 이모티콘: ❌ 건드리지 마 · ⭕ 써도 돼 · ✋ 멈춰 · 🙏 부탁해 · 😱 헉 · 😭 눈물 · 💀 망했다 · 👍 좋아
+// 번호는 친구 폰과 주고받는 값이라 새 이모티콘은 뒤에 붙이고, 쟁반 순서는 TRAY로 정해요
+const EMO = ['❌', '⭕', '🙏', '😱', '👍', '✋', '😭', '💀'];
+const TRAY = [0, 1, 5, 2, 3, 6, 7, 4];
 const grade = (left) => (left === 0 ? '완벽해!' : left <= 10 ? '대단해!' : left <= 20 ? '잘했어!' : left <= 35 ? '괜찮았어' : '다음엔 더 잘할 수 있어');
 
 // 바깥 화면 색 (게임 화면에 있는 동안만, 나가면 엔진이 되돌려요)
@@ -92,10 +94,9 @@ const CSS = `
 .uk-tag.back{background:#c0392b;color:#fff;top:-32px;text-align:center;line-height:1.05;padding:4px 8px 5px}
 .uk-tag small{display:block;font-size:10px;font-weight:700;opacity:.92}
 /* 스티커 쟁반과 찍힌 스티커 (1초 뒤에 사라져요) */
-.uk-tray{flex:none;display:flex;align-items:center;gap:4px;padding:5px 6px;margin:0 2px;border-radius:30px;background:rgba(0,0,0,.22);box-shadow:inset 0 2px 6px rgba(0,0,0,.35)}
+.uk-tray{flex:none;display:flex;align-items:center;gap:2px;padding:4px 5px;margin:0 2px;border-radius:30px;background:rgba(0,0,0,.22);box-shadow:inset 0 2px 6px rgba(0,0,0,.35)}
 .uk-tray[hidden]{display:none}
-.uk-tray small{flex:none;font-size:11.5px;font-weight:800;color:rgba(255,243,223,.75);padding:0 4px 0 6px}
-.uk-desk .uk-tray button{flex:1;min-width:0;height:44px;border:0;border-radius:22px;background:transparent;padding:0;font-size:26px;line-height:1;
+.uk-desk .uk-tray button{flex:1;min-width:0;height:44px;border:0;border-radius:22px;background:transparent;padding:0;font-size:24px;line-height:1;
   font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;transition:transform .08s}
 .uk-desk .uk-tray button.on{background:rgba(255,243,223,.92);transform:translateY(-3px);box-shadow:0 0 0 3px #c0392b,0 6px 12px rgba(0,0,0,.4)}
 .uk-tray.hint{animation:ukhint .7s}
@@ -147,7 +148,7 @@ export default {
     '▲ 오름 더미 두 개(1부터)에는 더 큰 수만, ▼ 내림 더미 두 개(100부터)에는 더 작은 수만 낼 수 있어요.',
     '딱 10 차이 나는 카드는 거꾸로 낼 수 있어요(되돌리기). 오름 더미 44 위에 34, 내림 더미 52 위에 62처럼요.',
     '내 차례에는 2장 이상 내요(덱이 다 떨어지면 1장 이상). 다 냈으면 "차례 끝"을 눌러 손패를 다시 채워요.',
-    '숫자는 말하면 안 돼요! 대신 스티커(❌ 건드리지 마 · ⭕ 써도 돼 · 🙏 · 😱 · 👍)를 골라 더미를 막 눌러요. 누를 때마다 찍히고 1초 뒤에 사라져요.',
+    '숫자는 말하면 안 돼요! 대신 스티커(❌ 건드리지 마 · ⭕ 써도 돼 · ✋ 멈춰 · 🙏 · 😱 · 😭 · 💀 · 👍)를 골라 더미나 빈 곳을 막 눌러요. 누를 때마다 찍히고 1초 뒤에 사라져요.',
     '98장을 다 내면 다 같이 이겨요. 차례인 사람이 낼 카드가 없으면 거기서 져요. 남은 카드(덱+손패)가 적을수록 아깝게 진 거예요.',
   ],
   score: { label: '남은 카드', order: 'low', format: (v) => '남은 ' + v + '장' },
@@ -222,7 +223,7 @@ export default {
     ctx.board.innerHTML = `<style>${CSS}</style><div class="uk-desk">
       <div class="uk-msg"><div class="m"></div><div><b></b><span></span></div></div>
       <div class="uk-piles"></div><div class="uk-space"></div>
-      <div class="uk-tray"${ctx.me < 0 ? ' hidden' : ''}><small>스티커</small>${EMO.map((e, k) => `<button data-a="emo" data-e="${k}">${e}</button>`).join('')}</div>
+      <div class="uk-tray"${ctx.me < 0 ? ' hidden' : ''}>${TRAY.map((k) => `<button data-a="emo" data-e="${k}">${EMO[k]}</button>`).join('')}</div>
       <div class="uk-mid"></div><div class="uk-fan"></div><div class="uk-stk"></div></div>`;
     const desk = ctx.board.querySelector('.uk-desk');
     const $ = (sel) => desk.querySelector(sel);
@@ -232,13 +233,14 @@ export default {
     const tilt = [-1.5, 1, -0.5, 1.8];
 
     desk.addEventListener('click', (e) => {
+      if (!S) return;
       const el = e.target.closest('[data-a]');
-      if (!el || !S) return;
-      const a = el.dataset.a;
+      const a = el ? el.dataset.a : '';
       if (a === 'emo') { setEmo(emo === +el.dataset.e ? -1 : +el.dataset.e); if (emo >= 0 && sel != null) { sel = null; paint(); } }
       else if (a === 'card') { setEmo(-1); pick(+el.dataset.c); }
-      else if (a === 'pile') tapPile(+el.dataset.i, e);
       else if (a === 'end') { sel = null; ctx.send({ t: 'e' }); }
+      else if (emo >= 0 && me >= 0) { if (!e.target.closest('.uk-tray')) stampAt(e); } // 스티커는 더미든 빈 곳이든 찍혀요
+      else if (a === 'pile') tapPile(+el.dataset.i);
     });
     const ro = new ResizeObserver(() => { if (S) paint(); });
     ro.observe(desk);
@@ -254,15 +256,17 @@ export default {
       ctx.sound('tap');
       paint();
     }
-    async function tapPile(i, e) {
-      if (emo >= 0 && me >= 0) { // 스티커: 누른 자리에 한 장 찍고 친구 폰에도 보내요
-        const r = e.target.closest('.uk-pile').getBoundingClientRect();
-        const at = (v, a, b) => Math.max(8, Math.min(92, Math.round(((v - a) / b) * 100)));
-        const x = at(e.clientX, r.left, r.width), y = at(e.clientY, r.top, r.height);
-        stick(me, i, emo, x, y);
-        share(i, emo, x, y);
-        return;
-      }
+    // 스티커: 누른 자리에 한 장 찍고 친구 폰에도 보내요. 더미 위면 그 더미 기준(i 0~3), 아니면 책상 기준(i 4)
+    function stampAt(e) {
+      const pile = e.target.closest('.uk-pile');
+      const i = pile ? +pile.dataset.i : 4, m = pile ? 8 : 3;
+      const r = (pile || desk).getBoundingClientRect();
+      const at = (v, a, b) => Math.max(m, Math.min(100 - m, Math.round(((v - a) / b) * 100)));
+      const x = at(e.clientX, r.left, r.width), y = at(e.clientY, r.top, r.height);
+      stick(me, i, emo, x, y);
+      share(i, emo, x, y);
+    }
+    async function tapPile(i) {
       if (S.over) return;
       if (S.turn === me && sel != null) {
         const top = S.piles[i];
@@ -275,11 +279,11 @@ export default {
       if (me >= 0) { tray.classList.remove('hint'); void tray.offsetWidth; tray.classList.add('hint'); } // 스티커 쟁반을 알려 줘요
     }
 
-    // 스티커 한 장: p가 더미 i의 (x%, y%) 자리에 찍은 것, 1초 뒤에 사라져요
+    // 스티커 한 장: p가 더미 i(4면 책상)의 (x%, y%) 자리에 찍은 것, 1초 뒤에 사라져요
     function stick(p, i, e, x, y) {
-      const pile = $('.uk-piles').children[i];
-      if (!pile) return;
-      const d = desk.getBoundingClientRect(), r = pile.getBoundingClientRect();
+      const box = i < 4 ? $('.uk-piles').children[i] : desk;
+      if (!box) return;
+      const d = desk.getBoundingClientRect(), r = box.getBoundingClientRect();
       const el = document.createElement('div');
       el.className = 'uk-st';
       el.style.left = r.left - d.left + (x / 100) * r.width + 'px';
@@ -301,7 +305,7 @@ export default {
     function received(p, d) {
       if (!Number.isInteger(p) || p < 0 || p === me || !d || !Array.isArray(d.st)) return;
       const ok = (v) => Array.isArray(v) && v.length === 5 && v.every(Number.isInteger) && v[0] > (seen[p] || 0)
-        && v[1] >= 0 && v[1] < 4 && v[2] >= 0 && v[2] < EMO.length && v[3] >= 0 && v[3] <= 100 && v[4] >= 0 && v[4] <= 100;
+        && v[1] >= 0 && v[1] <= 4 && v[2] >= 0 && v[2] < EMO.length && v[3] >= 0 && v[3] <= 100 && v[4] >= 0 && v[4] <= 100;
       const fresh = d.st.filter(ok).slice(-12);
       if (!fresh.length) return;
       seen[p] = Math.max(...fresh.map((v) => v[0]));
@@ -335,7 +339,7 @@ export default {
       const L = s.log;
       const sub = L && L.p === cur && L.c != null
         ? `방금 ${pileName(L.i)}에 ${josa(L.c, '을', '를')} ${L.b ? `되돌렸어! (${L.from} → ${L.c})` : '냈어'}`
-        : me >= 0 ? '스티커를 골라 더미를 막 눌러 봐' : '구경하는 중이야';
+        : me >= 0 ? '스티커를 골라 아무 데나 막 눌러 봐' : '구경하는 중이야';
       return [`${ctx.names[cur]} 차례야`, sub, 'wink'];
     }
 
