@@ -108,7 +108,20 @@ function showMakeGuide() {
 }
 
 // 화면 바꾸기: home | play | room. play의 free는 여럿이 하는 게임처럼 판을 게임이 통째로 그리는 모양이에요
+// 게임이 잠깐 바꾼 테마 색(CSS 변수). 화면을 바꾸면 되돌려요
+let themed = [];
+function theme(vars) {
+  clearTheme();
+  for (const [k, v] of Object.entries(vars || {})) {
+    if (!/^--[a-z0-9-]+$/i.test(k) || /[;{}<>]/.test(String(v))) continue;
+    document.documentElement.style.setProperty(k, String(v));
+    themed.push(k);
+  }
+}
+function clearTheme() { themed.forEach((k) => document.documentElement.style.removeProperty(k)); themed = []; }
+
 function showScreen(name, opt = {}) {
+  clearTheme();
   for (const id of ['home', 'play', 'room']) $(id).hidden = id !== name;
   if (name !== 'play') return;
   $('play').classList.toggle('free', !!opt.free);
@@ -220,6 +233,7 @@ async function startGame(g) {
     },
     // 고르기 창: 버튼 중 하나를 누를 때까지 기다려요. 고른 번호(0부터)를 돌려줘요.
     choose: (title, options, text = '') => choose(title, options, text, () => r.alive),
+    theme: (vars) => r.alive && theme(vars),
     // 판 끝: win(이겼는지), score(순위표 점수, 이겼을 때만 올라가요), text(한 줄)
     finish({ win = true, score, text = '' } = {}) {
       if (!r.alive || r.ended) return;
@@ -288,7 +302,7 @@ async function boot() {
   $('rNext').onclick = () => { rankIdx++; renderRank(); };
   $('backBtn').onclick = showHome;
   $('timer').onclick = () => { if ($('play').classList.contains('free')) showRules(); };
-  initMulti({ openDialog, closeDialog, toast, showHome, showScreen, getNick, askNick, esc, choose, recordResult });
+  initMulti({ openDialog, closeDialog, toast, showHome, showScreen, getNick, askNick, esc, choose, recordResult, theme });
   $('againBtn').onclick = () => run && startGame(run.game);
   $('rulesBtn').onclick = showRules;
   document.addEventListener('pointerdown', () => sound.unlock(), { once: true });

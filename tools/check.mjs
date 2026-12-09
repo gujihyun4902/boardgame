@@ -23,7 +23,6 @@ function checkMulti(g, bad) {
       while (!g.result(s)) {
         const cur = g.current(s);
         if (!Number.isInteger(cur) || cur < 0 || cur >= n) return bad(`current가 0~${n - 1} 사이 번호를 돌려주지 않아요 (끝나지 않았는데 ${cur})`);
-        if (g.play(s, (cur + 1) % n, g.bot(s, cur, rng(moves))) && n > 1) return bad('play가 차례가 아닌 사람의 수를 받아 줘요');
         const a = g.bot(s, cur, rng(seed * 1000 + moves));
         if (JSON.stringify(a).length > 2000) return bad('action이 너무 커요 (2000자 이하)');
         const before = JSON.stringify(s);

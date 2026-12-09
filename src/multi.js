@@ -200,6 +200,8 @@ async function startMatch(g, opt) {
     choose: (title, options, text) => ui.choose(title, options, text, () => M.alive),
     // 내 수 보내기: 내 차례이고 규칙에 맞으면 보내요. 보낸 뒤 판이 바뀌면 draw가 다시 불려요
     send: (action) => send(M, action),
+    // 게임 화면에 있는 동안만 테마 색 바꾸기: { '--bg': '#123', '--felt': '#456' } 처럼 CSS 변수만. 나가면 엔진이 되돌려요
+    theme: (vars) => M.alive && ui.theme(vars),
   };
   try { M.handle = g.view(ctx) || {}; } catch (e) { console.error(e); ui.toast('이 게임 화면에 오류가 있어요'); return ui.showHome(); }
 
@@ -227,7 +229,8 @@ function ingest(M, moves) {
   while (M.pending.has(M.applied)) {
     const m = M.pending.get(M.applied);
     M.pending.delete(M.applied);
-    const next = M.g.current(M.state) === m.seat ? M.g.play(M.state, m.seat, m.action) : null;
+    // 받아 줄지는 게임의 play가 정해요 (차례가 아닌 사람의 수도 게임이 허락하면 들어가요)
+    const next = M.g.play(M.state, m.seat, m.action);
     if (next) M.state = next;
     M.applied++;
     any = true;
@@ -238,15 +241,22 @@ function ingest(M, moves) {
 
 async function send(M, action, seat = M.me) {
   if (!M.alive || M.done || M.sending) return false;
-  if (M.g.current(M.state) !== seat) { if (seat === M.me) ui.toast('지금은 내 차례가 아니야'); return false; }
-  if (!M.g.play(M.state, seat, action)) { if (seat === M.me) ui.toast('그렇게는 못 해'); return false; }
-  const seq = M.applied;
-  if (!M.net) { ingest(M, [{ seq, seat, action }]); return true; }
+  const legal = () => !!M.g.play(M.state, seat, action);
+  if (!legal()) {
+    if (seat === M.me) ui.toast(M.g.current(M.state) !== seat ? '지금은 내 차례가 아니야' : '그렇게는 못 해');
+    return false;
+  }
+  if (!M.net) { ingest(M, [{ seq: M.applied, seat, action }]); return true; }
   M.sending = true;
   try {
-    const ok = await net.sendMove(M.net, seq, seat, action);
-    if (ok) ingest(M, [{ seq, seat, action }]); else await refetch(M);
-    return ok;
+    // 같은 번호를 다른 폰이 먼저 썼으면, 새 판을 받아 보고 아직 둘 수 있는 수면 다음 번호로 다시 보내요
+    for (let tries = 0; tries < 4; tries++) {
+      const seq = M.applied;
+      if (await net.sendMove(M.net, seq, seat, action)) { ingest(M, [{ seq, seat, action }]); return true; }
+      await refetch(M);
+      if (!M.alive || M.done || !legal()) return false;
+    }
+    return false;
   } catch (e) { ui.toast(e.message); return false; } finally { M.sending = false; }
 }
 
