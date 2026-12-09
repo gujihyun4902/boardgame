@@ -97,16 +97,20 @@ export async function sendMove(code, seq, seat, action) {
   return true;
 }
 
-// 방 소식 듣기: on.room(방), on.seats(), on.move(수). 끊었다 다시 붙으면 on.reconnect()
+// 방 소식 듣기: on.room(방), on.seats(), on.move(수), on.peek(잠깐 알림). 끊었다 다시 붙으면 on.reconnect()
 export async function listen(code, on) {
   const db = await client();
   const ch = db.channel('room-' + code)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: 'code=eq.' + code }, (p) => on.room && on.room(p.new))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'seats', filter: 'room=eq.' + code }, () => on.seats && on.seats())
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'moves', filter: 'room=eq.' + code }, (p) => on.move && on.move(p.new));
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'moves', filter: 'room=eq.' + code }, (p) => on.move && on.move(p.new))
+    .on('broadcast', { event: 'peek' }, (m) => on.peek && on.peek(m.payload));
   let first = true;
   ch.subscribe((status) => {
     if (status === 'SUBSCRIBED') { if (!first && on.reconnect) on.reconnect(); first = false; if (on.ready) on.ready(); }
   });
-  return () => db.removeChannel(ch);
+  const stop = () => db.removeChannel(ch);
+  // 저장하지 않고 방에 잠깐 알리기 (만드는 중인 꼬치 같은 것)
+  stop.broadcast = (payload) => ch.send({ type: 'broadcast', event: 'peek', payload });
+  return stop;
 }

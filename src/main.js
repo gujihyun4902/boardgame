@@ -70,7 +70,7 @@ function renderList() {
     if (g.broken) return `<div class="pb card off"><div class="thumb">${kit.mascot(4, 'sad')}</div><div><h3>${esc(g.name)}</h3><p>${esc(g.desc)}</p></div></div>`;
     let thumb = '';
     try { thumb = g.thumb ? g.thumb(kit) : ''; } catch { thumb = ''; }
-    const tags = [g.mode || (isMulti(g) ? `친구랑 ${g.players.min}~${g.players.max}명` : ''), g.minutes, g.author && '만든 사람 ' + g.author].filter(Boolean).map((t) => `<span class="tag">${esc(t)}</span>`).join('');
+    const tags = [g.mode || (isMulti(g) ? `친구랑 ${g.players.min}~${g.players.max}명` : ''), g.wide && '컴퓨터 전용', g.minutes, g.author && '만든 사람 ' + g.author].filter(Boolean).map((t) => `<span class="tag">${esc(t)}</span>`).join('');
     return `<button class="pb card" type="button" data-i="${i}"><div class="thumb">${thumb || kit.mascot(4)}</div><div><h3>${esc(g.name)}</h3><p>${esc(g.desc || '')}</p><div class="meta">${tags}</div></div></button>`;
   }).join('') + `<button class="empty" type="button" id="makeBtn">+ 내 보드게임 만들어 넣기<br>문서를 AI에게 읽히면 만들어 줘요</button>`;
   list.querySelectorAll('[data-i]').forEach((b) => { b.onclick = () => openGame(games[+b.dataset.i]); });
@@ -123,6 +123,7 @@ function clearTheme() { themed.forEach((k) => document.documentElement.style.rem
 function showScreen(name, opt = {}) {
   clearTheme();
   for (const id of ['home', 'play', 'room']) $(id).hidden = id !== name;
+  document.body.classList.toggle('wide', name === 'play' && !!opt.wide);
   if (name !== 'play') return;
   $('play').classList.toggle('free', !!opt.free);
   $('gTitle').textContent = opt.title || '';

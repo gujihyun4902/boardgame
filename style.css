@@ -161,3 +161,7 @@ button.pb:active{transform:translate(3px,3px);box-shadow:0 -3px 0 var(--ink),0 3
 .rank-list{list-style:none;padding:0;margin:10px 0}
 .rank-list li{display:flex;justify-content:space-between;padding:6px 4px;border-top:2px dotted var(--line)}
 .rank-list li.win{color:var(--accent);font-weight:700}
+
+/* 넓은 화면 게임 (game.wide: 컴퓨터 전용) */
+body.wide #app{max-width:1520px}
+body.wide #play.free .scorebar{max-width:760px}

@@ -173,10 +173,10 @@ export function stopMatch() {
 
 async function startMatch(g, opt) {
   stopMatch();
-  const M = match = { g, ...opt, alive: true, timers: [], applied: 0, pending: new Map(), done: false, stop: null, sending: false };
+  const M = match = { g, ...opt, alive: true, timers: [], applied: 0, pending: new Map(), done: false, stop: null, sending: false, botTimers: new Map(), peekAt: 0 };
   const n = opt.names.length;
   M.state = g.setup(n, rng(opt.seed));
-  ui.showScreen('play', { free: true, title: g.name });
+  ui.showScreen('play', { free: true, wide: !!g.wide, title: g.name });
 
   // 위쪽 사람 칸: 누르면 그 사람 자세히(게임이 detail을 주면)
   $('scorebar').innerHTML = opt.names.map((nm, i) => `<button class="pb pl" type="button" data-p="${i}"><span class="face" style="background:${FACES[i % 6]}">${opt.bots[i] ? kit.mascot(1.6) : ui.esc(nm[0])}</span><div><div class="n">${ui.esc(nm)}${i === opt.me ? ' (나)' : ''}</div><div class="v">-</div></div></button>`).join('');
@@ -199,7 +199,17 @@ async function startMatch(g, opt) {
     toast: (msg) => M.alive && ui.toast(msg),
     choose: (title, options, text) => ui.choose(title, options, text, () => M.alive),
     // 내 수 보내기: 내 차례이고 규칙에 맞으면 보내요. 보낸 뒤 판이 바뀌면 draw가 다시 불려요
-    send: (action) => send(M, action),
+    // opt.quiet: 안 되는 수여도 알림을 띄우지 않아요 (여럿이 동시에 보낼 수 있는 수에 써요)
+    send: (action, sendOpt = {}) => send(M, action, M.me, sendOpt),
+    // 게임을 나가면 저절로 취소되는 타이머
+    later: (ms, fn) => later(M, ms, fn),
+    // 서버에 저장하지 않고 방의 다른 폰들에 잠깐 보여 줄 것(만드는 중인 모습 등). 받는 쪽은 view가 돌려준 peek(p, data)
+    peek: (data) => {
+      if (!M.alive || !M.net || !M.stop || !M.stop.broadcast) return;
+      M.peekData = data;
+      if (M.peekTimer) return;
+      M.peekTimer = later(M, 250, () => { M.peekTimer = 0; M.stop.broadcast({ p: M.me, d: M.peekData }); });
+    },
     // 게임 화면에 있는 동안만 테마 색 바꾸기: { '--bg': '#123', '--felt': '#456' } 처럼 CSS 변수만. 나가면 엔진이 되돌려요
     theme: (vars) => M.alive && ui.theme(vars),
   };
@@ -210,6 +220,7 @@ async function startMatch(g, opt) {
       move: (m) => ingest(M, [m]),
       reconnect: () => refetch(M),
       room: (r) => { if (r && r.status === 'done' && M.alive) refetch(M); },
+      peek: (msg) => { if (M.alive && msg && msg.p !== M.me && M.handle.peek) try { M.handle.peek(msg.p, msg.d); } catch (e) { console.error(e); } },
     });
     await refetch(M);
   }
@@ -239,11 +250,11 @@ function ingest(M, moves) {
   if (any) changed(M, false);
 }
 
-async function send(M, action, seat = M.me) {
+async function send(M, action, seat = M.me, opt = {}) {
   if (!M.alive || M.done || M.sending) return false;
   const legal = () => !!M.g.play(M.state, seat, action);
   if (!legal()) {
-    if (seat === M.me) ui.toast(M.g.current(M.state) !== seat ? '지금은 내 차례가 아니야' : '그렇게는 못 해');
+    if (seat === M.me && !opt.quiet) ui.toast(M.g.current(M.state) !== seat ? '지금은 내 차례가 아니야' : '그렇게는 못 해');
     return false;
   }
   if (!M.net) { ingest(M, [{ seq: M.applied, seat, action }]); return true; }
@@ -266,25 +277,40 @@ function changed(M, first) {
   if (!M.alive) return;
   const { g } = M;
   const cur = g.current(M.state);
+  // 둘 수 있는 사람들: 차례대로 하는 게임은 current 한 명, 동시에 하는 게임은 game.actors(state)
+  const actors = g.actors ? g.actors(M.state) : [cur];
   $('scorebar').querySelectorAll('.pl').forEach((b) => {
     const i = +b.dataset.p;
-    b.classList.toggle('on', i === cur);
+    b.classList.toggle('on', !g.actors && i === cur);
     b.querySelector('.v').textContent = g.points ? g.points(M.state, i) : '';
   });
   try { M.handle.draw && M.handle.draw(M.state); } catch (e) { console.error(e); ui.toast('화면을 그리다 오류가 났어요'); }
   if (!first) sound.play(cur === M.me ? 'tap' : 'step');
   const res = g.result(M.state);
   if (res) return finish(M, res);
-  // 데구리 차례: 연습이면 이 기기가, 방이면 사람 중 가장 앞 번호 폰이 둬요(그 폰이 없으면 다른 폰이 조금 뒤에)
-  if (M.bots[cur]) {
-    const firstHuman = M.bots.indexOf(false);
-    const wait = !M.net || M.me === firstHuman ? 900 : 3500 + 700 * Math.max(0, M.me);
-    const at = M.applied;
-    later(M, wait, () => {
-      if (M.applied !== at || M.done) return;
-      const action = g.bot(M.state, cur, rng((M.seed ^ (at * 7919 + 17)) >>> 0));
-      send(M, action, cur).then((ok) => { if (!ok && M.applied === at) changed(M, true); });
+  // 데구리: 연습이면 이 기기가, 방이면 사람 중 가장 앞 번호 폰이 둬요(그 폰이 없으면 다른 폰이 조금 뒤에)
+  // 기다리는 시간은 game.botDelay(state, p, rng) (없으면 0.9초). game.botKey가 같은 동안은 타이머를 새로 걸지 않아요
+  const firstHuman = M.bots.indexOf(false);
+  for (const p of actors) {
+    if (!M.bots[p]) continue;
+    const key = g.botKey ? String(g.botKey(M.state, p)) : 'a' + M.applied;
+    const had = M.botTimers.get(p);
+    if (had && had.key === key) continue;
+    if (had) clearTimeout(had.id);
+    const r = rng((M.seed ^ (M.applied * 7919 + p * 104729 + 17)) >>> 0);
+    let wait = g.botDelay ? g.botDelay(M.state, p, r) : 900;
+    if (M.net && M.me !== firstHuman) wait += 3000 + 700 * Math.max(0, M.me);
+    const t = { key, id: 0 };
+    t.id = later(M, wait, () => {
+      if (M.botTimers.get(p) !== t || M.done) return;
+      const nowKey = g.botKey ? String(g.botKey(M.state, p)) : 'a' + M.applied;
+      if (nowKey !== key) return;
+      M.botTimers.delete(p);
+      const action = g.bot(M.state, p, r);
+      if (!action) return;
+      send(M, action, p).then((ok) => { if (!ok && M.alive && !M.done) later(M, 400, () => changed(M, true)); });
     });
+    M.botTimers.set(p, t);
   }
 }
 

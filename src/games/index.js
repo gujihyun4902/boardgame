@@ -4,6 +4,7 @@ export const GAME_FILES = [
   './flip.js',
   './dice-road.js',
   './updown.js',
+  './kushi.js',
 ];
 
 // 각 파일을 불러와서 게임 목록을 돌려줘요. 불러오지 못한 게임은 "오류로 쉬는 중"으로 남겨요.

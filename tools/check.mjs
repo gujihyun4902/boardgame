@@ -21,9 +21,15 @@ function checkMulti(g, bad) {
       const first = JSON.stringify(g.setup(n, rng(seed)));
       if (JSON.stringify(s) !== first) return bad('setup이 같은 씨앗에서 다른 상태를 만들어요 (Math.random을 쓰면 안 돼요)');
       while (!g.result(s)) {
-        const cur = g.current(s);
-        if (!Number.isInteger(cur) || cur < 0 || cur >= n) return bad(`current가 0~${n - 1} 사이 번호를 돌려주지 않아요 (끝나지 않았는데 ${cur})`);
-        const a = g.bot(s, cur, rng(seed * 1000 + moves));
+        // 동시에 하는 게임은 actors 중 데구리 수가 있는 사람이 둬요
+        let cur = g.current(s), a = null;
+        if (g.actors) {
+          for (const p of g.actors(s)) { a = g.bot(s, p, rng(seed * 1000 + moves + p)); if (a) { cur = p; break; } }
+          if (!a) return bad('actors 중 아무도 데구리 수(bot)를 내지 않아서 판이 멈춰요');
+        } else {
+          if (!Number.isInteger(cur) || cur < 0 || cur >= n) return bad(`current가 0~${n - 1} 사이 번호를 돌려주지 않아요 (끝나지 않았는데 ${cur})`);
+          a = g.bot(s, cur, rng(seed * 1000 + moves));
+        }
         if (JSON.stringify(a).length > 2000) return bad('action이 너무 커요 (2000자 이하)');
         const before = JSON.stringify(s);
         const next = g.play(s, cur, JSON.parse(JSON.stringify(a)));
@@ -34,7 +40,7 @@ function checkMulti(g, bad) {
       }
       const r = g.result(s);
       if (!Array.isArray(r.winners)) return bad('result에 winners 배열이 없어요');
-      if (g.current(s) !== -1) return bad('끝났는데 current가 -1이 아니에요');
+      if (!g.actors && g.current(s) !== -1) return bad('끝났는데 current가 -1이 아니에요');
     }
   }
 }
