@@ -1,6 +1,6 @@
 // 오르락내리락: 친구들(2~3명)이 한 팀이 되어 숫자 카드 2~99를 더미 네 개에 모두 내 보는 협동 카드 게임이에요.
 // ▲ 오름 더미 두 개(1에서 시작)에는 더 큰 수만, ▼ 내림 더미 두 개(100에서 시작)에는 더 작은 수만 내요.
-// 딱 10 차이 나는 카드는 거꾸로 낼 수 있어요(되돌리기). 숫자는 말하면 안 되고, 더미에 신호 칩만 올려요.
+// 딱 10 차이 나는 카드는 거꾸로 낼 수 있어요(되돌리기). 숫자는 말하면 안 되고, 더미에 이모티콘 스티커만 막 찍어요(1초 뒤에 사라져요).
 // 친구랑 하는 게임이라 규칙은 화면과 상관없는 순수 함수로 써요(docs/게임-만들기.md 6번).
 // 화면은 판 안을 나무 책상으로 그리고, 바깥 색은 ctx.theme으로 나무색에 맞춰요.
 
@@ -25,9 +25,9 @@ function settle(t) {
   return t;
 }
 
-// 데구리가 아끼고 싶은 더미: 되돌리기 카드나 아주 가까운 카드(3 이내)가 있으면 ✋
+// 데구리가 아끼고 싶은 더미: 되돌리기 카드나 아주 가까운 카드(3 이내)가 있으면 true. 화면이 데구리 대신 ❌ 스티커를 찍을 때 써요
 function wantSignals(s, p) {
-  return s.piles.map((top, i) => (s.hands[p].some((c) => legal(i, top, c) && (isBack(i, top, c) || Math.abs(c - top) <= 3)) ? 'no' : ''));
+  return s.piles.map((top, i) => s.hands[p].some((c) => legal(i, top, c) && (isBack(i, top, c) || Math.abs(c - top) <= 3)));
 }
 
 // ---------- 화면에서 쓰는 작은 도구 ----------
@@ -48,12 +48,8 @@ function heat(n) {
 }
 const face = (n, cls = '', style = '', attr = '') =>
   `<div class="uk-cf ${cls}" style="--h:${heat(n)};${style}"${attr}><i class="tl">${n}</i><b>${n}</b><i class="br">${n}</i></div>`;
-// 신호 그림 (머티리얼 아이콘, Apache 2.0)
-const SV = {
-  no: '<svg viewBox="0 0 24 24"><path d="M23 5.5V20c0 2.2-1.8 4-4 4h-7.3c-1.08 0-2.1-.43-2.85-1.19L1 14.83s1.26-1.23 1.3-1.25c.22-.19.49-.29.79-.29.22 0 .42.06.6.16.04.01 4.31 2.46 4.31 2.46V4c0-.83.67-1.5 1.5-1.5S11 3.17 11 4v7h1V1.5c0-.83.67-1.5 1.5-1.5S15 .67 15 1.5V11h1V2.5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5V11h1V5.5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5z"/></svg>',
-  ok: '<svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>',
-};
-const chip = (color, kind = '', cls = '') => `<span class="uk-tok ${cls}" style="--pc:${color}">${kind ? SV[kind] : ''}</span>`;
+// 스티커 이모티콘: ❌ 건드리지 마 · ⭕ 써도 돼 · 🙏 부탁해 · 😱 헉 · 👍 좋아
+const EMO = ['❌', '⭕', '🙏', '😱', '👍'];
 const grade = (left) => (left === 0 ? '완벽해!' : left <= 10 ? '대단해!' : left <= 20 ? '잘했어!' : left <= 35 ? '괜찮았어' : '다음엔 더 잘할 수 있어');
 
 // 바깥 화면 색 (게임 화면에 있는 동안만, 나가면 엔진이 되돌려요)
@@ -95,25 +91,25 @@ const CSS = `
   padding:5px 8px;border-radius:12px;background:rgba(255,255,255,.95);color:#2a2a2a;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 .uk-tag.back{background:#c0392b;color:#fff;top:-32px;text-align:center;line-height:1.05;padding:4px 8px 5px}
 .uk-tag small{display:block;font-size:10px;font-weight:700;opacity:.92}
-.uk-toks{position:absolute;right:-4px;bottom:22px;display:flex;flex-direction:row-reverse;z-index:4;pointer-events:none}
-.uk-tok{width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;margin-left:-10px;flex:none;vertical-align:middle;
-  background:radial-gradient(circle,var(--pc) 0 50%,rgba(255,255,255,.95) 51% 55%,transparent 56%),repeating-conic-gradient(var(--pc) 0 22.5deg,#fff 22.5deg 45deg);
-  box-shadow:0 0 0 1.5px rgba(0,0,0,.35),0 3px 6px rgba(0,0,0,.45);transform:rotate(-8deg)}
-.uk-tok svg{width:15px;height:15px;fill:#fff;filter:drop-shadow(0 1px 0 rgba(0,0,0,.35))}
-/* 신호 쪽지: 누른 더미 바로 아래에 뜨는 판 안 창 */
-.uk-desk>.uk-pop{position:absolute;left:12px;right:12px;z-index:30;padding:12px 12px 12px;border-radius:6px;color:#3a2618;
-  background:linear-gradient(170deg,#fffaf0,#f3e8d4);box-shadow:0 10px 24px rgba(0,0,0,.45)}
-.uk-pop::before{content:"";position:absolute;top:-8px;left:var(--ax,50%);width:16px;height:16px;margin-left:-8px;background:#fffaf0;transform:rotate(45deg)}
-.uk-pop h4{position:relative;margin:0 0 2px;font-size:15px;font-weight:800;text-align:center}
-.uk-pop p{margin:0 0 10px;font-size:12px;text-align:center;color:rgba(58,38,24,.66)}
-.uk-pop .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.uk-pop button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px 9px;border-radius:10px;border:2px solid transparent;
-  background:rgba(138,95,60,.12);color:#3a2618;font-size:13px;font-weight:800;line-height:1.2;white-space:nowrap}
-.uk-pop button.on{border-color:#c0392b;background:rgba(192,57,43,.1)}
-.uk-desk .uk-pop button:disabled{opacity:.35;cursor:default}
-.uk-pop .uk-tok{width:38px;height:38px;margin:0;transform:none}
-.uk-pop .uk-tok svg{width:19px;height:19px}
-.uk-pop .uk-tok.none{background:transparent;box-shadow:none;border:2px dashed rgba(58,38,24,.4)}
+/* 스티커 쟁반과 찍힌 스티커 (1초 뒤에 사라져요) */
+.uk-tray{flex:none;display:flex;align-items:center;gap:4px;padding:5px 6px;margin:0 2px;border-radius:30px;background:rgba(0,0,0,.22);box-shadow:inset 0 2px 6px rgba(0,0,0,.35)}
+.uk-tray[hidden]{display:none}
+.uk-tray small{flex:none;font-size:11.5px;font-weight:800;color:rgba(255,243,223,.75);padding:0 4px 0 6px}
+.uk-desk .uk-tray button{flex:1;min-width:0;height:44px;border:0;border-radius:22px;background:transparent;padding:0;font-size:26px;line-height:1;
+  font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;transition:transform .08s}
+.uk-desk .uk-tray button.on{background:rgba(255,243,223,.92);transform:translateY(-3px);box-shadow:0 0 0 3px #c0392b,0 6px 12px rgba(0,0,0,.4)}
+.uk-tray.hint{animation:ukhint .7s}
+@keyframes ukhint{30%,70%{box-shadow:inset 0 2px 6px rgba(0,0,0,.35),0 0 0 3px #ffd9a8}}
+.uk-desk>.uk-stk{position:absolute;inset:0;pointer-events:none;z-index:25;overflow:hidden}
+.uk-st{position:absolute;width:0;height:0}
+.uk-st span{position:absolute;left:0;top:0;font-size:var(--sts,38px);line-height:1;transform:translate(-50%,-50%) rotate(var(--r));
+  font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;
+  filter:drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff)
+    drop-shadow(1.5px 0 0 var(--pc)) drop-shadow(-1.5px 0 0 var(--pc)) drop-shadow(0 1.5px 0 var(--pc)) drop-shadow(0 -1.5px 0 var(--pc))
+    drop-shadow(0 4px 4px rgba(0,0,0,.45));
+  animation:ukst 1s ease-out forwards}
+@keyframes ukst{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--r)) scale(1.7)}10%{opacity:1;transform:translate(-50%,-50%) rotate(var(--r)) scale(.92)}
+  18%{transform:translate(-50%,-50%) rotate(var(--r)) scale(1)}72%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--r)) scale(.9)}}
 .uk-mid{flex:none;display:flex;align-items:center;gap:10px;padding:0 2px}
 .uk-deck{position:relative;width:38px;height:54px;flex:none}
 .uk-deck span{position:absolute;inset:0;border-radius:5px;background:repeating-linear-gradient(45deg,#234a3a 0 4px,#183328 4px 8px);
@@ -151,7 +147,7 @@ export default {
     '▲ 오름 더미 두 개(1부터)에는 더 큰 수만, ▼ 내림 더미 두 개(100부터)에는 더 작은 수만 낼 수 있어요.',
     '딱 10 차이 나는 카드는 거꾸로 낼 수 있어요(되돌리기). 오름 더미 44 위에 34, 내림 더미 52 위에 62처럼요.',
     '내 차례에는 2장 이상 내요(덱이 다 떨어지면 1장 이상). 다 냈으면 "차례 끝"을 눌러 손패를 다시 채워요.',
-    '숫자는 말하면 안 돼요! 언제든 더미를 누르면 ✋ 건드리지 마 / ✓ 여긴 써도 돼 칩을 올려 둘 수 있어요.',
+    '숫자는 말하면 안 돼요! 대신 스티커(❌ 건드리지 마 · ⭕ 써도 돼 · 🙏 · 😱 · 👍)를 골라 더미를 막 눌러요. 누를 때마다 찍히고 1초 뒤에 사라져요.',
     '98장을 다 내면 다 같이 이겨요. 차례인 사람이 낼 카드가 없으면 거기서 져요. 남은 카드(덱+손패)가 적을수록 아깝게 진 거예요.',
   ],
   score: { label: '남은 카드', order: 'low', format: (v) => '남은 ' + v + '장' },
@@ -166,21 +162,13 @@ export default {
     for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
     const hs = HAND[n] || 6;
     const hands = Array.from({ length: n }, () => deck.splice(0, hs).sort((a, b) => a - b));
-    return { n, hs, deck, piles: [1, 1, 100, 100], hands, turn: 0, played: 0, sig: [{}, {}, {}, {}], log: null, over: false, left: 0 };
+    return { n, hs, deck, piles: [1, 1, 100, 100], hands, turn: 0, played: 0, log: null, over: false, left: 0 };
   },
   current(s) { return s.over ? -1 : s.turn; },
 
-  // action: { t: 'p', c: 카드, i: 더미 } 카드 내기 · { t: 'e' } 차례 끝 · { t: 's', i: 더미, k: 'no'|'ok'|'' } 신호 칩
+  // action: { t: 'p', c: 카드, i: 더미 } 카드 내기 · { t: 'e' } 차례 끝 (스티커는 저장하지 않고 ctx.peek로만 보내요)
   play(s, p, a) {
     if (!s || s.over || !a || typeof a !== 'object' || !Number.isInteger(p) || p < 0 || p >= s.n) return null;
-    if (a.t === 's') { // 신호는 남의 차례에도 돼요
-      const i = a.i, k = a.k || '';
-      if (!Number.isInteger(i) || i < 0 || i > 3 || !['no', 'ok', ''].includes(k)) return null;
-      if ((s.sig[i][p] || '') === k) return null;
-      const t = structuredClone(s);
-      if (k) t.sig[i][p] = k; else delete t.sig[i][p];
-      return t;
-    }
     if (p !== s.turn) return null;
     if (a.t === 'p') {
       const { c, i } = a;
@@ -192,7 +180,6 @@ export default {
       t.hands[p].splice(k, 1);
       t.piles[i] = c;
       t.played++;
-      delete t.sig[i][p]; // 내가 낸 더미의 내 칩은 치워요
       return settle(t);
     }
     if (a.t === 'e') {
@@ -215,22 +202,16 @@ export default {
   },
   points(s, i) { return s.hands[i].length + '장'; },
 
-  // 데구리 팀원: 되돌리기와 차이가 작은 수부터 내고, 친구가 ✋ 올린 더미는 피해요.
-  // 내야 할 만큼 낸 뒤에는 아주 좋은 수만 더 내고, 차례를 끝내기 전에 아끼는 더미에 ✋ 칩을 올려요.
+  // 데구리 팀원: 되돌리기와 차이가 작은 수부터 내고, 내야 할 만큼 낸 뒤에는 아주 좋은 수만 더 내요
   bot(s, p, rng) {
     let best = null;
     for (const c of s.hands[p]) for (let i = 0; i < 4; i++) {
       const top = s.piles[i];
       if (!legal(i, top, c)) continue;
-      let cost = isBack(i, top, c) ? -10 : Math.abs(c - top);
-      const blocked = Object.entries(s.sig[i]).some(([q, k]) => +q !== p && k === 'no');
-      if (blocked && cost > 0) cost += 12;
-      cost += rng() * 0.5;
+      const cost = (isBack(i, top, c) ? -10 : Math.abs(c - top)) + rng() * 0.5;
       if (!best || cost < best.cost) best = { c, i, cost };
     }
     if (best && (s.played < need(s) || best.cost <= 2)) return { t: 'p', c: best.c, i: best.i };
-    const want = wantSignals(s, p);
-    for (let i = 0; i < 4; i++) if ((s.sig[i][p] || '') !== want[i]) return { t: 's', i, k: want[i] };
     return { t: 'e' };
   },
 
@@ -240,27 +221,32 @@ export default {
     ctx.theme(THEME);
     ctx.board.innerHTML = `<style>${CSS}</style><div class="uk-desk">
       <div class="uk-msg"><div class="m"></div><div><b></b><span></span></div></div>
-      <div class="uk-piles"></div><div class="uk-space"></div><div class="uk-mid"></div><div class="uk-fan"></div><div class="uk-pop" hidden></div></div>`;
+      <div class="uk-piles"></div><div class="uk-space"></div>
+      <div class="uk-tray"${ctx.me < 0 ? ' hidden' : ''}><small>스티커</small>${EMO.map((e, k) => `<button data-a="emo" data-e="${k}">${e}</button>`).join('')}</div>
+      <div class="uk-mid"></div><div class="uk-fan"></div><div class="uk-stk"></div></div>`;
     const desk = ctx.board.querySelector('.uk-desk');
     const $ = (sel) => desk.querySelector(sel);
+    const tray = $('.uk-tray'), layer = $('.uk-stk');
     const me = ctx.me;
-    let S = null, sel = null, lastMsg = '', pop = -1;
+    let S = null, sel = null, lastMsg = '', emo = -1;
     const tilt = [-1.5, 1, -0.5, 1.8];
 
     desk.addEventListener('click', (e) => {
       const el = e.target.closest('[data-a]');
-      if (!S) return;
-      const a = el ? el.dataset.a : '';
-      if (pop >= 0 && a !== 'sig' && !(a === 'pile' && +el.dataset.i !== pop) && !e.target.closest('.uk-pop')) { closePop(); return; }
-      if (!el) return;
-      if (a === 'sig') signal(el.dataset.k);
-      else if (a === 'card') pick(+el.dataset.c);
-      else if (a === 'pile') tapPile(+el.dataset.i);
+      if (!el || !S) return;
+      const a = el.dataset.a;
+      if (a === 'emo') { setEmo(emo === +el.dataset.e ? -1 : +el.dataset.e); if (emo >= 0 && sel != null) { sel = null; paint(); } }
+      else if (a === 'card') { setEmo(-1); pick(+el.dataset.c); }
+      else if (a === 'pile') tapPile(+el.dataset.i, e);
       else if (a === 'end') { sel = null; ctx.send({ t: 'e' }); }
     });
     const ro = new ResizeObserver(() => { if (S) paint(); });
     ro.observe(desk);
 
+    function setEmo(k) {
+      emo = k;
+      tray.querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.e === k));
+    }
     function pick(c) {
       if (S.over) return;
       if (S.turn !== me) { ctx.toast(`지금은 ${ctx.names[S.turn]} 차례야`); return; }
@@ -268,40 +254,67 @@ export default {
       ctx.sound('tap');
       paint();
     }
-    async function tapPile(i) {
+    async function tapPile(i, e) {
+      if (emo >= 0 && me >= 0) { // 스티커: 누른 자리에 한 장 찍고 친구 폰에도 보내요
+        const r = e.target.closest('.uk-pile').getBoundingClientRect();
+        const at = (v, a, b) => Math.max(8, Math.min(92, Math.round(((v - a) / b) * 100)));
+        const x = at(e.clientX, r.left, r.width), y = at(e.clientY, r.top, r.height);
+        stick(me, i, emo, x, y);
+        share(i, emo, x, y);
+        return;
+      }
       if (S.over) return;
       if (S.turn === me && sel != null) {
         const top = S.piles[i];
         if (!legal(i, top, sel)) { ctx.sound('bad'); ctx.toast(UP[i] ? `오름 더미엔 ${top}보다 큰 수만 돼` : `내림 더미엔 ${top}보다 작은 수만 돼`); return; }
         const c = sel;
         sel = null;
-        closePop();
         if (!(await ctx.send({ t: 'p', c, i }))) { sel = c; paint(); }
         return;
       }
-      if (me < 0) return;
-      if (pop === i) { closePop(); return; }
-      openPop(i);
+      if (me >= 0) { tray.classList.remove('hint'); void tray.offsetWidth; tray.classList.add('hint'); } // 스티커 쟁반을 알려 줘요
     }
-    // 신호 쪽지: 누른 더미 아래에 칩 세 개를 보여 줘요
-    function openPop(i) {
-      pop = i;
-      const color = FACES[me % FACES.length], now = S.sig[i][me] || '';
-      const el = $('.uk-pop'), piles = $('.uk-piles'), pile = piles.children[i];
-      const btn = (k, icon, label) => `<button data-a="sig" data-k="${k}" class="${k && now === k ? 'on' : ''}"${!k && !now ? ' disabled' : ''}>${icon}${label}</button>`;
-      el.innerHTML = `<h4>${pileName(i)} (${S.piles[i]})에 신호</h4><p>숫자는 말하면 안 돼. 칩만 다 같이 봐</p>
-        <div class="row">${btn('no', chip(color, 'no'), '건드리지 마')}${btn('ok', chip(color, 'ok'), '여긴 써도 돼')}${btn('', '<span class="uk-tok none"></span>', '칩 치우기')}</div>`;
-      el.style.top = piles.offsetTop + piles.offsetHeight + 10 + 'px';
-      el.style.setProperty('--ax', pile.offsetLeft + pile.offsetWidth / 2 - 12 + 'px');
-      el.hidden = false;
+
+    // 스티커 한 장: p가 더미 i의 (x%, y%) 자리에 찍은 것, 1초 뒤에 사라져요
+    function stick(p, i, e, x, y) {
+      const pile = $('.uk-piles').children[i];
+      if (!pile) return;
+      const d = desk.getBoundingClientRect(), r = pile.getBoundingClientRect();
+      const el = document.createElement('div');
+      el.className = 'uk-st';
+      el.style.left = r.left - d.left + (x / 100) * r.width + 'px';
+      el.style.top = r.top - d.top + (y / 100) * r.height + 'px';
+      el.innerHTML = `<span style="--r:${Math.round(Math.random() * 40 - 20)}deg;--pc:${FACES[p % FACES.length]}">${EMO[e]}</span>`;
+      layer.appendChild(el);
+      setTimeout(() => el.remove(), 1000);
+      while (layer.children.length > 40) layer.firstChild.remove();
     }
-    function closePop() { pop = -1; $('.uk-pop').hidden = true; }
-    function signal(k) {
-      const i = pop;
-      closePop();
-      if (i < 0 || !S || S.over || (S.sig[i][me] || '') === k) return;
-      ctx.sound('tap');
-      ctx.send({ t: 's', i, k });
+    // 친구 폰에 보내기: 엔진이 0.25초에 한 번 마지막 것만 보내서, 최근 1.2초 동안 찍은 것을 묶어 보내요(받는 쪽은 번호로 새것만 찍어요)
+    let out = [], nid = Date.now();
+    function share(i, e, x, y) {
+      const now = Date.now();
+      out = out.filter((o) => now - o.at < 1200).slice(-11);
+      out.push({ at: now, v: [++nid, i, e, x, y] });
+      if (ctx.peek) ctx.peek({ st: out.map((o) => o.v) });
+    }
+    const seen = {};
+    function received(p, d) {
+      if (!Number.isInteger(p) || p < 0 || p === me || !d || !Array.isArray(d.st)) return;
+      const ok = (v) => Array.isArray(v) && v.length === 5 && v.every(Number.isInteger) && v[0] > (seen[p] || 0)
+        && v[1] >= 0 && v[1] < 4 && v[2] >= 0 && v[2] < EMO.length && v[3] >= 0 && v[3] <= 100 && v[4] >= 0 && v[4] <= 100;
+      const fresh = d.st.filter(ok).slice(-12);
+      if (!fresh.length) return;
+      seen[p] = Math.max(...fresh.map((v) => v[0]));
+      fresh.forEach((v, k) => setTimeout(() => stick(p, v[1], v[2], v[3], v[4]), k * (240 / fresh.length)));
+    }
+    // 데구리 스티커: 데구리는 서버로 못 보내서 폰마다 데구리 손패를 보고 대신 찍어요(차례를 넘긴 뒤 아끼고 싶은 더미에 ❌)
+    let botWant = null;
+    function botStickers(s) {
+      const now = s.hands.map((h, q) => (ctx.isBot(q) && !s.over && s.turn !== q ? wantSignals(s, q) : [false, false, false, false]));
+      if (botWant) now.forEach((w, q) => w.forEach((on, i) => {
+        if (on && !botWant[q][i]) for (let k = 0; k < 3; k++) setTimeout(() => stick(q, i, 0, 25 + Math.round(Math.random() * 50), 20 + Math.round(Math.random() * 55)), 300 + k * 140);
+      }));
+      botWant = now;
     }
 
     // 데구리 쪽지에 쓸 말
@@ -322,7 +335,7 @@ export default {
       const L = s.log;
       const sub = L && L.p === cur && L.c != null
         ? `방금 ${pileName(L.i)}에 ${josa(L.c, '을', '를')} ${L.b ? `되돌렸어! (${L.from} → ${L.c})` : '냈어'}`
-        : me >= 0 ? '더미를 누르면 신호 칩을 올릴 수 있어' : '구경하는 중이야';
+        : me >= 0 ? '스티커를 골라 더미를 막 눌러 봐' : '구경하는 중이야';
       return [`${ctx.names[cur]} 차례야`, sub, 'wink'];
     }
 
@@ -332,6 +345,7 @@ export default {
       if (sel != null && (!mine || !hand.includes(sel))) sel = null;
       const W = desk.clientWidth - 20;
       desk.style.setProperty('--pfs', Math.round(Math.max(26, Math.min(44, W / 10.2))) + 'px');
+      desk.style.setProperty('--sts', Math.round(Math.max(30, Math.min(56, W / 9.5))) + 'px');
 
       const [t, sub, mood] = message();
       if (t + sub + mood !== lastMsg) {
@@ -347,10 +361,8 @@ export default {
           const d = sel - top, txt = d > 0 ? '+' + d : '−' + -d;
           tag = isBack(i, top, sel) ? `<span class="uk-tag back"><small>되돌리기</small>${txt}</span>` : `<span class="uk-tag">${txt}</span>`;
         }
-        const toks = Object.entries(s.sig[i]).map(([q, k]) => chip(FACES[+q % FACES.length], k)).join('');
         return `<div class="uk-pile${tag ? ' can' : ''}" data-a="pile" data-i="${i}">${tag}
           <div class="uk-mat">${face(top, top === 1 || top === 100 ? 'start' : '', `transform:rotate(${tilt[i]}deg)`)}</div>
-          ${toks ? `<div class="uk-toks">${toks}</div>` : ''}
           <div class="uk-lab">${UP[i] ? '<em>▲</em> 오름 1→99' : '<em>▼</em> 내림 100→2'}</div></div>`;
       }).join('');
 
@@ -377,23 +389,17 @@ export default {
         const ang = (j - (k - 1) / 2) * 3.2, on = c === sel;
         return face(c, on ? 'sel' : '', `left:${x0 + j * step}px;transform:rotate(${ang}deg) translateY(${on ? -22 : 0}px);z-index:${on ? 20 : j}`, ` data-a="card" data-c="${c}"`);
       }).join('') : `<div class="uk-fanmsg">${me < 0 ? '구경하는 중이에요' : s.over ? '' : '손패를 다 냈어!<br>친구들을 응원해 줘'}</div>`;
-      // 쪽지가 열려 있으면 새 더미 숫자·자리로 다시 그려요
-      if (pop >= 0) { if (s.over || me < 0) closePop(); else openPop(pop); }
     }
 
     return {
       draw(s) {
         const old = S;
         S = s;
-        // 다른 사람이 칩을 올리면 알려 줘요 (데구리 칩은 더미 위에서만 보여요)
-        if (old && !s.over) {
-          s.sig.forEach((m, i) => Object.entries(m).forEach(([q, k]) => {
-            if (+q !== me && !ctx.isBot(+q) && old.sig[i][q] !== k) ctx.toast(`${ctx.names[+q]}: ${pileName(i)}에 ${k === 'no' ? '✋ 건드리지 마' : '✓ 써도 돼'}`);
-          }));
-          if (s.log && s.log.b && s.log.p !== me && JSON.stringify(s.log) !== JSON.stringify(old.log)) ctx.sound('good');
-        }
+        if (old && !s.over && s.log && s.log.b && s.log.p !== me && JSON.stringify(s.log) !== JSON.stringify(old.log)) ctx.sound('good');
         paint();
+        botStickers(s);
       },
+      peek: received,
       dispose() { ro.disconnect(); },
     };
   },
