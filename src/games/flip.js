@@ -78,7 +78,7 @@ export default {
   mode: '컴퓨터 대전',
   minutes: '5분',
   rules: [
-    '나는 분홍 돌, 데구리는 흰 돌이에요. 내가 먼저 둬요.',
+    '나는 흰 돌, 데구리는 파란 돌이에요. 내가 먼저 둬요.',
     '내 돌 두 개 사이에 상대 돌이 끼도록 놓아야 해요. 끼인 돌은 모두 내 색으로 뒤집혀요.',
     '가로, 세로, 대각선 모두 돼요. 놓을 수 있는 칸은 반짝여요.',
     '놓을 곳이 없으면 차례를 넘겨요. 둘 다 못 두면 끝나요.',
@@ -88,19 +88,19 @@ export default {
   thumb(kit) {
     const s = (c) => `<div style="background:var(--cell);display:grid;place-items:center;padding:2px">${c ? kit.stone(c) : ''}</div>`;
     return `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:2px;width:58px;height:58px">${
-      [0, 0, 0, 0, 0, 'pink', 'white', 0, 0, 'white', 'pink', 0, 0, 0, 0, 0].map(s).join('')}</div>`;
+      [0, 0, 0, 0, 0, 'white', 'blue', 0, 0, 'blue', 'white', 0, 0, 0, 0, 0].map(s).join('')}</div>`;
   },
 
   start(ctx) {
     const { kit } = ctx;
-    const PIECE = { [ME]: kit.stone('pink'), [CPU]: kit.stone('white') };
+    const PIECE = { [ME]: kit.stone('white'), [CPU]: kit.stone('blue') };
     let b = Array.from({ length: N }, () => Array(N).fill(0));
     b[2][2] = CPU; b[3][3] = CPU; b[2][3] = ME; b[3][2] = ME;
     let myTurn = true, over = false;
 
     const sb = ctx.scoreboard([
-      { icon: kit.stone('pink'), name: '나 (' + ctx.player + ')', value: 2 },
-      { icon: kit.stone('white'), name: '데구리', value: 2 },
+      { icon: kit.stone('white'), name: '나 (' + ctx.player + ')', value: 2 },
+      { icon: kit.stone('blue'), name: '데구리', value: 2 },
     ]);
     const g = kit.grid(ctx.board, N, N, tap);
 

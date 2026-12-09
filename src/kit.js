@@ -39,48 +39,56 @@ export function mascot(size = 5, mood = 'smile') {
   return px(rows, size, { k: 'var(--ink)', w: '#fff', p: 'var(--accent)', c: '#ffb3c7' });
 }
 
-// 돌(말): 동그란 픽셀 돌이에요. 색 이름이나 [밝은색, 그림자색]을 넣어요.
+// ---- 게임 말·주사위·칸 그림: 픽셀이 아닌 매끈한 그림이에요 ----
+// 색 이름이나 [밝은색, 그림자색]을 넣어요.
 export const COLORS = {
+  white:  ['#ffffff', '#c7d3e3'],
+  blue:   ['#6f9bff', '#3d63d1'],
   pink:   ['#ff8fb1', '#d9577f'],
-  white:  ['#fffdf8', '#c9b6bd'],
-  mint:   ['#7fd8b8', '#3fa385'],
-  yellow: ['#ffd84d', '#d9a521'],
-  blue:   ['#7fb2ff', '#4a78d1'],
-  purple: ['#c49cff', '#8d62d6'],
+  mint:   ['#6fd6b3', '#2f9e7c'],
+  yellow: ['#ffd84d', '#e0a417'],
+  orange: ['#ff9a6b', '#e0623a'],
+  purple: ['#b892ff', '#7d58d6'],
   brown:  ['#c9926b', '#8f5f3e'],
 };
-const STONE = ['...kkkk...', '..kxxxxk..', '.kxhxxxxk.', 'kxhxxxxxxk', 'kxxxxxxxxk', 'kxxxxxxxxk', 'kxxxxxxyyk', '.kxxxxyyk.', '..kyyyyk..', '...kkkk...'];
-export function stone(color = 'pink', size = 0) {
-  const [x, y] = Array.isArray(color) ? color : (COLORS[color] || COLORS.pink);
-  return px(STONE, size, { k: 'var(--ink)', x, y, h: '#ffffffaa' });
+const pick = (color) => (Array.isArray(color) ? color : (COLORS[color] || COLORS.blue));
+// 그라데이션 이름은 그림마다 달라야 해요. 같으면 숨겨진 화면(display:none)의 것을 가리켜서 색이 안 나와요
+let gidN = 0;
+const gid = (s) => 'g' + s.replace(/[^a-z0-9]/gi, '') + '_' + (++gidN).toString(36);
+const wrap = (vb, size, body) => `<svg viewBox="${vb}" ${size ? `width="${size}" height="${size}"` : 'width="100%" height="100%"'} aria-hidden="true">${body}</svg>`;
+
+// 동그란 돌: 위쪽 빛 + 아래 그림자로 볼록하게
+export function stone(color = 'blue', size = 0) {
+  const [x, y] = pick(color), id = gid('s' + x + y);
+  return wrap('0 0 40 40', size, `<defs><radialGradient id="${id}" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".35" stop-color="${x}"/><stop offset="1" stop-color="${y}"/></radialGradient></defs>
+    <ellipse cx="20" cy="35" rx="14" ry="3.5" fill="#00000022"/><circle cx="20" cy="19" r="16" fill="url(#${id})" stroke="${y}" stroke-width="1"/>`);
 }
 
-// 말(사람 모양 말판 말): 머리 + 몸통
-const PAWN = ['...kkkk...', '..kxxxxk..', '..kxhxxk..', '..kxxxxk..', '...kxxk...', '..kxxxxk..', '.kxhxxxxk.', '.kxxxxxyk.', 'kxxxxxxyyk', 'kkkkkkkkkk'];
+// 말: 동그란 머리 + 종 모양 몸통
 export function pawn(color = 'pink', size = 0) {
-  const [x, y] = Array.isArray(color) ? color : (COLORS[color] || COLORS.pink);
-  return px(PAWN, size, { k: 'var(--ink)', x, y, h: '#ffffffaa' });
+  const [x, y] = pick(color), id = gid('p' + x + y);
+  return wrap('0 0 40 40', size, `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${x}"/><stop offset="1" stop-color="${y}"/></linearGradient></defs>
+    <ellipse cx="20" cy="36" rx="13" ry="3" fill="#00000022"/>
+    <path d="M12 35 C12 26 15 21 20 21 C25 21 28 26 28 35 Z" fill="url(#${id})"/><circle cx="20" cy="13" r="8" fill="url(#${id})"/>
+    <circle cx="17.5" cy="10.5" r="2.3" fill="#fff" opacity=".7"/>`);
 }
 
-// 주사위 눈 1~6
-const PIPS = { 1: [[5, 5]], 2: [[2, 2], [8, 8]], 3: [[2, 2], [5, 5], [8, 8]], 4: [[2, 2], [8, 2], [2, 8], [8, 8]], 5: [[2, 2], [8, 2], [5, 5], [2, 8], [8, 8]], 6: [[2, 2], [8, 2], [2, 5], [8, 5], [2, 8], [8, 8]] };
+// 주사위 1~6: 둥근 네모에 동그란 눈
+const PIPS = { 1: [[20, 20]], 2: [[12, 12], [28, 28]], 3: [[12, 12], [20, 20], [28, 28]], 4: [[12, 12], [28, 12], [12, 28], [28, 28]], 5: [[12, 12], [28, 12], [20, 20], [12, 28], [28, 28]], 6: [[12, 11], [28, 11], [12, 20], [28, 20], [12, 29], [28, 29]] };
 export function die(n = 1, size = 0) {
-  const g = Array.from({ length: 12 }, (_, y) => [...(y === 0 || y === 11 ? '.kkkkkkkkkk.' : 'kwwwwwwwwwwk')]);
-  for (const [x, y] of PIPS[n] || PIPS[1]) for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) g[y + dy][x + dx] = 'p';
-  return px(g.map((r) => r.join('')), size, { k: 'var(--ink)', w: '#fff', p: n === 1 ? 'var(--accent)' : 'var(--ink)' });
+  const pips = (PIPS[n] || PIPS[1]).map(([cx, cy]) => `<circle cx="${cx}" cy="${cy}" r="${n === 1 ? 5 : 3.6}" fill="${n === 1 ? 'var(--accent)' : 'var(--ink)'}"/>`).join('');
+  return wrap('0 0 40 40', size, `<rect x="3" y="5" width="34" height="34" rx="9" fill="#00000018"/><rect x="3" y="2" width="34" height="34" rx="9" fill="#fff" stroke="var(--line)" stroke-width="1.5"/>${pips}`);
 }
 
-// 작은 그림들 (카드 썸네일, 칸 표시용)
+// 칸 표시용 작은 그림
 export const ICONS = {
-  star:  ['...k...', '..kyk..', 'kkyyykk', 'kyyyyyk', '.kyyyk.', 'kyykyyk', 'kk...kk'],
-  heart: ['.kk.kk.', 'kppkppk', 'kpppppk', 'kpppppk', '.kpppk.', '..kpk..', '...k...'],
-  flag:  ['kkkkk..', 'kpppkk.', 'kppppk.', 'kpppkk.', 'kkkk...', 'k......', 'k......'],
-  arrow: ['...k...', '..kyk..', '.kyyyk.', 'kkyyykk', '..kyk..', '..kyk..', '..kkk..'],
-  skull: ['.kkkkk.', 'kwwwwwk', 'kwkwkwk', 'kwkwkwk', 'kwwwwwk', '.kwkwk.', '.kkkkk.'],
+  star:  '<path d="M20 4l4.7 9.6 10.6 1.5-7.7 7.5 1.8 10.5L20 28.1l-9.4 5 1.8-10.5-7.7-7.5 10.6-1.5z" fill="#ffd84d" stroke="#e0a417" stroke-width="2" stroke-linejoin="round"/>',
+  heart: '<path d="M20 34S5 25 5 14.5C5 9 9 6 13 6c3 0 5.5 2 7 4.5C21.5 8 24 6 27 6c4 0 8 3 8 8.5C35 25 20 34 20 34z" fill="#ff8fb1" stroke="#d9577f" stroke-width="2"/>',
+  flag:  '<path d="M10 36V5" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><path d="M11 6h19l-5 7 5 7H11z" fill="var(--accent)" stroke-linejoin="round"/>',
+  arrow: '<circle cx="20" cy="20" r="16" fill="#6fd6b3"/><path d="M20 30V11M12 18l8-8 8 8" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  skull: '<path d="M20 5C11 5 6 11 6 18c0 5 2.5 8 5 9.5V33h18v-5.5c2.5-1.5 5-4.5 5-9.5C34 11 29 5 20 5z" fill="#fff" stroke="var(--ink)" stroke-width="2"/><circle cx="14.5" cy="18" r="3.5" fill="var(--ink)"/><circle cx="25.5" cy="18" r="3.5" fill="var(--ink)"/><path d="M16 33v-4M20 33v-4M24 33v-4" stroke="var(--ink)" stroke-width="1.6"/>',
 };
-export function icon(name, size = 0) {
-  return px(ICONS[name] || ICONS.star, size, { k: 'var(--ink)', y: '#ffd84d', p: 'var(--accent)', w: '#fff' });
-}
+export function icon(name, size = 0) { return wrap('0 0 40 40', size, ICONS[name] || ICONS.star); }
 
 // 판(격자) 만들기. el 안에 rows×cols 칸을 깔아요.
 //   onTap(r, c): 칸을 누르면 불려요.  opts.checker: 체크무늬로 칸 색을 번갈아 칠해요.

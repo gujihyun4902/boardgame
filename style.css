@@ -1,9 +1,10 @@
-/* 보드게임 방 — 귀여운 픽셀 테마 '딸기우유'
-   크림 바탕 + 분홍 체크, 민트 판, 갈무리 도트 글꼴, 네 방향 그림자로 만든 각진 픽셀 테두리 */
+/* 보드게임 방 — 귀여운 픽셀 테마 '소다 하늘'
+   하늘색 체크 바탕, 노란 판, 갈무리 도트 글꼴, 네 방향 그림자로 만든 각진 픽셀 테두리.
+   판 위의 돌·말·주사위는 픽셀이 아닌 매끈한 그림이에요(kit.js). */
 :root{
-  --bg:#fff6ee; --check:#ffd6e333; --card:#fffdf8; --ink:#5a3a48; --soft:#a07f8c; --shade:#f2b8ca;
-  --chip:#ffe1ea; --line:#f0c9d6; --accent:#ff6f9c; --on:#ffeef3;
-  --felt:#9ad9c4; --cell:#b8e8d6; --cell2:#a9e0cb; --hint:#ffffffcc;
+  --bg:#eaf6ff; --check:#bfe2ff55; --card:#ffffff; --ink:#2f3e66; --soft:#7c8bb0; --shade:#a9d4f5;
+  --chip:#fff1a8; --line:#cfe3f5; --accent:#ff7a59; --on:#fff8d6;
+  --felt:#ffd15c; --cell:#ffe08a; --cell2:#ffd977; --hint:#e0a417aa;
   --font:Galmuri11, "Apple SD Gothic Neo", monospace;
 }
 *{box-sizing:border-box;min-width:0}
@@ -84,21 +85,22 @@ button.pb:active{transform:translate(3px,3px);box-shadow:0 -3px 0 var(--ink),0 3
 .btn.main{background:var(--accent);color:#fff}
 
 /* 판 도구(kit.grid) */
-.grid{display:grid;gap:4px;width:100%;height:100%}
-.cell{background:var(--cell);display:grid;place-items:center;position:relative;padding:8%}
+.grid{display:grid;gap:5px;width:100%;height:100%}
+.cell{background:var(--cell);display:grid;place-items:center;position:relative;padding:8%;border-radius:8px}
 .cell.alt{background:var(--cell2)}
 .cell>svg{width:100%;height:100%}
-.cell.can::after{content:"";position:absolute;width:16%;height:16%;background:var(--hint);animation:blink 1s steps(2) infinite}
+.cell.can::after{content:"";position:absolute;width:22%;height:22%;border-radius:50%;background:var(--hint);box-shadow:0 0 0 4px #ffffff66;animation:blink 1.2s ease-in-out infinite}
 .cell.hot{box-shadow:inset 0 0 0 3px var(--accent)}
-.cell.pop>*{animation:pop .25s steps(3)}
+.cell.pop>*{transform-origin:center}
+.cell.pop>*{animation:pop .28s ease-out}
 @keyframes blink{50%{opacity:.35}}
-@keyframes pop{0%{transform:scale(.5)}100%{transform:scale(1)}}
+@keyframes pop{0%{transform:scale(.4)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
 .mascot{flex:none;display:block}
 .mascot.bounce{animation:hop .5s steps(2) 2}
 @keyframes hop{50%{transform:translateY(-6px)}}
 
 /* 창 */
-.dim{position:fixed;inset:0;background:#5a3a4866;display:grid;place-items:center;padding:20px;z-index:10}
+.dim{position:fixed;inset:0;background:#2f3e6666;display:grid;place-items:center;padding:20px;z-index:10}
 .dlg{width:min(360px,100%);max-height:86dvh;overflow:auto;padding:18px 16px 16px}
 .dlg h2{font:700 19px var(--font);margin-bottom:8px;text-align:center}
 .dlg .art{display:flex;justify-content:center;margin-bottom:8px}
@@ -111,3 +113,4 @@ button.pb:active{transform:translate(3px,3px);box-shadow:0 -3px 0 var(--ink),0 3
   box-shadow:0 -3px 0 var(--ink),0 3px 0 var(--ink),-3px 0 0 var(--ink),3px 0 0 var(--ink);outline:none}
 .dlg .btns{margin-top:14px}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:8px 14px;z-index:20;white-space:nowrap}
+

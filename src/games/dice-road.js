@@ -37,7 +37,7 @@ export default {
     const { kit } = ctx;
     let at = 0, turns = 0, rolling = false, over = false;
     const sb = ctx.scoreboard([
-      { icon: kit.pawn('pink'), name: '지금 칸', value: '출발' },
+      { icon: kit.pawn('blue'), name: '지금 칸', value: '출발' },
       { icon: kit.die(6), name: '굴린 횟수', value: 0 },
     ]);
     sb.turn(0);
@@ -51,7 +51,7 @@ export default {
     const num = (i) => `<span style="position:absolute;left:3px;top:1px;font-size:10px;color:var(--soft)">${i === 0 ? '출발' : i}</span>`;
     function drawCell(i, pop = false) {
       const [r, c] = pos(i);
-      g.set(r, c, num(i) + (i === at ? `<div style="width:80%;height:80%">${kit.pawn('pink')}</div>` : base(i)), pop);
+      g.set(r, c, num(i) + (i === at ? `<div style="width:80%;height:80%">${kit.pawn('blue')}</div>` : base(i)), pop);
     }
     function drawAll() {
       for (let i = 0; i <= LAST; i++) drawCell(i);
