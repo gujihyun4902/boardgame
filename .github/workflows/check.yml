@@ -1,0 +1,15 @@
+# 누가 올릴 때마다 자동으로 점검해요. 결과는 GitHub 저장소의 Actions 탭이나 커밋 옆 ✓/✗ 표시로 볼 수 있어요.
+name: 점검
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 문법 검사
+        run: for f in src/*.js src/games/*.js tools/*.mjs; do node --check "$f" || exit 1; done
+      - name: 게임 파일 점검
+        run: node tools/check.mjs

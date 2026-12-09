@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff6ee">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="보드게임 방">
+<title>보드게임 방</title>
+<link rel="icon" href="icon/icon.svg?v=1" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon/icon-180.png?v=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- 첫 화면: 게임 고르기 + 순위표 -->
+  <section id="home" class="screen">
+    <div class="top">
+      <span id="homeMascot" class="mascot"></span>
+      <div class="pb bub"><h1>보드게임 방</h1><small id="homeSay">데구리랑 한 판 할래?</small></div>
+      <button class="pb nick" id="nickBtn" type="button">이름 정하기</button>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="pb rank">
+      <div class="rhead">
+        <button id="rPrev" type="button" aria-label="이전 게임 순위표">◀</button>
+        <h2 id="rTitle">순위표</h2>
+        <button id="rNext" type="button" aria-label="다음 게임 순위표">▶</button>
+      </div>
+      <div id="rRows" class="rrows"></div>
+    </div>
+  </section>
+
+  <!-- 게임 화면 -->
+  <section id="play" class="screen" hidden>
+    <div class="ghead">
+      <button class="pb back" id="backBtn" type="button" aria-label="목록으로">◀</button>
+      <h1 class="title" id="gTitle"></h1>
+      <div class="pb timer" id="timer">00:00</div>
+    </div>
+    <div class="scorebar" id="scorebar"></div>
+    <div class="boardwrap"><div class="pb board" id="board"></div></div>
+    <div class="pb rec">
+      <div><span>내 최고</span><b id="recBest">-</b></div>
+      <div><span>오늘</span><b id="recToday">0판</b></div>
+      <div><span>순위</span><b id="recRank">-</b></div>
+    </div>
+    <div class="foot">
+      <span id="playMascot" class="mascot"></span>
+      <div class="pb say"><b id="sayText"></b><span id="saySub"></span></div>
+    </div>
+    <div class="btns">
+      <button class="pb btn" id="rulesBtn" type="button">규칙 보기</button>
+      <button class="pb btn main" id="againBtn" type="button">처음부터</button>
+    </div>
+  </section>
+
+  <div id="dim" class="dim" hidden><div class="pb dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
+  <div id="toast" class="pb toast" hidden></div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
