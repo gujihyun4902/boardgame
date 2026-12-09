@@ -10,8 +10,8 @@ export async function loadGames(files = GAME_FILES) {
   const results = await Promise.allSettled(files.map((f) => import(f)));
   return results.map((r, i) => {
     const g = r.status === 'fulfilled' && r.value && r.value.default;
-    if (g && g.id && typeof g.start === 'function') return g;
-    console.error('게임을 불러오지 못했어요:', files[i], r.reason || '(export default나 start가 없어요)');
+    if (g && g.id && (typeof g.start === 'function' || typeof g.setup === 'function')) return g;
+    console.error('게임을 불러오지 못했어요:', files[i], r.reason || '(export default나 start/setup이 없어요)');
     return { id: 'broken-' + i, name: files[i].replace('./', ''), desc: '오류가 있어서 잠시 쉬어요', broken: true };
   });
 }

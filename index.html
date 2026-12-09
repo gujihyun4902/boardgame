@@ -58,6 +58,29 @@
     </div>
   </section>
 
+  <!-- 친구랑 하는 게임의 방 (시작 전) -->
+  <section id="room" class="screen" hidden>
+    <div class="ghead">
+      <button class="pb back" id="roomBack" type="button" aria-label="방에서 나가기">◀</button>
+      <h1 class="title" id="roomTitle">방</h1>
+    </div>
+    <div class="pb code"><small>방 번호</small><b id="roomCode">----</b><small>친구들이 '방 번호로 들어가기'에 넣으면 돼요</small></div>
+    <div class="seats">
+      <div id="seatList" class="seatlist"></div>
+      <div class="pb botrow"><span>데구리도 같이 하기</span>
+        <button class="pb step" id="botMinus" type="button" aria-label="데구리 빼기">−</button><b id="botCount">0명</b><button class="pb step" id="botPlus" type="button" aria-label="데구리 더하기">+</button></div>
+      <div class="pb rulesbox"><b>이렇게 해요</b><ol id="roomRules"></ol></div>
+    </div>
+    <div class="foot">
+      <span class="mascot" id="roomMascot"></span>
+      <div class="pb say"><b id="roomSay"></b><span id="roomSub"></span></div>
+    </div>
+    <div class="btns">
+      <button class="pb btn" id="roomCopy" type="button">번호 보내기</button>
+      <button class="pb btn main" id="roomStart" type="button">시작하기</button>
+    </div>
+  </section>
+
   <div id="dim" class="dim" hidden><div class="pb dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
   <div id="toast" class="pb toast" hidden></div>
 </div>

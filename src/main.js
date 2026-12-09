@@ -6,6 +6,7 @@ import * as sound from './sound.js';
 import * as board from './leaderboard.js';
 import { REPO_URL } from './config.js';
 import { loadGames, GAME_FILES } from './games/index.js';
+import { initMulti, openMulti, isMulti, stopMatch, debug as multiDebug } from './multi.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -16,7 +17,8 @@ const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.ge
 
 let games = [];
 let rankIdx = 0;
-let run = null; // 지금 하고 있는 판
+let run = null; // 지금 하고 있는 판 (혼자 하는 게임)
+let current = null; // 지금 화면의 게임 (규칙 보기용)
 
 // ---------- 닉네임 ----------
 const getNick = () => localStorage.getItem('bg_nick') || '';
@@ -68,10 +70,10 @@ function renderList() {
     if (g.broken) return `<div class="pb card off"><div class="thumb">${kit.mascot(4, 'sad')}</div><div><h3>${esc(g.name)}</h3><p>${esc(g.desc)}</p></div></div>`;
     let thumb = '';
     try { thumb = g.thumb ? g.thumb(kit) : ''; } catch { thumb = ''; }
-    const tags = [g.mode, g.minutes, g.author && '만든 사람 ' + g.author].filter(Boolean).map((t) => `<span class="tag">${esc(t)}</span>`).join('');
+    const tags = [g.mode || (isMulti(g) ? `친구랑 ${g.players.min}~${g.players.max}명` : ''), g.minutes, g.author && '만든 사람 ' + g.author].filter(Boolean).map((t) => `<span class="tag">${esc(t)}</span>`).join('');
     return `<button class="pb card" type="button" data-i="${i}"><div class="thumb">${thumb || kit.mascot(4)}</div><div><h3>${esc(g.name)}</h3><p>${esc(g.desc || '')}</p><div class="meta">${tags}</div></div></button>`;
   }).join('') + `<button class="empty" type="button" id="makeBtn">+ 내 보드게임 만들어 넣기<br>문서를 AI에게 읽히면 만들어 줘요</button>`;
-  list.querySelectorAll('[data-i]').forEach((b) => { b.onclick = () => startGame(games[+b.dataset.i]); });
+  list.querySelectorAll('[data-i]').forEach((b) => { b.onclick = () => openGame(games[+b.dataset.i]); });
   $('makeBtn').onclick = showMakeGuide;
 }
 
@@ -105,8 +107,45 @@ function showMakeGuide() {
   $('dlg').querySelector('[data-x]').onclick = closeDialog;
 }
 
+// 화면 바꾸기: home | play | room. play의 free는 여럿이 하는 게임처럼 판을 게임이 통째로 그리는 모양이에요
+function showScreen(name, opt = {}) {
+  for (const id of ['home', 'play', 'room']) $(id).hidden = id !== name;
+  if (name !== 'play') return;
+  $('play').classList.toggle('free', !!opt.free);
+  $('gTitle').textContent = opt.title || '';
+  $('board').innerHTML = ''; $('board').style.pointerEvents = '';
+  $('scorebar').innerHTML = '';
+  $('timer').textContent = opt.free ? '규칙' : '00:00';
+}
+
+function openGame(g) {
+  sound.unlock();
+  current = g;
+  if (isMulti(g)) return openMulti(g);
+  return startGame(g);
+}
+
+// 고르기 창: 버튼 중 하나를 누를 때까지 기다려요. 고른 번호(0부터)를 돌려줘요. alive()가 거짓이 되면 답하지 않아요
+function choose(title, options, text = '', alive = () => true) {
+  return new Promise((res) => {
+    openDialog(`<h2>${esc(title)}</h2>${text ? `<p class="small">${esc(text)}</p>` : ''}<div class="btns" style="flex-wrap:wrap">${options.map((o, i) => `<button class="pb btn${i === 0 ? ' main' : ''}" data-c="${i}">${o}</button>`).join('')}</div>`);
+    $('dlg').querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => { $('dim').hidden = true; if (alive()) res(+b.dataset.c); }; });
+  });
+}
+
+// 이 기기의 오늘 기록과 최고 기록, 순위표 올리기 (여럿이 하는 게임용)
+function recordResult(g, win, score) {
+  const t = getToday(g); t.plays++; if (win) t.wins++;
+  localStorage.setItem('bg_today_' + g.id, JSON.stringify(t));
+  if (!Number.isFinite(score)) return;
+  const best = getBest(g);
+  if (best === null || (order(g) === 'low' ? score < best : score > best)) localStorage.setItem('bg_best_' + g.id, String(score));
+  board.submit({ game: g.id, name: getNick(), score, time: 60 }).catch(() => {});
+}
+
 function showHome() {
-  $('play').hidden = true; $('home').hidden = false;
+  stopRun(); stopMatch(); closeDialog();
+  showScreen('home');
   $('homeMascot').innerHTML = kit.mascot(5);
   renderRank();
 }
@@ -147,12 +186,10 @@ function stopRun() {
 async function startGame(g) {
   sound.unlock();
   if (!getNick()) await askNick(true);
-  stopRun();
-  $('home').hidden = true; $('play').hidden = false;
-  $('gTitle').textContent = g.name;
-  $('scorebar').innerHTML = '';
+  stopRun(); stopMatch();
+  current = g;
+  showScreen('play', { title: g.name });
   const el = $('board');
-  el.innerHTML = ''; el.style.pointerEvents = '';
   const r = run = { game: g, alive: true, ended: false, timers: [], t0: Date.now(), tick: 0, handle: null };
   const timerText = () => board.formatTime((Date.now() - r.t0) / 1000);
   $('timer').textContent = '00:00';
@@ -182,13 +219,7 @@ async function startGame(g) {
       };
     },
     // 고르기 창: 버튼 중 하나를 누를 때까지 기다려요. 고른 번호(0부터)를 돌려줘요.
-    choose(title, options, text = '') {
-      return new Promise((res) => {
-        if (!r.alive) return;
-        openDialog(`<h2>${esc(title)}</h2>${text ? `<p class="small">${esc(text)}</p>` : ''}<div class="btns" style="flex-wrap:wrap">${options.map((o, i) => `<button class="pb btn${i === 0 ? ' main' : ''}" data-c="${i}">${o}</button>`).join('')}</div>`);
-        $('dlg').querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => { $('dim').hidden = true; if (r.alive) res(+b.dataset.c); }; });
-      });
-    },
+    choose: (title, options, text = '') => choose(title, options, text, () => r.alive),
     // 판 끝: win(이겼는지), score(순위표 점수, 이겼을 때만 올라가요), text(한 줄)
     finish({ win = true, score, text = '' } = {}) {
       if (!r.alive || r.ended) return;
@@ -216,7 +247,7 @@ async function startGame(g) {
           <p class="small">${esc(text)}${text ? ' · ' : ''}걸린 시간 ${board.formatTime(sec)}</p>
           <p class="small" id="sent">${has ? '순위표에 올리는 중…' : '이긴 판만 순위표에 올라가요'}</p>
           <div class="btns"><button class="pb btn" data-home>목록으로</button><button class="pb btn main" data-again>한 판 더</button></div>`);
-        $('dlg').querySelector('[data-home]').onclick = () => { stopRun(); showHome(); };
+        $('dlg').querySelector('[data-home]').onclick = showHome;
         $('dlg').querySelector('[data-again]').onclick = () => startGame(g);
         if (has) {
           board.submit({ game: g.id, name: getNick(), score, time: Math.round(sec) }).then(async (res) => {
@@ -240,7 +271,7 @@ async function startGame(g) {
 }
 
 function showRules() {
-  const g = run && run.game; if (!g) return;
+  const g = current; if (!g) return;
   const rules = Array.isArray(g.rules) ? g.rules : [String(g.rules || '')];
   openDialog(`<div class="art">${kit.mascot(5, 'wink')}</div><h2>${esc(g.name)} 규칙</h2><ol>${rules.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
     ${g.score && g.score.label ? `<p class="small">순위표: ${esc(g.score.label)} (${order(g) === 'low' ? '작을수록' : '클수록'} 좋아요)</p>` : ''}
@@ -255,7 +286,9 @@ async function boot() {
   $('nickBtn').onclick = () => askNick(false).then(renderRank);
   $('rPrev').onclick = () => { rankIdx--; renderRank(); };
   $('rNext').onclick = () => { rankIdx++; renderRank(); };
-  $('backBtn').onclick = () => { stopRun(); showHome(); };
+  $('backBtn').onclick = showHome;
+  $('timer').onclick = () => { if ($('play').classList.contains('free')) showRules(); };
+  initMulti({ openDialog, closeDialog, toast, showHome, showScreen, getNick, askNick, esc, choose, recordResult });
   $('againBtn').onclick = () => run && startGame(run.game);
   $('rulesBtn').onclick = showRules;
   document.addEventListener('pointerdown', () => sound.unlock(), { once: true });
@@ -273,8 +306,8 @@ async function boot() {
   });
   renderList();
   showHome();
-  if (TEST) window.__test = { games, start: (id) => startGame(games.find((g) => g.id === id)), get run() { return run; } };
+  if (TEST) window.__test = { games, start: (id) => openGame(games.find((g) => g.id === id)), get run() { return run; }, get match() { return multiDebug(); } };
   const direct = Q.get('play');
-  if (direct) { const g = games.find((x) => x.id === direct && !x.broken); if (g) startGame(g); }
+  if (direct) { const g = games.find((x) => x.id === direct && !x.broken); if (g) openGame(g); }
 }
 boot();
