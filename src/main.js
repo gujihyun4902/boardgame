@@ -7,6 +7,7 @@ import * as board from './leaderboard.js';
 import { REPO_URL } from './config.js';
 import { loadGames, GAME_FILES } from './games/index.js';
 import { initMulti, openMulti, isMulti, stopMatch, debug as multiDebug } from './multi.js';
+import { initChat, showPlayButton } from './chat.js';
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -130,6 +131,7 @@ function showScreen(name, opt = {}) {
   $('board').innerHTML = ''; $('board').style.pointerEvents = '';
   $('scorebar').innerHTML = '';
   $('timer').textContent = opt.free ? '규칙' : '00:00';
+  showPlayButton(false);
 }
 
 function openGame(g) {
@@ -303,6 +305,7 @@ async function boot() {
   $('rNext').onclick = () => { rankIdx++; renderRank(); };
   $('backBtn').onclick = showHome;
   $('timer').onclick = () => { if ($('play').classList.contains('free')) showRules(); };
+  initChat();
   initMulti({ openDialog, closeDialog, toast, showHome, showScreen, getNick, askNick, esc, choose, recordResult, theme });
   $('againBtn').onclick = () => run && startGame(run.game);
   $('rulesBtn').onclick = showRules;

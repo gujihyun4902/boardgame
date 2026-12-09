@@ -6,6 +6,7 @@ import * as kit from './kit.js';
 import * as sound from './sound.js';
 import * as net from './online.js';
 import { rng } from './rng.js';
+import * as chat from './chat.js';
 
 let ui = null;          // main.js가 넘겨주는 화면 도구
 let match = null;       // 지금 하는 판
@@ -104,7 +105,7 @@ async function showLobby(g, room) {
   $('roomStart').disabled = false;
   $('roomCode').textContent = room.code;
   $('roomRules').innerHTML = (g.rules || []).slice(0, 4).map((r) => `<li>${ui.esc(r)}</li>`).join('');
-  $('roomBack').onclick = async () => { closeLobby(); forgetRoom(); await net.leaveRoom(room.code).catch(() => {}); ui.showHome(); };
+  $('roomBack').onclick = async () => { closeLobby(); forgetRoom(); chat.chatLeave(); await net.leaveRoom(room.code).catch(() => {}); ui.showHome(); };
   $('roomCopy').onclick = async () => {
     const text = `보드게임 방 '${g.name}' 같이 하자! 방 번호 ${room.code}\n${location.origin + location.pathname}`;
     try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); ui.toast('복사했어요'); } } catch {}
@@ -141,16 +142,18 @@ async function showLobby(g, room) {
   const loadSeats = async () => { try { L.seats = await net.getSeats(room.code); draw(); } catch {} };
   draw();
   L.stop = await net.listen(room.code, {
+    chat: chat.chatReceive,
     seats: loadSeats,
     room: (r) => { if (lobby !== L || !r) return; L.room = r; if (r.status === 'play') { closeLobby(); playRoom(g, r); } else draw(); },
     ready: loadSeats,
   });
+  if (lobby === L) chat.chatJoin(room.code, ui.getNick(), (m) => L.stop.chat(m));
   // 듣기 시작하기 전에 시작됐을 수도 있어요
   const fresh = await net.getRoom(room.code).catch(() => null);
   if (fresh && fresh.status === 'play' && lobby === L) { closeLobby(); playRoom(g, fresh); }
 }
 
-function closeLobby() { if (lobby) { const s = lobby.stop; lobby = null; if (s) s(); } }
+function closeLobby() { if (lobby) { const s = lobby.stop; lobby = null; chat.chatPause(); if (s) s(); } }
 
 async function playRoom(g, room) {
   const seats = await net.getSeats(room.code);
@@ -163,7 +166,9 @@ async function playRoom(g, room) {
 // ---------- 한 판 ----------
 export function stopMatch() {
   closeLobby();
+  chat.closeSheet();
   if (!match) return;
+  if (match.net) chat.chatLeave();
   match.alive = false;
   match.timers.forEach(clearTimeout);
   if (match.stop) match.stop();
@@ -212,16 +217,22 @@ async function startMatch(g, opt) {
     },
     // 게임 화면에 있는 동안만 테마 색 바꾸기: { '--bg': '#123', '--felt': '#456' } 처럼 CSS 변수만. 나가면 엔진이 되돌려요
     theme: (vars) => M.alive && ui.theme(vars),
+    // 방 대화 (연습 판에서는 null): mount(el)로 게임 안 칸을 대화창으로, system(글)로 게임 소식 한 줄
+    chat: opt.net ? { mount: (el) => M.alive && chat.chatMount(el), system: (t) => M.alive && chat.chatSystem(t) } : null,
   };
+  if (opt.net) chat.chatJoin(opt.net, ui.getNick(), null);   // 게임 화면이 대화창을 붙일 수 있게 먼저 들어가 둬요
   try { M.handle = g.view(ctx) || {}; } catch (e) { console.error(e); ui.toast('이 게임 화면에 오류가 있어요'); return ui.showHome(); }
 
+  chat.showPlayButton(!!opt.net && !chat.chatHasPanel());
   if (opt.net) {
     M.stop = await net.listen(opt.net, {
+      chat: chat.chatReceive,
       move: (m) => ingest(M, [m]),
       reconnect: () => refetch(M),
       room: (r) => { if (r && r.status === 'done' && M.alive) refetch(M); },
       peek: (msg) => { if (M.alive && msg && msg.p !== M.me && M.handle.peek) try { M.handle.peek(msg.p, msg.d); } catch (e) { console.error(e); } },
     });
+    if (M.alive) chat.chatJoin(opt.net, ui.getNick(), (m) => M.stop.chat(m));
     await refetch(M);
   }
   changed(M, true);

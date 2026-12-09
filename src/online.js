@@ -104,7 +104,8 @@ export async function listen(code, on) {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: 'code=eq.' + code }, (p) => on.room && on.room(p.new))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'seats', filter: 'room=eq.' + code }, () => on.seats && on.seats())
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'moves', filter: 'room=eq.' + code }, (p) => on.move && on.move(p.new))
-    .on('broadcast', { event: 'peek' }, (m) => on.peek && on.peek(m.payload));
+    .on('broadcast', { event: 'peek' }, (m) => on.peek && on.peek(m.payload))
+    .on('broadcast', { event: 'chat' }, (m) => on.chat && on.chat(m.payload));
   let first = true;
   ch.subscribe((status) => {
     if (status === 'SUBSCRIBED') { if (!first && on.reconnect) on.reconnect(); first = false; if (on.ready) on.ready(); }
@@ -112,5 +113,6 @@ export async function listen(code, on) {
   const stop = () => db.removeChannel(ch);
   // 저장하지 않고 방에 잠깐 알리기 (만드는 중인 꼬치 같은 것)
   stop.broadcast = (payload) => ch.send({ type: 'broadcast', event: 'peek', payload });
+  stop.chat = (payload) => ch.send({ type: 'broadcast', event: 'chat', payload });
   return stop;
 }

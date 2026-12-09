@@ -2,7 +2,7 @@
 // 규칙 흐름은 꼬치 만들기 스피드 게임(꼬치의 달인)을 따르고, 이름·재료·주문 카드·그림은 새로 만들었어요.
 //  - 각자 재료 큐브 4개(소시지·새우·떡·버섯)와 띠 2개(김·치즈). 띠는 재료를 감싸거나 재료 사이에 끼워요
 //  - 먼저 접시에 올린 꼬치가 맞으면 주문 카드(점수)를 가져가고, 틀리면 그 주문은 쉬어요
-//  - 주문을 가져간 사람은 다음 주문을 처음부터 만들어요
+//  - 새 주문이 나오면 모두 꼬치를 다 빼고 처음부터 만들어요 (사용자가 정한 규칙)
 //  - 호객 카드: "꼬치!"를 먼저 누른 사람이 남의 카드 1장을 뺏어요(아무도 없으면 덱에서)
 //  - 마지막 6장 사이에 섞인 가게 마감 카드가 나오면 끝나요
 // 컴퓨터(마우스) 전용이에요. 화면에서 재료를 끌어 꼬치에 끼우고, 꼬치 손잡이를 잡아 접시로 끌어 놓아요.
@@ -100,7 +100,7 @@ export default {
     '주문 카드가 나오면 모두 동시에 카드와 똑같이 꼬치를 만들어요. 띠는 재료 위에 놓으면 감싸고, 재료 사이에 놓으면 끼워져요.',
     '다 만들면 꼬치 손잡이를 잡고 가운데 접시로 끌어 놓아요. "맛있게 드세요!"',
     '맞으면 주문 카드(점수)를 가져가요. 틀리면 이번 주문은 쉬고, 나머지는 계속 만들어요.',
-    '주문을 가져간 사람은 다음 주문을 처음부터 다시 만들어야 해요.',
+    '새 주문이 나오면 모두 꼬치가 다 빠져서 처음부터 다시 만들어요.',
     '호객 카드가 나오면 "꼬치!"(또는 스페이스)를 먼저 누른 사람이 다른 사람 카드 1장을 뺏어요. 뺏을 카드가 없으면 덱에서 1장 가져가요.',
     '마지막 6장 사이 어딘가에 섞인 가게 마감 카드가 나오면 끝나요. 점수가 가장 높은 사람이 이겨요(같으면 같이 이겨요).',
   ],
@@ -273,7 +273,8 @@ const CSS = `
 .kx-p .st.bad{color:var(--accent)}
 .kx-p .st.good{color:#2f9e7c}
 .kx-face{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--font);color:#fff;flex:none}
-.kx-log{flex:1;padding:10px 12px;font-size:12px;line-height:1.8;overflow:hidden;margin:3px}
+.kx-players{display:flex;flex-direction:column;gap:12px}
+.kx-log{flex:1;padding:10px 12px;font-size:12px;line-height:1.8;overflow:hidden;margin:3px;min-height:0}
 .kx-log b{font:700 13px var(--font)}
 .kx-pop{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:20;padding:18px 26px;text-align:center;min-width:360px;pointer-events:none}
 .kx-pop .big{font:700 30px var(--font);color:var(--accent);margin:4px 0}
@@ -306,10 +307,10 @@ function makeView(ctx) {
       <div class="kx-tray" data-tray></div>
       <div data-outmsg></div>
     </div>
-    <div class="kx-side" data-side></div>
+    <div class="kx-side"><div class="kx-players" data-side></div><div class="pb kx-log" data-log></div></div>
   </div>`;
   const $ = (sel) => root.querySelector(sel);
-  const els = { card: $('[data-card]'), plate: $('[data-plate]'), dish: $('[data-dish]'), pst: $('[data-pst]'), zone: $('[data-zone]'), tray: $('[data-tray]'), outmsg: $('[data-outmsg]'), side: $('[data-side]') };
+  const els = { log: $('[data-log]'), card: $('[data-card]'), plate: $('[data-plate]'), dish: $('[data-dish]'), pst: $('[data-pst]'), zone: $('[data-zone]'), tray: $('[data-tray]'), outmsg: $('[data-outmsg]'), side: $('[data-side]') };
 
   let S = null;            // 지금 판
   let sk = [];             // 내가 만드는 꼬치 (이 컴퓨터에만)
@@ -403,8 +404,12 @@ function makeView(ctx) {
       return `<div class="pb kx-p"${isMe ? ' style="background:var(--on)"' : ''}><div class="hd"><span class="kx-face" style="background:${FACES[p % 4]}">${esc(nm[0])}</span>${esc(nm)}${isMe ? ' (나)' : ''}<b>${total(S, p)}점</b></div>
         ${!isMe && !ctx.isBot(p) ? `<div class="mini">${skHTML(items, '--c:28px;--h:40px;--gap:3px;--sh:5px')}</div>` : ''}
         <div class="st ${cls}">${st ? st + ' · ' : ''}카드 ${S.got[p].length}장</div></div>`;
-    }).join('') + `<div class="pb kx-log"><b>가게 소식</b><br>${log.slice(-7).map(esc).join('<br>')}</div>`;
+    }).join('');
   }
+  // 가게 소식: 방 게임이면 대화창 안에 작은 글씨로, 연습이면 이 칸에
+  const chatMode = !!(ctx.chat && ctx.chat.mount(els.log));
+  function addLog(t) { if (chatMode) ctx.chat.system(t); else { log.push(t); drawLog(); } }
+  function drawLog() { if (!chatMode) els.log.innerHTML = `<b>가게 소식</b><br>${log.slice(-9).map(esc).join('<br>')}`; }
 
   function popup(html, cls, ms) {
     root.querySelectorAll('.kx-pop,.kx-dim').forEach((e) => e.remove());
@@ -425,34 +430,36 @@ function makeView(ctx) {
       ctx.sound('step');
       popup(`<div style="display:flex;justify-content:center">${kit.mascot(4, 'wow')}</div><div class="mid">${esc(who)}</div><div class="big">"맛있게 드세요!"</div><div class="sub">확인하는 중…</div>`, 'serve', 1250);
       ctx.later(1300, () => {
-        if (ev.ok) { ctx.sound(ev.p === me ? 'win' : 'good'); popup(`<div class="mid">정답!</div><div class="big">${esc(who)} +${ptsOf(ev.card)}점</div><div class="sub">${ev.p === me ? '다음 주문은 처음부터 다시 만들어요' : '곧 다음 주문이 나와요'}</div>`, '', 1700); }
+        if (ev.ok) { ctx.sound(ev.p === me ? 'win' : 'good'); popup(`<div class="mid">정답!</div><div class="big">${esc(who)} +${ptsOf(ev.card)}점</div><div class="sub">곧 다음 주문이 나와요. 모두 처음부터!</div>`, '', 1700); }
         else { ctx.sound('bad'); popup(`<div class="mid">앗, 틀렸어!</div><div class="big" style="font-size:22px">${esc(ev.why)}</div><div class="sub">${esc(who)}은(는) 이번 주문을 쉬어요</div>`, '', 1700); }
         drawAll();
       });
-      log.push(`${who}: 맛있게 드세요! → ${ev.ok ? `정답 +${ptsOf(ev.card)}점` : `틀림 (${ev.why})`}`);
-      if (ev.ok && ev.p === me) sk = [];   // 가져간 사람은 처음부터
+      addLog(`${who}: 맛있게 드세요! → ${ev.ok ? `정답 +${ptsOf(ev.card)}점` : `틀림 (${ev.why})`}`);
+      if (ev.ok && ev.p === me) sk = [];   // 가져간 사람은 바로 비워요
     } else if (ev.type === 'reveal') {
-      if (ev.card === TOUT) { ctx.sound('good'); popup(`<div class="big">호객 시간!</div><div class="sub">"꼬치!"를 먼저 눌러!</div>`, '', 900); log.push('호객 카드가 나왔어!'); }
-      else if (ev.card !== CLOSE) { ctx.sound('flip'); log.push(`새 주문: ${ptsOf(ev.card)}점`); }
-      else log.push('가게 마감!');
+      sk = [];   // 새 주문: 모두 꼬치를 다 빼고 처음부터
+      ctx.peek({ sk });
+      if (ev.card === TOUT) { ctx.sound('good'); popup(`<div class="big">호객 시간!</div><div class="sub">"꼬치!"를 먼저 눌러!</div>`, '', 900); addLog('호객 카드가 나왔어!'); }
+      else if (ev.card !== CLOSE) { ctx.sound('flip'); addLog(`새 주문: ${ptsOf(ev.card)}점`); }
+      else addLog('가게 마감!');
     } else if (ev.type === 'tout') {
       ctx.sound('good');
       popup(`<div class="mid">${esc(name(ev.p))}이(가) 제일 먼저</div><div class="big">"꼬치!"</div>`, '', 1100);
-      log.push(`${name(ev.p)}이(가) 제일 먼저 "꼬치!"`);
+      addLog(`${name(ev.p)}이(가) 제일 먼저 "꼬치!"`);
     } else if (ev.type === 'steal') {
       const what = ev.card >= 0 ? `${ptsOf(ev.card)}점 카드` : '카드';
       const from = ev.from >= 0 ? `${name(ev.from)}의 ${what}를 뺏었어!` : `덱에서 ${what}를 가져갔어`;
       popup(`<div class="mid">${esc(name(ev.p))}</div><div class="big" style="font-size:22px">${esc(from)}</div>`, '', 1500);
-      log.push(`${name(ev.p)}: ${from}`);
+      addLog(`${name(ev.p)}: ${from}`);
     }
   }
 
-  function drawAll() { if (!S) return; drawCard(); drawPlate(); drawMine(); drawSide(); }
+  function drawAll() { if (!S) return; drawCard(); drawPlate(); drawMine(); drawSide(); drawLog(); }
 
   function changedMine() { drawMine(); drawSide(); ctx.peek({ sk }); }
 
   function tout() { if (S && S.phase === 'tout' && me >= 0) ctx.send({ t: 'tout' }, { quiet: true }); }
-  const onKey = (e) => { if (e.code === 'Space' && S && S.phase === 'tout') { e.preventDefault(); tout(); } };
+  const onKey = (e) => { if (e.target && e.target.closest && e.target.closest('input,textarea')) return; if (e.code === 'Space' && S && S.phase === 'tout') { e.preventDefault(); tout(); } };
   document.addEventListener('keydown', onKey);
 
   // ---------- 끌어 놓기 ----------

@@ -165,3 +165,31 @@ button.pb:active{transform:translate(3px,3px);box-shadow:0 -3px 0 var(--ink),0 3
 /* 넓은 화면 게임 (game.wide: 컴퓨터 전용) */
 body.wide #app{max-width:1520px}
 body.wide #play.free .scorebar{max-width:760px}
+
+/* 방 대화 (chat.js) */
+.chatbtn{margin-left:auto;position:relative;width:44px;font-size:18px;flex:none}
+.chatbtn:not([hidden]) + .timer{margin-left:10px}
+.ct-dot{position:absolute;right:-6px;top:-6px;min-width:20px;height:20px;border-radius:10px;background:var(--accent);color:#fff;font:700 11px/20px var(--font);text-align:center;padding:0 5px}
+.ct-bub{position:fixed;left:50%;transform:translateX(-50%);top:calc(70px + env(safe-area-inset-top));z-index:31;padding:8px 14px;max-width:min(90%,520px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.ct-bub b{color:var(--accent);margin-right:4px}
+body.wide .ct-bub{top:20px}
+.ct-dim{position:fixed;inset:0;background:#2f3e6644;z-index:31}
+.ct-sheet{position:fixed;left:50%;transform:translateX(-50%);width:min(464px,calc(100% - 16px));bottom:calc(8px + env(safe-area-inset-bottom));z-index:32;margin:0;padding:12px 12px 10px;height:min(52dvh,460px)}
+.ct-panel{display:flex;flex-direction:column;gap:8px;min-height:0;line-height:1.4}
+.ct-hd{display:flex;align-items:center;gap:8px;font:700 14px var(--font)}
+.ct-hd small{font-weight:400;color:var(--soft);font-size:11px}
+.ct-hd .x{margin-left:auto;font-size:13px;color:var(--soft)}
+.ct-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;font-size:13px;-webkit-user-select:text;user-select:text}
+.ct-list>:first-child{margin-top:auto}
+.ct-m{display:flex;gap:6px;align-items:flex-end}
+.ct-m .f{width:22px;height:22px;border-radius:50%;color:#fff;font:700 11px/22px var(--font);text-align:center;flex:none}
+.ct-m .t{background:#f1f6fc;padding:5px 9px;border-radius:12px 12px 12px 3px;max-width:80%;word-break:break-all}
+.ct-m.me{flex-direction:row-reverse}
+.ct-m.me .t{background:var(--chip);border-radius:12px 12px 3px 12px}
+.ct-m .n{font-size:10px;color:var(--soft);display:block}
+.ct-sys{text-align:center;font-size:11px;color:var(--soft)}
+.ct-quick{display:flex;gap:6px;flex-wrap:wrap}
+.ct-quick button{font-size:12px;padding:3px 9px;background:var(--chip);border-radius:99px}
+.ct-in{display:flex;gap:6px;margin:0}
+.ct-in input{flex:1;min-width:0;background:#fff;border:0;box-shadow:0 0 0 2px var(--line);padding:8px 10px;font:16px var(--font);color:var(--ink);outline:none;border-radius:0}
+.ct-in button{background:var(--accent);color:#fff;padding:8px 12px;font:700 13px var(--font)}
