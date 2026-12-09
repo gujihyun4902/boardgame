@@ -152,7 +152,7 @@ export default {
     '딱 10 차이 나는 카드는 거꾸로 낼 수 있어요(되돌리기). 오름 더미 44 위에 34, 내림 더미 52 위에 62처럼요.',
     '내 차례에는 2장 이상 내요(덱이 다 떨어지면 1장 이상). 다 냈으면 "차례 끝"을 눌러 손패를 다시 채워요.',
     '숫자는 말하면 안 돼요! 언제든 더미를 누르면 ✋ 건드리지 마 / ✓ 여긴 써도 돼 칩을 올려 둘 수 있어요.',
-    '차례인 사람이 더 낼 카드가 없으면 끝나요. 남은 카드(덱+손패)가 적을수록 잘한 거예요. 0장이면 완벽!',
+    '98장을 다 내면 다 같이 이겨요. 차례인 사람이 낼 카드가 없으면 거기서 져요. 남은 카드(덱+손패)가 적을수록 아깝게 진 거예요.',
   ],
   score: { label: '남은 카드', order: 'low', format: (v) => '남은 ' + v + '장' },
   thumb() {
@@ -208,10 +208,10 @@ export default {
     }
     return null;
   },
-  // 협동이라 끝까지 하면 모두 이긴 거예요. 점수는 다 같이 남은 카드 수(적을수록 좋아요)
+  // 협동이라 98장을 다 내면 모두 이기고, 한 장이라도 남으면 다 같이 져요. 점수는 다 같이 남은 카드 수예요
   result(s) {
     if (!s.over) return null;
-    return { winners: Array.from({ length: s.n }, (_, i) => i), scores: Array(s.n).fill(s.left) };
+    return { winners: s.left ? [] : Array.from({ length: s.n }, (_, i) => i), scores: Array(s.n).fill(s.left) };
   },
   points(s, i) { return s.hands[i].length + '장'; },
 
@@ -307,7 +307,7 @@ export default {
     // 데구리 쪽지에 쓸 말
     function message() {
       const s = S, cur = s.over ? -1 : s.turn;
-      if (s.over) return [s.left ? `끝! 남은 카드 ${s.left}장` : '98장 다 냈어!', `${TOTAL - s.left}장 냈어 · ${grade(s.left)}`, s.left <= 10 ? 'wow' : s.left <= 25 ? 'smile' : 'sad'];
+      if (s.over) return [s.left ? `아쉽다! ${s.left}장 남았어` : '98장 다 냈어! 이겼다!', `${TOTAL - s.left}장 냈어 · ${grade(s.left)}`, s.left <= 10 ? 'wow' : s.left <= 25 ? 'smile' : 'sad'];
       if (cur === me) {
         const n = need(s), h = s.hands[me];
         if (sel != null) {
