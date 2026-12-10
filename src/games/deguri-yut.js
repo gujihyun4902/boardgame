@@ -1,47 +1,56 @@
-// 데구리 윷놀이: 4가락 윷을 던져 29칸 윷판을 돌고 4마리의 데구리 말을 먼저 완주시키는 2~4인 전통 보드게임
+// 데구리 윷놀이: 4가락 윷을 던져 지름길·업기·잡기로 4마리 데구리를 먼저 완주시키는 2~4인 전통 보드게임
 const GOAL = 99;
 const PIECES_PER_PLAYER = 4;
 
 const PLAYER_THEMES = [
-  { name: '노랑', body: '#ffd84d', cheek: '#ff8fab', badge: '#f59e0b' },
-  { name: '분홍', body: '#ff9ebb', cheek: '#ff595e', badge: '#ec4899' },
-  { name: '민트', body: '#72efdd', cheek: '#ff8fab', badge: '#10b981' },
-  { name: '하늘', body: '#90dbf4', cheek: '#ff8fab', badge: '#3b82f6' },
+  { name: '노랑', body: '#ffd84d', ear: '#f59e0b', cheek: '#ff8fab', badge: '#d97706', bg: '#fef9c3' },
+  { name: '분홍', body: '#ff9ebb', ear: '#ec4899', cheek: '#ff595e', badge: '#db2777', bg: '#fce7f3' },
+  { name: '민트', body: '#72efdd', ear: '#10b981', cheek: '#ff8fab', badge: '#059669', bg: '#d1fae5' },
+  { name: '하늘', body: '#90dbf4', ear: '#3b82f6', cheek: '#ff8fab', badge: '#2563eb', bg: '#dbeafe' },
 ];
 
-// 29칸 윷판 좌표 (viewBox 320 x 320)
+const QUICK_EMOTES = [
+  '🙏 아.. 나 제발!!',
+  '😱 제발 잡지마!!',
+  '🔥 가즈아!!',
+  '😂 ㅋㅋㅋㅋ',
+  '😭 아 망했다..',
+  '👏 나이스!!',
+];
+
+// 29칸 윷판 좌표 (viewBox 360 x 360)
 const BOARD_NODES = [
   // 외곽 20칸 (0: 출발/도착, 5: 우상단 지름길, 10: 좌상단 지름길, 15: 좌하단 코너)
-  { id: 0, x: 280, y: 280, corner: true, label: '출발' },
-  { id: 1, x: 280, y: 232 },
-  { id: 2, x: 280, y: 184 },
-  { id: 3, x: 280, y: 136 },
-  { id: 4, x: 280, y: 88 },
-  { id: 5, x: 280, y: 40, corner: true, shortcut: true },
-  { id: 6, x: 232, y: 40 },
-  { id: 7, x: 184, y: 40 },
-  { id: 8, x: 136, y: 40 },
-  { id: 9, x: 88, y: 40 },
-  { id: 10, x: 40, y: 40, corner: true, shortcut: true },
-  { id: 11, x: 40, y: 88 },
-  { id: 12, x: 40, y: 136 },
-  { id: 13, x: 40, y: 184 },
-  { id: 14, x: 40, y: 232 },
-  { id: 15, x: 40, y: 280, corner: true },
-  { id: 16, x: 88, y: 280 },
-  { id: 17, x: 136, y: 280 },
-  { id: 18, x: 184, y: 280 },
-  { id: 19, x: 232, y: 280 },
+  { id: 0, x: 316, y: 316, corner: true, label: '출발·도착' },
+  { id: 1, x: 316, y: 262 },
+  { id: 2, x: 316, y: 208 },
+  { id: 3, x: 316, y: 154 },
+  { id: 4, x: 316, y: 100 },
+  { id: 5, x: 316, y: 44, corner: true, shortcut: true, label: '지름길' },
+  { id: 6, x: 262, y: 44 },
+  { id: 7, x: 208, y: 44 },
+  { id: 8, x: 154, y: 44 },
+  { id: 9, x: 100, y: 44 },
+  { id: 10, x: 44, y: 44, corner: true, shortcut: true, label: '지름길' },
+  { id: 11, x: 44, y: 100 },
+  { id: 12, x: 44, y: 154 },
+  { id: 13, x: 44, y: 208 },
+  { id: 14, x: 44, y: 262 },
+  { id: 15, x: 44, y: 316, corner: true, label: '모서리' },
+  { id: 16, x: 100, y: 316 },
+  { id: 17, x: 154, y: 316 },
+  { id: 18, x: 208, y: 316 },
+  { id: 19, x: 262, y: 316 },
   // 대각선 지름길 9칸 (20~24: 우상->좌하, 22: 방 중앙, 25~28: 좌상->우하)
-  { id: 20, x: 240, y: 80 },
-  { id: 21, x: 200, y: 120 },
-  { id: 22, x: 160, y: 160, corner: true, shortcut: true, label: '방' },
-  { id: 23, x: 120, y: 200 },
-  { id: 24, x: 80, y: 240 },
-  { id: 25, x: 80, y: 80 },
-  { id: 26, x: 120, y: 120 },
-  { id: 27, x: 200, y: 200 },
-  { id: 28, x: 240, y: 240 },
+  { id: 20, x: 270, y: 90 },
+  { id: 21, x: 225, y: 135 },
+  { id: 22, x: 180, y: 180, corner: true, shortcut: true, label: '방' },
+  { id: 23, x: 135, y: 225 },
+  { id: 24, x: 90, y: 270 },
+  { id: 25, x: 90, y: 90 },
+  { id: 26, x: 135, y: 135 },
+  { id: 27, x: 225, y: 225 },
+  { id: 28, x: 270, y: 270 },
 ];
 
 const BOARD_LINES = [
@@ -53,7 +62,6 @@ const BOARD_LINES = [
   [10, 0],
 ];
 
-// 기본 이전 칸 (빽도 판정용)
 const DEFAULT_PREV = {
   1: 19, 2: 1, 3: 2, 4: 3, 5: 4,
   6: 5, 7: 6, 8: 7, 9: 8, 10: 9,
@@ -79,15 +87,24 @@ function nextSeed(seed) {
 
 function moveLabel(val) {
   if (val === -1) return '빽도 (-1)';
-  if (val === 1) return '도 (1)';
-  if (val === 2) return '개 (2)';
-  if (val === 3) return '걸 (3)';
-  if (val === 4) return '윷 (4)';
-  if (val === 5) return '모 (5)';
+  if (val === 1) return '도 (1칸)';
+  if (val === 2) return '개 (2칸)';
+  if (val === 3) return '걸 (3칸)';
+  if (val === 4) return '윷 (4칸)';
+  if (val === 5) return '모 (5칸)';
+  return `${val}칸`;
+}
+
+function shortMoveName(val) {
+  if (val === -1) return '빽도';
+  if (val === 1) return '도';
+  if (val === 2) return '개';
+  if (val === 3) return '걸';
+  if (val === 4) return '윷';
+  if (val === 5) return '모';
   return `${val}`;
 }
 
-// 한 칸 전진 규칙 (startOfMove: 이번 이동의 첫 발걸음인지 여부)
 function stepForward(pos, startOfMove) {
   if (pos === GOAL) return GOAL;
   if (pos === -1) return 1;
@@ -99,7 +116,7 @@ function stepForward(pos, startOfMove) {
   if (pos === 19 || pos === 28) return GOAL;
   if (pos === 20) return 21;
   if (pos === 21) return 22;
-  if (pos === 22) return 23; // 5번 코너에서 진입해 중앙을 통과하는 경우 직진
+  if (pos === 22) return 23;
   if (pos === 23) return 24;
   if (pos === 24) return 15;
   if (pos === 25) return 26;
@@ -108,21 +125,37 @@ function stepForward(pos, startOfMove) {
   return pos + 1;
 }
 
-function simulateMove(pos, prev, steps) {
+function getMovePath(pos, prev, steps) {
   if (pos === GOAL) return null;
   if (steps === -1) {
     if (pos === -1) return null;
     const backPos = prev && prev >= 1 ? prev : DEFAULT_PREV[pos] || 19;
-    return { pos: backPos, prev: DEFAULT_PREV[backPos] || -1 };
+    return {
+      nodes: [pos, backPos],
+      dest: backPos,
+      prev: DEFAULT_PREV[backPos] || -1,
+    };
   }
+  const nodes = pos >= 0 ? [pos] : [0];
   let cur = pos;
   let last = prev;
   for (let i = 0; i < steps; i++) {
     if (cur === GOAL) break;
     last = cur;
     cur = stepForward(cur, i === 0);
+    nodes.push(cur === GOAL ? 0 : cur);
   }
-  return { pos: cur, prev: cur === GOAL ? -1 : last };
+  return {
+    nodes,
+    dest: cur,
+    prev: cur === GOAL ? -1 : last,
+  };
+}
+
+function simulateMove(pos, prev, steps) {
+  const path = getMovePath(pos, prev, steps);
+  if (!path) return null;
+  return { pos: path.dest, prev: path.prev };
 }
 
 function hasAnyValidMove(pieces, pendingMoves) {
@@ -144,51 +177,74 @@ function cleanupUnplayableMoves(s) {
   }
 }
 
-function renderYutSticksSvg(sticks) {
-  // sticks: [0|1, 0|1, 0|1, 0|1], 1 = 배(평평한 면), 0 = 등(둥근 면)
+// 귀여운 4가락 윷 SVG (애니메이션 단계별 회전/공중 부양 지원)
+function renderYutSticksSvg(sticks, animFrame = 0) {
   const arr = sticks || [1, 0, 1, 0];
-  const parts = arr.map((flat, idx) => {
-    const x = 14 + idx * 44;
-    const rot = flat ? (idx % 2 === 0 ? -4 : 4) : (idx % 2 === 0 ? 3 : -3);
+  const parts = [];
+
+  // 멍석(둥근 돗자리) 배경
+  parts.push(`<ellipse cx="104" cy="48" rx="98" ry="38" fill="#f4d58d" stroke="#8d6e63" stroke-width="2" stroke-dasharray="4 3"/>`);
+
+  arr.forEach((rawFlat, idx) => {
+    const isTumbling = animFrame > 0;
+    const flat = isTumbling ? ((rawFlat + animFrame + idx) % 2) : rawFlat;
+    const x = 18 + idx * 45;
+    const baseRot = flat ? (idx % 2 === 0 ? -5 : 5) : (idx % 2 === 0 ? 4 : -4);
+    const rot = isTumbling
+      ? baseRot + (idx % 2 === 0 ? 1 : -1) * (animFrame === 1 ? 26 : animFrame === 2 ? -18 : 8)
+      : baseRot;
+    const dy = isTumbling ? (animFrame === 1 ? -14 : animFrame === 2 ? -7 : 2) : 0;
+
     if (flat) {
-      // 배 (밝은 나무색 + X자 홈 + 0번 윷은 빨간 별 빽도 표시)
       const mark =
         idx === 0
-          ? `<polygon points="${x + 14},34 ${x + 16.5},39.5 ${x + 22.5},40 ${x + 18},44 ${x + 19.3},49.8 ${x + 14},46.6 ${x + 8.7},49.8 ${x + 10},44 ${x + 5.5},40 ${x + 11.5},39.5" fill="#ff595e" stroke="#2b2d42" stroke-width="1.2"/>
-             <text x="${x + 14}" y="66" text-anchor="middle" font-size="9" font-weight="900" fill="#ff595e">빽도</text>`
-          : `<line x1="${x + 8}" y1="22" x2="${x + 20}" y2="34" stroke="#8d6e63" stroke-width="2.2" stroke-linecap="round"/>
-             <line x1="${x + 20}" y1="22" x2="${x + 8}" y2="34" stroke="#8d6e63" stroke-width="2.2" stroke-linecap="round"/>
-             <line x1="${x + 8}" y1="50" x2="${x + 20}" y2="62" stroke="#8d6e63" stroke-width="2.2" stroke-linecap="round"/>
-             <line x1="${x + 20}" y1="50" x2="${x + 8}" y2="62" stroke="#8d6e63" stroke-width="2.2" stroke-linecap="round"/>`;
-      return `<g transform="rotate(${rot} ${x + 14} 42)">
-        <rect x="${x}" y="8" width="28" height="68" rx="11" fill="#fff3d6" stroke="#2b2d42" stroke-width="2.2"/>
+          ? `<polygon points="${x + 15},36 ${x + 17.8},41.8 ${x + 24},42.4 ${x + 19.3},46.6 ${x + 20.6},52.6 ${x + 15},49.3 ${x + 9.4},52.6 ${x + 10.7},46.6 ${x + 6},42.4 ${x + 12.2},41.8" fill="#ff595e" stroke="#2b2d42" stroke-width="1.3"/>
+             <text x="${x + 15}" y="68" text-anchor="middle" font-size="9.5" font-weight="900" fill="#ff595e">빽도</text>`
+          : `<line x1="${x + 9}" y1="23" x2="${x + 21}" y2="35" stroke="#8d6e63" stroke-width="2.4" stroke-linecap="round"/>
+             <line x1="${x + 21}" y1="23" x2="${x + 9}" y2="35" stroke="#8d6e63" stroke-width="2.4" stroke-linecap="round"/>
+             <line x1="${x + 9}" y1="52" x2="${x + 21}" y2="64" stroke="#8d6e63" stroke-width="2.4" stroke-linecap="round"/>
+             <line x1="${x + 21}" y1="52" x2="${x + 9}" y2="64" stroke="#8d6e63" stroke-width="2.4" stroke-linecap="round"/>`;
+      parts.push(`<g transform="translate(0 ${dy}) rotate(${rot} ${x + 15} 44)">
+        <rect x="${x}" y="9" width="30" height="70" rx="12" fill="#fff7e2" stroke="#2b2d42" stroke-width="2.3"/>
         ${mark}
-      </g>`;
+      </g>`);
+    } else {
+      parts.push(`<g transform="translate(0 ${dy}) rotate(${rot} ${x + 15} 44)">
+        <rect x="${x}" y="9" width="30" height="70" rx="12" fill="#c68642" stroke="#2b2d42" stroke-width="2.3"/>
+        <path d="M${x + 10},19 Q${x + 13},44 ${x + 10},69" fill="none" stroke="#8d5524" stroke-width="1.9" stroke-linecap="round"/>
+        <path d="M${x + 20},19 Q${x + 17},44 ${x + 20},69" fill="none" stroke="#8d5524" stroke-width="1.9" stroke-linecap="round"/>
+      </g>`);
     }
-    // 등 (짙은 갈색 나무 결)
-    return `<g transform="rotate(${rot} ${x + 14} 42)">
-      <rect x="${x}" y="8" width="28" height="68" rx="11" fill="#bc6c25" stroke="#2b2d42" stroke-width="2.2"/>
-      <path d="M${x + 9},18 Q${x + 12},42 ${x + 9},66" fill="none" stroke="#8d5524" stroke-width="1.8" stroke-linecap="round"/>
-      <path d="M${x + 19},18 Q${x + 16},42 ${x + 19},66" fill="none" stroke="#8d5524" stroke-width="1.8" stroke-linecap="round"/>
-    </g>`;
   });
-  return `<svg viewBox="0 0 192 84" width="184" height="78" style="display:block;">${parts.join('')}</svg>`;
+
+  if (animFrame === 3) {
+    parts.push(`<text x="16" y="20" font-size="14">✨</text><text x="184" y="20" font-size="14">✨</text>`);
+  }
+
+  return `<svg viewBox="0 0 208 90" width="194" height="84" style="display:block;overflow:visible;">${parts.join('')}</svg>`;
 }
 
-function renderDeguriTokenSvg(playerIdx, stackCount = 1, size = 30) {
+// 귀여운 데구리 말 토큰 SVG (귀 + 볼터치 + 업기 배지)
+function renderDeguriTokenSvg(playerIdx, stackCount = 1, size = 32, selected = false) {
   const th = PLAYER_THEMES[playerIdx % PLAYER_THEMES.length];
+  const ring = selected
+    ? `<circle cx="22" cy="24" r="20" fill="none" stroke="#ff595e" stroke-width="2.6" stroke-dasharray="4 2"/>`
+    : '';
   const badge =
     stackCount > 1
-      ? `<circle cx="33" cy="11" r="8.5" fill="${th.badge}" stroke="#2b2d42" stroke-width="1.8"/>
-         <text x="33" y="14.5" text-anchor="middle" font-size="10" font-weight="900" fill="#ffffff">×${stackCount}</text>`
+      ? `<circle cx="35" cy="11" r="8.5" fill="${th.badge}" stroke="#2b2d42" stroke-width="1.8"/>
+         <text x="35" y="14.5" text-anchor="middle" font-size="10" font-weight="900" fill="#ffffff">×${stackCount}</text>`
       : '';
-  return `<svg viewBox="0 0 44 44" width="${size}" height="${size}" style="display:block;overflow:visible;">
-    <rect x="7" y="9" width="28" height="28" rx="9" fill="${th.body}" stroke="#2b2d42" stroke-width="2.2"/>
-    <circle cx="16" cy="21" r="2.1" fill="#2b2d42"/>
-    <circle cx="26" cy="21" r="2.1" fill="#2b2d42"/>
-    <ellipse cx="13" cy="26" rx="2.6" ry="1.4" fill="${th.cheek}" opacity="0.85"/>
-    <ellipse cx="29" cy="26" rx="2.6" ry="1.4" fill="${th.cheek}" opacity="0.85"/>
-    <path d="M18,27 Q21,30.5 24,27" fill="none" stroke="#2b2d42" stroke-width="1.9" stroke-linecap="round"/>
+  return `<svg viewBox="0 0 44 46" width="${size}" height="${size}" style="display:block;overflow:visible;">
+    ${ring}
+    <circle cx="13" cy="11" r="4.5" fill="${th.ear}" stroke="#2b2d42" stroke-width="1.8"/>
+    <circle cx="31" cy="11" r="4.5" fill="${th.ear}" stroke="#2b2d42" stroke-width="1.8"/>
+    <rect x="7" y="11" width="30" height="29" rx="10" fill="${th.body}" stroke="#2b2d42" stroke-width="2.2"/>
+    <circle cx="17" cy="23" r="2.2" fill="#2b2d42"/>
+    <circle cx="27" cy="23" r="2.2" fill="#2b2d42"/>
+    <ellipse cx="13.5" cy="28" rx="2.8" ry="1.5" fill="${th.cheek}" opacity="0.88"/>
+    <ellipse cx="30.5" cy="28" rx="2.8" ry="1.5" fill="${th.cheek}" opacity="0.88"/>
+    <path d="M19,29 Q22,32.5 25,29" fill="none" stroke="#2b2d42" stroke-width="2" stroke-linecap="round"/>
     ${badge}
   </svg>`;
 }
@@ -196,14 +252,14 @@ function renderDeguriTokenSvg(playerIdx, stackCount = 1, size = 30) {
 export default {
   id: 'deguri-yut',
   name: '데구리 윷놀이',
-  desc: '4가락 윷을 던져 지름길·업기·잡기로 4마리 데구리를 먼저 완주시키는 2~4인 윷놀이',
+  desc: '귀여운 데구리 말을 선택해 이동 경로를 확인하고 윷·모·잡기로 먼저 완주하는 2~4인 윷놀이',
   author: '민욱',
   minutes: '5분',
   players: { min: 2, max: 4 },
   rules: [
     '자기 차례에 "윷 던지기!"를 눌러 빽도(-1)·도(1)·개(2)·걸(3)·윷(4)·모(5) 중 하나를 뽑아요.',
-    '윷이나 모가 나오거나 상대 말을 잡으면 한 번 더 던질 수 있어요! 내 말끼리 만나면 업어서 함께 이동해요.',
-    '우상단·좌상단·중앙 지름길을 잘 활용해 4마리의 데구리 말을 가장 먼저 완주시키면 승리해요.',
+    '이동할 데구리 말을 먼저 터치하면 이동 경로와 도착 칸이 미리 표시돼요! 도착 칸(또는 이동 확정 버튼)을 눌러 이동하세요.',
+    '윷이나 모가 나오거나 상대 말을 잡으면 한 번 더 던지고, 하단 이모티콘으로 친구들과 실시간 대화를 나눌 수 있어요.',
   ],
   score: {
     label: '완주한 데구리 말',
@@ -268,7 +324,7 @@ export default {
   },
 
   botDelay(state, p, rng) {
-    return 650 + Math.floor(rng() * 450);
+    return 750 + Math.floor(rng() * 500);
   },
 
   bot(state, p, rng) {
@@ -291,18 +347,14 @@ export default {
           if (sim.pos === GOAL) {
             score += 500;
           } else {
-            // 상대 말 잡기 최우선
             for (let opp = 0; opp < state.n; opp++) {
               if (opp === p) continue;
               const oppCount = state.pieces[opp].filter((opPc) => opPc.pos === sim.pos).length;
               if (oppCount > 0) score += 320 + oppCount * 60;
             }
-            // 내 말 업기
             const myCount = state.pieces[p].filter((myPc) => myPc.pos === sim.pos).length;
             if (myCount > 0) score += 140;
-            // 지름길 코너 착지
             if (sim.pos === 5 || sim.pos === 10 || sim.pos === 22) score += 110;
-            // 새 말 출발 보너스
             if (pc.pos === -1) score += 45;
           }
           score += rng() * 15;
@@ -352,7 +404,7 @@ export default {
         rollId: s.step,
       };
 
-      const bonusTxt = val === 4 || val === 5 ? ' 한 번 더 던질 수 있어요!' : '';
+      const bonusTxt = val === 4 || val === 5 ? ' 한 번 더 던지기! 🎉' : '';
       s.log = `${moveLabel(val)}이(가) 나왔어요!${bonusTxt}`;
 
       if (s.throwsLeft === 0) {
@@ -379,7 +431,6 @@ export default {
       s.pendingMoves.splice(mIdx, 1);
       const originPos = targetPc.pos;
 
-      // 같은 칸에 업혀 있는 내 말들 함께 이동
       const movingGroup =
         originPos >= 1
           ? s.pieces[p].filter((pc) => pc.pos === originPos)
@@ -393,7 +444,6 @@ export default {
       if (sim.pos === GOAL) {
         s.log = `데구리 ${movingGroup.length}마리 완주 성공! 🎉`;
       } else {
-        // 상대 말 잡기 확인
         let captured = 0;
         for (let opp = 0; opp < s.n; opp++) {
           if (opp === p) continue;
@@ -411,14 +461,13 @@ export default {
         } else {
           const totalOnSpot = s.pieces[p].filter((pc) => pc.pos === sim.pos).length;
           if (totalOnSpot > movingGroup.length) {
-            s.log = `데구리 ${totalOnSpot}마리 업기 성공!`;
+            s.log = `데구리 ${totalOnSpot}마리 업기 성공! 🤝`;
           } else {
-            s.log = `${moveLabel(stepVal)} 칸만큼 이동했어요.`;
+            s.log = `${moveLabel(stepVal)}만큼 이동했어요.`;
           }
         }
       }
 
-      // 게임 종료가 아니면 남은 이동 가능 여부 체크 및 턴 전환
       if (!this.result(s)) {
         if (s.throwsLeft === 0) {
           cleanupUnplayableMoves(s);
@@ -461,82 +510,162 @@ export default {
       overflow: 'hidden',
     });
 
-    // 상단 상태 바
-    const topBar = document.createElement('div');
-    css(topBar, {
+    // 1. 상단 명확한 차례 배너 + 플레이어 현황/말풍선 카드
+    const topSection = document.createElement('div');
+    css(topSection, {
       background: 'var(--card)',
       border: '2px solid var(--ink)',
-      borderRadius: '11px',
-      padding: '6px 9px',
+      borderRadius: '13px',
+      padding: '7px 9px',
       display: 'flex',
       flexDirection: 'column',
-      gap: '4px',
+      gap: '6px',
+      flexShrink: '0',
+      boxSizing: 'border-box',
+    });
+
+    const turnBanner = document.createElement('div');
+    css(turnBanner, {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: '6px',
+      padding: '6px 10px',
+      borderRadius: '10px',
+      border: '2px solid var(--ink)',
+      background: '#fef9c3',
+      boxShadow: '0 2px 0 var(--ink)',
+    });
+
+    const turnLeft = document.createElement('div');
+    css(turnLeft, { display: 'flex', alignItems: 'center', gap: '6px', minWidth: '0' });
+    const turnAvatar = document.createElement('div');
+    css(turnAvatar, { flexShrink: '0' });
+    const turnTitle = document.createElement('div');
+    css(turnTitle, {
+      fontSize: '13.5px',
+      fontWeight: '900',
+      color: 'var(--ink)',
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+    });
+    turnLeft.append(turnAvatar, turnTitle);
+
+    const turnGuidePill = document.createElement('span');
+    css(turnGuidePill, {
+      fontSize: '11px',
+      fontWeight: '900',
+      padding: '3px 8px',
+      borderRadius: '999px',
+      background: '#ffffff',
+      border: '1.5px solid var(--ink)',
+      color: 'var(--ink)',
       flexShrink: '0',
     });
+    turnBanner.append(turnLeft, turnGuidePill);
 
-    const turnRow = document.createElement('div');
-    css(turnRow, {
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      fontSize: '12px',
-      fontWeight: '800',
-      color: 'var(--ink)',
+    const playersGrid = document.createElement('div');
+    css(playersGrid, {
+      display: 'grid',
+      gap: '5px',
     });
-    const turnBadge = document.createElement('span');
-    const logText = document.createElement('span');
-    css(logText, { fontSize: '11px', color: 'var(--soft)', fontWeight: '700', textAlign: 'right' });
-    turnRow.append(turnBadge, logText);
 
-    const playersRow = document.createElement('div');
-    css(playersRow, { display: 'flex', flexWrap: 'wrap', gap: '4px' });
+    topSection.append(turnBanner, playersGrid);
 
-    topBar.append(turnRow, playersRow);
-
-    // 중앙 윷판 영역
-    const boardBox = document.createElement('div');
-    css(boardBox, {
+    // 2. 중앙 크고 귀여운 윷판 + 출발 대기석
+    const centerCard = document.createElement('div');
+    css(centerCard, {
       flex: '1',
       minHeight: '0',
-      background: '#fefae0',
-      border: '2px solid var(--ink)',
-      borderRadius: '14px',
+      background: 'linear-gradient(180deg, #fffdf5 0%, #fef3c7 100%)',
+      border: '2.5px solid var(--ink)',
+      borderRadius: '16px',
+      padding: '6px',
+      boxSizing: 'border-box',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      position: 'relative',
+      overflow: 'hidden',
+    });
+
+    const boardSvgHost = document.createElement('div');
+    css(boardSvgHost, {
+      flex: '1',
+      minHeight: '0',
+      width: '100%',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      position: 'relative',
-      padding: '4px',
     });
 
-    // 하단 윷가락 & 컨트롤 영역
-    const ctrlBox = document.createElement('div');
-    css(ctrlBox, {
+    // 내 말 대기석 & 완주석 바
+    const benchBar = document.createElement('div');
+    css(benchBar, {
+      width: '100%',
+      maxWidth: '380px',
+      background: 'rgba(255, 255, 255, 0.92)',
+      border: '2px solid var(--ink)',
+      borderRadius: '11px',
+      padding: '4px 8px',
+      boxSizing: 'border-box',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: '6px',
+      flexShrink: '0',
+    });
+
+    centerCard.append(boardSvgHost, benchBar);
+
+    // 3. 하단 윷 던지기 애니메이션 패널 + 이동 확정 버튼 + 이모티콘 바
+    const bottomPanel = document.createElement('div');
+    css(bottomPanel, {
       background: 'var(--card)',
       border: '2px solid var(--ink)',
-      borderRadius: '12px',
+      borderRadius: '13px',
       padding: '7px 9px',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '6px',
+      flexShrink: '0',
+      boxSizing: 'border-box',
+    });
+
+    const yutAndBtns = document.createElement('div');
+    css(yutAndBtns, {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: '8px',
-      flexShrink: '0',
     });
 
-    const yutPanel = document.createElement('div');
-    css(yutPanel, {
+    const yutBox = document.createElement('div');
+    css(yutBox, {
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
-      gap: '2px',
+      justifyContent: 'center',
       flexShrink: '0',
     });
-    const yutSvgBox = document.createElement('div');
-    const yutResultLbl = document.createElement('div');
-    css(yutResultLbl, { fontSize: '12px', fontWeight: '900', color: 'var(--ink)' });
-    yutPanel.append(yutSvgBox, yutResultLbl);
+    const yutSvgHost = document.createElement('div');
+    const yutBadge = document.createElement('div');
+    css(yutBadge, {
+      marginTop: '-4px',
+      padding: '2px 9px',
+      borderRadius: '999px',
+      border: '1.5px solid var(--ink)',
+      background: '#fff3b0',
+      fontSize: '12px',
+      fontWeight: '900',
+      color: 'var(--ink)',
+    });
+    yutBox.append(yutSvgHost, yutBadge);
 
-    const actionCol = document.createElement('div');
-    css(actionCol, {
+    const rightControls = document.createElement('div');
+    css(rightControls, {
       flex: '1',
       minWidth: '0',
       display: 'flex',
@@ -544,53 +673,324 @@ export default {
       gap: '5px',
     });
 
-    const movesChipRow = document.createElement('div');
-    css(movesChipRow, { display: 'flex', flexWrap: 'wrap', gap: '4px', minHeight: '26px', alignItems: 'center' });
+    const logBanner = document.createElement('div');
+    css(logBanner, {
+      fontSize: '11.5px',
+      fontWeight: '800',
+      color: 'var(--ink)',
+      background: 'var(--bg)',
+      padding: '4px 8px',
+      borderRadius: '7px',
+      border: '1px solid var(--line)',
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+    });
 
-    const btnRow = document.createElement('div');
-    css(btnRow, { display: 'flex', gap: '6px' });
+    const moveChipsRow = document.createElement('div');
+    css(moveChipsRow, {
+      display: 'flex',
+      flexWrap: 'wrap',
+      gap: '4px',
+      minHeight: '28px',
+      alignItems: 'center',
+    });
+
+    const actionBtnRow = document.createElement('div');
+    css(actionBtnRow, { display: 'flex', gap: '6px' });
 
     const throwBtn = document.createElement('button');
     throwBtn.type = 'button';
     css(throwBtn, {
       flex: '1',
-      padding: '9px 6px',
-      borderRadius: '9px',
-      border: '2px solid var(--ink)',
+      minWidth: '0',
+      padding: '10px 6px',
+      borderRadius: '10px',
+      border: '2.5px solid var(--ink)',
       background: 'var(--accent)',
       color: '#fff',
+      fontSize: '13.5px',
+      fontWeight: '900',
+      cursor: 'pointer',
+      boxShadow: '0 3px 0 var(--ink)',
+      whiteSpace: 'nowrap',
+    });
+
+    const confirmMoveBtn = document.createElement('button');
+    confirmMoveBtn.type = 'button';
+    css(confirmMoveBtn, {
+      flex: '1',
+      minWidth: '0',
+      padding: '10px 6px',
+      borderRadius: '10px',
+      border: '2.5px solid var(--ink)',
+      background: '#6fd6b3',
+      color: 'var(--ink)',
       fontSize: '13px',
       fontWeight: '900',
       cursor: 'pointer',
-      boxShadow: '0 2px 0 var(--ink)',
+      boxShadow: '0 3px 0 var(--ink)',
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
     });
-    throwBtn.textContent = '윷 던지기!';
 
-    const spawnBtn = document.createElement('button');
-    spawnBtn.type = 'button';
-    css(spawnBtn, {
-      flex: '1',
-      padding: '9px 6px',
-      borderRadius: '9px',
-      border: '2px solid var(--ink)',
-      background: '#ffd84d',
-      color: 'var(--ink)',
-      fontSize: '12px',
-      fontWeight: '900',
-      cursor: 'pointer',
-      boxShadow: '0 2px 0 var(--ink)',
+    actionBtnRow.append(throwBtn, confirmMoveBtn);
+    rightControls.append(logBanner, moveChipsRow, actionBtnRow);
+    yutAndBtns.append(yutBox, rightControls);
+
+    // 감정표현 이모티콘 퀵 바
+    const emoteBar = document.createElement('div');
+    css(emoteBar, {
+      display: 'flex',
+      gap: '4px',
+      overflowX: 'auto',
+      paddingTop: '2px',
     });
-    spawnBtn.textContent = '새 말 출발';
 
-    btnRow.append(throwBtn, spawnBtn);
-    actionCol.append(movesChipRow, btnRow);
-    ctrlBox.append(yutPanel, actionCol);
-
-    wrap.append(topBar, boardBox, ctrlBox);
+    bottomPanel.append(yutAndBtns, emoteBar);
+    wrap.append(topSection, centerCard, bottomPanel);
     ctx.board.appendChild(wrap);
 
+    let latestState = null;
     let selectedMoveIdx = 0;
+    let selectedPieceIdx = -1;
     let lastAnimRollId = -1;
+    let yutAnimTimer = 0;
+    let playerEmotes = {}; // p -> { text, at }
+    let emoteSweepTimer = 0;
+
+    function triggerEmote(p, text, broadcast = false) {
+      if (p < 0) return;
+      playerEmotes[p] = { text, at: performance.now() };
+      if (broadcast && ctx.me >= 0) {
+        ctx.sound('tap');
+        ctx.peek({ emote: text });
+      }
+      if (latestState) renderPlayersHeader(latestState);
+    }
+
+    QUICK_EMOTES.forEach((em) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      css(btn, {
+        flexShrink: '0',
+        padding: '4px 8px',
+        borderRadius: '999px',
+        border: '1.5px solid var(--ink)',
+        background: 'var(--bg)',
+        fontSize: '11px',
+        fontWeight: '800',
+        color: 'var(--ink)',
+        cursor: 'pointer',
+      });
+      btn.textContent = em;
+      btn.onclick = () => {
+        if (ctx.me < 0) return;
+        triggerEmote(ctx.me, em, true);
+      };
+      emoteBar.appendChild(btn);
+    });
+
+    emoteSweepTimer = setInterval(() => {
+      const now = performance.now();
+      let changed = false;
+      for (const k of Object.keys(playerEmotes)) {
+        if (now - playerEmotes[k].at > 3200) {
+          delete playerEmotes[k];
+          changed = true;
+        }
+      }
+      if (changed && latestState) renderPlayersHeader(latestState);
+    }, 500);
+
+    function playYutTumbleAnimation(sticks, rollObj) {
+      clearTimeout(yutAnimTimer);
+      const frames = [1, 2, 3, 0];
+      const delays = [95, 95, 95, 0];
+      let idx = 0;
+
+      const stepAnim = () => {
+        const f = frames[idx];
+        yutSvgHost.innerHTML = renderYutSticksSvg(sticks, f);
+        if (f > 0) {
+          yutBadge.style.background = '#ffd84d';
+          yutBadge.textContent = '데구르르… 🎲';
+          yutAnimTimer = setTimeout(() => {
+            idx++;
+            stepAnim();
+          }, delays[idx]);
+        } else {
+          const isSpecial = rollObj && (rollObj.val === 4 || rollObj.val === 5 || rollObj.val === -1);
+          yutBadge.style.background =
+            rollObj?.val === -1 ? '#ffccd5' : isSpecial ? '#80ed99' : '#fff3b0';
+          yutBadge.textContent = rollObj ? rollObj.label : '윷을 던져봐!';
+        }
+      };
+      stepAnim();
+    }
+
+    function renderPlayersHeader(state) {
+      const isMyTurn = ctx.me >= 0 && state.turn === ctx.me;
+      const turnTheme = PLAYER_THEMES[state.turn % PLAYER_THEMES.length];
+      const turnName = ctx.names[state.turn] || `${state.turn + 1}P`;
+
+      turnBanner.style.background = turnTheme.bg;
+      turnAvatar.innerHTML = renderDeguriTokenSvg(state.turn, 1, 26);
+
+      if (isMyTurn) {
+        if (state.throwsLeft > 0 && state.pendingMoves.length === 0) {
+          turnTitle.textContent = `👑 내 차례! 윷을 던져주세요!`;
+          turnGuidePill.textContent = '1단계: 윷 던지기';
+          turnGuidePill.style.background = '#ffd84d';
+        } else if (selectedPieceIdx < 0) {
+          turnTitle.textContent = `👆 내 차례! 이동할 말을 터치하세요!`;
+          turnGuidePill.textContent = '2단계: 말 선택';
+          turnGuidePill.style.background = '#ffccd5';
+        } else {
+          turnTitle.textContent = `🎯 도착 칸을 눌러 이동 확정!`;
+          turnGuidePill.textContent = '3단계: 이동 확정';
+          turnGuidePill.style.background = '#80ed99';
+        }
+      } else {
+        turnTitle.textContent = `⏳ ${turnName} 님의 차례입니다`;
+        turnGuidePill.textContent = state.throwsLeft > 0 ? '윷 던지는 중…' : '말 고르는 중…';
+        turnGuidePill.style.background = '#ffffff';
+      }
+
+      playersGrid.style.gridTemplateColumns = `repeat(${state.n}, minmax(0, 1fr))`;
+      playersGrid.innerHTML = '';
+      const now = performance.now();
+
+      for (let i = 0; i < state.n; i++) {
+        const th = PLAYER_THEMES[i % PLAYER_THEMES.length];
+        const isTurn = i === state.turn;
+        const waiting = state.pieces[i].filter((pc) => pc.pos === -1).length;
+        const finished = state.pieces[i].filter((pc) => pc.pos === GOAL).length;
+        const emoteObj = playerEmotes[i] && now - playerEmotes[i].at <= 3200 ? playerEmotes[i] : null;
+
+        const card = document.createElement('div');
+        css(card, {
+          position: 'relative',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '4px',
+          padding: '4px 6px',
+          borderRadius: '9px',
+          border: isTurn ? '2.5px solid var(--ink)' : '1.5px solid var(--line)',
+          background: isTurn ? th.bg : 'var(--chip)',
+          boxShadow: isTurn ? '0 2px 0 var(--ink)' : 'none',
+          minWidth: '0',
+          boxSizing: 'border-box',
+        });
+
+        const infoCol = document.createElement('div');
+        css(infoCol, { minWidth: '0', flex: '1' });
+        infoCol.innerHTML = `
+          <div style="font-size:11px;font-weight:900;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            ${isTurn ? '▶ ' : ''}${ctx.names[i]}
+          </div>
+          <div style="font-size:10px;font-weight:700;color:var(--soft);">
+            대기 ${waiting} · 완주 ${finished}/${PIECES_PER_PLAYER}
+          </div>
+        `;
+
+        card.innerHTML = renderDeguriTokenSvg(i, 1, 22);
+        card.appendChild(infoCol);
+
+        if (emoteObj) {
+          const bubble = document.createElement('div');
+          css(bubble, {
+            position: 'absolute',
+            left: '50%',
+            bottom: '104%',
+            transform: 'translateX(-50%)',
+            background: '#ffffff',
+            border: '2px solid var(--ink)',
+            borderRadius: '10px',
+            padding: '2px 7px',
+            fontSize: '10.5px',
+            fontWeight: '900',
+            color: 'var(--ink)',
+            whiteSpace: 'nowrap',
+            boxShadow: '0 2px 0 var(--ink)',
+            zIndex: '20',
+            pointerEvents: 'none',
+          });
+          bubble.textContent = emoteObj.text;
+          card.appendChild(bubble);
+        }
+
+        playersGrid.appendChild(card);
+      }
+    }
+
+    function renderBenchBar(state) {
+      const viewPlayer = ctx.me >= 0 ? ctx.me : state.turn;
+      const isMyTurn = ctx.me >= 0 && state.turn === ctx.me;
+      const activeMoveVal =
+        isMyTurn && state.pendingMoves.length > 0
+          ? state.pendingMoves[Math.min(selectedMoveIdx, state.pendingMoves.length - 1)]
+          : null;
+
+      benchBar.innerHTML = '';
+
+      const leftGroup = document.createElement('div');
+      css(leftGroup, { display: 'flex', alignItems: 'center', gap: '5px', minWidth: '0' });
+
+      const lbl = document.createElement('span');
+      css(lbl, { fontSize: '11px', fontWeight: '900', color: 'var(--ink)', flexShrink: '0' });
+      lbl.textContent = ctx.me >= 0 ? '내 대기 말:' : `${ctx.names[viewPlayer]} 대기:`;
+      leftGroup.appendChild(lbl);
+
+      const waitingIndices = [];
+      state.pieces[viewPlayer].forEach((pc, idx) => {
+        if (pc.pos === -1) waitingIndices.push(idx);
+      });
+
+      if (waitingIndices.length === 0) {
+        const noneTxt = document.createElement('span');
+        css(noneTxt, { fontSize: '11px', color: 'var(--soft)', fontWeight: '700' });
+        noneTxt.textContent = '모두 출전 중!';
+        leftGroup.appendChild(noneTxt);
+      } else {
+        waitingIndices.forEach((pIdx) => {
+          const canSelect = isMyTurn && activeMoveVal !== null && activeMoveVal !== -1;
+          const isSelected = isMyTurn && selectedPieceIdx === pIdx;
+          const tokBtn = document.createElement('button');
+          tokBtn.type = 'button';
+          css(tokBtn, {
+            background: isSelected ? '#fee2e2' : 'transparent',
+            border: isSelected ? '2px solid #ef4444' : '1.5px dashed transparent',
+            borderRadius: '8px',
+            padding: '1px 3px',
+            cursor: canSelect ? 'pointer' : 'default',
+            opacity: isMyTurn && activeMoveVal === -1 ? '0.4' : '1',
+            transform: isSelected ? 'scale(1.12)' : 'none',
+            transition: 'transform 0.15s',
+          });
+          tokBtn.innerHTML = renderDeguriTokenSvg(viewPlayer, 1, 26, isSelected);
+          if (canSelect) {
+            tokBtn.onclick = () => {
+              ctx.sound('tap');
+              selectedPieceIdx = isSelected ? -1 : pIdx;
+              drawAll(state);
+            };
+          }
+          leftGroup.appendChild(tokBtn);
+        });
+      }
+
+      const rightGroup = document.createElement('div');
+      css(rightGroup, { display: 'flex', alignItems: 'center', gap: '3px', flexShrink: '0' });
+      const finishedCount = state.pieces[viewPlayer].filter((pc) => pc.pos === GOAL).length;
+      const goalLbl = document.createElement('span');
+      css(goalLbl, { fontSize: '11px', fontWeight: '900', color: '#059669' });
+      goalLbl.textContent = `👑 완주 ${finishedCount}/${PIECES_PER_PLAYER}`;
+      rightGroup.appendChild(goalLbl);
+
+      benchBar.append(leftGroup, rightGroup);
+    }
 
     function renderBoardSvg(state) {
       const isMyTurn = ctx.me >= 0 && state.turn === ctx.me;
@@ -599,50 +999,100 @@ export default {
           ? state.pendingMoves[Math.min(selectedMoveIdx, state.pendingMoves.length - 1)]
           : null;
 
-      // 이동 가능한 후보 목적지 맵 (destPos -> pieceIdx)
-      const destChoices = new Map();
+      // 내 이동 가능한 말 목록
       const movablePieces = new Set();
       if (isMyTurn && activeMoveVal !== null) {
         state.pieces[ctx.me].forEach((pc, pIdx) => {
-          const sim = simulateMove(pc.pos, pc.prev, activeMoveVal);
-          if (sim) {
+          if (simulateMove(pc.pos, pc.prev, activeMoveVal)) {
             movablePieces.add(pIdx);
-            if (!destChoices.has(sim.pos)) destChoices.set(sim.pos, pIdx);
           }
         });
       }
 
+      // 선택된 말의 이동 경로 & 목적지 미리보기 계산
+      let selectedPath = null;
+      let previewBadgeText = '';
+      if (isMyTurn && activeMoveVal !== null && selectedPieceIdx >= 0 && movablePieces.has(selectedPieceIdx)) {
+        const pc = state.pieces[ctx.me][selectedPieceIdx];
+        selectedPath = getMovePath(pc.pos, pc.prev, activeMoveVal);
+        if (selectedPath) {
+          if (selectedPath.dest === GOAL) {
+            previewBadgeText = '🎉 완주!';
+          } else {
+            let oppHits = 0;
+            for (let opp = 0; opp < state.n; opp++) {
+              if (opp === ctx.me) continue;
+              oppHits += state.pieces[opp].filter((opPc) => opPc.pos === selectedPath.dest).length;
+            }
+            const myStack = state.pieces[ctx.me].filter((myPc) => myPc.pos === selectedPath.dest).length;
+            if (oppHits > 0) previewBadgeText = `💥 잡기! (+1턴)`;
+            else if (myStack > 0) previewBadgeText = `🤝 업기!`;
+            else if (selectedPath.dest === 5 || selectedPath.dest === 10 || selectedPath.dest === 22) {
+              previewBadgeText = `🚀 지름길!`;
+            } else {
+              previewBadgeText = `여기로 이동!`;
+            }
+          }
+        }
+      }
+
       const svgParts = [];
-      // 윷판 배경 선
+
+      // 외곽 한옥 마당 장식 테두리
+      svgParts.push(
+        `<rect x="14" y="14" width="332" height="332" rx="28" fill="#fffbeb" stroke="#d4a373" stroke-width="3"/>`
+      );
+
+      // 윷판 연결 선
       for (const [a, b] of BOARD_LINES) {
         const na = BOARD_NODES[a];
         const nb = BOARD_NODES[b];
         svgParts.push(
-          `<line x1="${na.x}" y1="${na.y}" x2="${nb.x}" y2="${nb.y}" stroke="#bc6c25" stroke-width="4" stroke-linecap="round"/>`
+          `<line x1="${na.x}" y1="${na.y}" x2="${nb.x}" y2="${nb.y}" stroke="#bc6c25" stroke-width="5" stroke-linecap="round"/>`
         );
       }
 
-      // 29개 칸 노드
+      // 진행 방향 안내 화살표 (외곽 반시계 방향)
+      svgParts.push(`<text x="334" y="184" font-size="12" font-weight="900" fill="#bc6c25">▲</text>`);
+      svgParts.push(`<text x="176" y="26" font-size="12" font-weight="900" fill="#bc6c25">◀</text>`);
+      svgParts.push(`<text x="18" y="184" font-size="12" font-weight="900" fill="#bc6c25">▼</text>`);
+      svgParts.push(`<text x="176" y="346" font-size="12" font-weight="900" fill="#bc6c25">▶</text>`);
+
+      // 선택된 말의 이동 경로 점선 하이라이트
+      if (selectedPath && selectedPath.nodes.length >= 2) {
+        const pts = selectedPath.nodes.map((nid) => `${BOARD_NODES[nid].x},${BOARD_NODES[nid].y}`).join(' ');
+        svgParts.push(
+          `<polyline points="${pts}" fill="none" stroke="#10b981" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 6" opacity="0.9"/>`
+        );
+      }
+
+      // 29개 윷판 칸 렌더링
+      const destNodeId = selectedPath ? (selectedPath.dest === GOAL ? 0 : selectedPath.dest) : -1;
+
       for (const nd of BOARD_NODES) {
-        const r = nd.corner ? 17 : 12;
-        const isDest = destChoices.has(nd.id) || (nd.id === 0 && destChoices.has(GOAL));
-        const fill = nd.id === 0 ? '#ffd166' : nd.shortcut ? '#ffccd5' : '#ffffff';
+        const r = nd.corner ? 21 : 14.5;
+        const isDest = nd.id === destNodeId;
+        const fill =
+          nd.id === 0 ? '#ffd166' : nd.shortcut ? '#ffccd5' : '#ffffff';
+
         if (isDest) {
           svgParts.push(
-            `<circle cx="${nd.x}" cy="${nd.y}" r="${r + 5}" fill="#80ed99" fill-opacity="0.55" stroke="#10b981" stroke-width="2.2"/>`
+            `<circle cx="${nd.x}" cy="${nd.y}" r="${r + 7}" fill="#6ee7b7" fill-opacity="0.65" stroke="#059669" stroke-width="2.8"/>`
           );
         }
+
         svgParts.push(
-          `<circle cx="${nd.x}" cy="${nd.y}" r="${r}" fill="${fill}" stroke="#2b2d42" stroke-width="2.2" data-node="${nd.id}" style="cursor:${isDest ? 'pointer' : 'default'};"/>`
+          `<circle cx="${nd.x}" cy="${nd.y}" r="${r}" fill="${fill}" stroke="#2b2d42" stroke-width="2.4" data-node="${nd.id}" style="cursor:${isDest ? 'pointer' : 'default'};"/>`
         );
+
         if (nd.label) {
           svgParts.push(
-            `<text x="${nd.x}" y="${nd.y + 3.5}" text-anchor="middle" font-size="9" font-weight="900" fill="#2b2d42" pointer-events="none">${nd.label}</text>`
+            `<text x="${nd.x}" y="${nd.y + 3.5}" text-anchor="middle" font-size="${nd.id === 0 ? '9.5' : '10'}" font-weight="900" fill="#2b2d42" pointer-events="none">${nd.label}</text>`
           );
         }
       }
 
-      // 각 칸 위에 올라와 있는 말 그룹 렌더링
+      // 판 위 데구리 말 렌더링
       for (let nodeId = 1; nodeId <= 28; nodeId++) {
         const nd = BOARD_NODES[nodeId];
         const occupants = [];
@@ -652,26 +1102,41 @@ export default {
             if (pc.pos === nodeId) pIndices.push(idx);
           });
           if (pIndices.length > 0) {
-            occupants.push({ player: p, count: pIndices.length, repIdx: pIndices[0] });
+            occupants.push({ player: p, indices: pIndices, count: pIndices.length, repIdx: pIndices[0] });
           }
         }
+
         occupants.forEach((occ, k) => {
-          const offsetX = occupants.length > 1 ? (k === 0 ? -7 : 7) : 0;
-          const canClickPiece = isMyTurn && occ.player === ctx.me && movablePieces.has(occ.repIdx);
+          const offsetX = occupants.length > 1 ? (k === 0 ? -9 : 9) : 0;
+          const canSelectPiece = isMyTurn && occ.player === ctx.me && movablePieces.has(occ.repIdx);
+          const isSelectedPiece =
+            isMyTurn && occ.player === ctx.me && selectedPieceIdx >= 0 && occ.indices.includes(selectedPieceIdx);
+          const isTargetNode = nodeId === destNodeId;
           const th = PLAYER_THEMES[occ.player % PLAYER_THEMES.length];
           const px = nd.x + offsetX;
-          const py = nd.y - 2;
+          const py = nd.y - 3;
+
           svgParts.push(
-            `<g data-piece-player="${occ.player}" data-piece-idx="${occ.repIdx}" data-node="${nodeId}" style="cursor:${canClickPiece ? 'pointer' : 'default'};">
-              ${canClickPiece ? `<circle cx="${px}" cy="${py}" r="16" fill="none" stroke="#ff595e" stroke-width="2.4" stroke-dasharray="3 2"/>` : ''}
-              <rect x="${px - 11}" y="${py - 11}" width="22" height="22" rx="7" fill="${th.body}" stroke="#2b2d42" stroke-width="2"/>
-              <circle cx="${px - 3.5}" cy="${py - 1.5}" r="1.7" fill="#2b2d42"/>
-              <circle cx="${px + 3.5}" cy="${py - 1.5}" r="1.7" fill="#2b2d42"/>
-              <path d="M${px - 2.5},${py + 3} Q${px},${py + 6} ${px + 2.5},${py + 3}" fill="none" stroke="#2b2d42" stroke-width="1.6" stroke-linecap="round"/>
+            `<g data-piece-player="${occ.player}" data-piece-idx="${occ.repIdx}" data-node="${nodeId}" style="cursor:${canSelectPiece || isTargetNode ? 'pointer' : 'default'};">
+              ${
+                isSelectedPiece
+                  ? `<circle cx="${px}" cy="${py}" r="19" fill="none" stroke="#ef4444" stroke-width="3" stroke-dasharray="4 2"/>`
+                  : canSelectPiece
+                  ? `<circle cx="${px}" cy="${py}" r="17.5" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="3 2"/>`
+                  : ''
+              }
+              <circle cx="${px - 7}" cy="${py - 11}" r="3.8" fill="${th.ear}" stroke="#2b2d42" stroke-width="1.6"/>
+              <circle cx="${px + 7}" cy="${py - 11}" r="3.8" fill="${th.ear}" stroke="#2b2d42" stroke-width="1.6"/>
+              <rect x="${px - 13}" y="${py - 11}" width="26" height="24" rx="8.5" fill="${th.body}" stroke="#2b2d42" stroke-width="2.2"/>
+              <circle cx="${px - 4.2}" cy="${py - 1}" r="1.9" fill="#2b2d42"/>
+              <circle cx="${px + 4.2}" cy="${py - 1}" r="1.9" fill="#2b2d42"/>
+              <ellipse cx="${px - 7}" cy="${py + 3.2}" rx="2.3" ry="1.3" fill="${th.cheek}" opacity="0.88"/>
+              <ellipse cx="${px + 7}" cy="${py + 3.2}" rx="2.3" ry="1.3" fill="${th.cheek}" opacity="0.88"/>
+              <path d="M${px - 2.8},${py + 4} Q${px},${py + 7.2} ${px + 2.8},${py + 4}" fill="none" stroke="#2b2d42" stroke-width="1.8" stroke-linecap="round"/>
               ${
                 occ.count > 1
-                  ? `<circle cx="${px + 10}" cy="${py - 10}" r="7" fill="${th.badge}" stroke="#2b2d42" stroke-width="1.5"/>
-                     <text x="${px + 10}" y="${py - 7}" text-anchor="middle" font-size="8.5" font-weight="900" fill="#fff">×${occ.count}</text>`
+                  ? `<circle cx="${px + 12}" cy="${py - 11}" r="8" fill="${th.badge}" stroke="#2b2d42" stroke-width="1.6"/>
+                     <text x="${px + 12}" y="${py - 7.8}" text-anchor="middle" font-size="9.5" font-weight="900" fill="#fff">×${occ.count}</text>`
                   : ''
               }
             </g>`
@@ -679,136 +1144,204 @@ export default {
         });
       }
 
-      boardBox.innerHTML = `<svg viewBox="0 0 320 320" style="width:100%;height:100%;max-width:295px;max-height:295px;display:block;">${svgParts.join('')}</svg>`;
+      // 도착 칸 플로팅 미리보기 말풍선 배지
+      if (destNodeId >= 0 && previewBadgeText) {
+        const dnd = BOARD_NODES[destNodeId];
+        const bx = Math.max(48, Math.min(312, dnd.x));
+        const by = dnd.y < 70 ? dnd.y + 34 : dnd.y - 28;
+        svgParts.push(
+          `<g data-node="${destNodeId}" style="cursor:pointer;">
+            <rect x="${bx - 42}" y="${by - 12}" width="84" height="21" rx="10.5" fill="#10b981" stroke="#111827" stroke-width="2"/>
+            <text x="${bx}" y="${by + 2}" text-anchor="middle" font-size="10.5" font-weight="900" fill="#ffffff">${previewBadgeText}</text>
+          </g>`
+        );
+      }
 
-      // 클릭 이벤트 바인딩 (말 클릭 또는 목적지 칸 클릭)
+      boardSvgHost.innerHTML = `<svg viewBox="0 0 360 360" style="width:100%;height:100%;max-width:340px;max-height:340px;display:block;">${svgParts.join('')}</svg>`;
+
+      // 클릭 이벤트 연결:
+      // 1) 반짝이는 도착 칸을 누르면 즉시 이동 확정!
+      // 2) 내 말을 누르면 해당 말을 선택(미리보기 갱신)하거나, 이미 선택된 말을 한 번 더 누르면 이동 확정!
       if (isMyTurn && activeMoveVal !== null) {
         const mIdx = Math.min(selectedMoveIdx, state.pendingMoves.length - 1);
-        boardBox.querySelectorAll('[data-piece-player]').forEach((el) => {
-          const pl = Number(el.getAttribute('data-piece-player'));
-          const pIdx = Number(el.getAttribute('data-piece-idx'));
-          if (pl === ctx.me && movablePieces.has(pIdx)) {
+
+        boardSvgHost.querySelectorAll('[data-node]').forEach((el) => {
+          const nid = Number(el.getAttribute('data-node'));
+          if (nid === destNodeId && selectedPieceIdx >= 0) {
             el.addEventListener('click', (e) => {
               e.stopPropagation();
+              const pIdx = selectedPieceIdx;
+              selectedPieceIdx = -1;
               ctx.sound('step');
               ctx.send({ t: 'move', moveIdx: mIdx, pieceIdx: pIdx });
             });
           }
         });
-        boardBox.querySelectorAll('[data-node]').forEach((el) => {
+
+        boardSvgHost.querySelectorAll('[data-piece-player]').forEach((el) => {
+          const pl = Number(el.getAttribute('data-piece-player'));
+          const pIdx = Number(el.getAttribute('data-piece-idx'));
           const nid = Number(el.getAttribute('data-node'));
-          const targetDest = nid === 0 && destChoices.has(GOAL) ? GOAL : nid;
-          if (destChoices.has(targetDest)) {
-            el.addEventListener('click', () => {
-              const pIdx = destChoices.get(targetDest);
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            // 상대 말 칸이 내 도착 칸일 경우 잡기 실행
+            if (nid === destNodeId && selectedPieceIdx >= 0 && pl !== ctx.me) {
+              const chosen = selectedPieceIdx;
+              selectedPieceIdx = -1;
               ctx.sound('step');
-              ctx.send({ t: 'move', moveIdx: mIdx, pieceIdx: pIdx });
-            });
-          }
+              ctx.send({ t: 'move', moveIdx: mIdx, pieceIdx: chosen });
+              return;
+            }
+            if (pl === ctx.me && movablePieces.has(pIdx)) {
+              ctx.sound('tap');
+              selectedPieceIdx = selectedPieceIdx === pIdx ? -1 : pIdx;
+              drawAll(state);
+            }
+          });
         });
       }
     }
 
+    function drawAll(state) {
+      latestState = state;
+      const isMyTurn = ctx.me >= 0 && state.turn === ctx.me;
+
+      if (selectedMoveIdx >= state.pendingMoves.length) selectedMoveIdx = 0;
+
+      // 내 차례에 유효하지 않은 말 선택 초기화 & 이동 가능한 말이 1종류뿐일 때 자동 선택 미리보기
+      if (isMyTurn && state.pendingMoves.length > 0) {
+        const activeVal = state.pendingMoves[selectedMoveIdx];
+        const validIndices = [];
+        state.pieces[ctx.me].forEach((pc, idx) => {
+          if (simulateMove(pc.pos, pc.prev, activeVal)) validIndices.push(idx);
+        });
+        if (selectedPieceIdx >= 0 && !validIndices.includes(selectedPieceIdx)) {
+          selectedPieceIdx = -1;
+        }
+        if (selectedPieceIdx < 0 && validIndices.length === 1) {
+          selectedPieceIdx = validIndices[0];
+        }
+      } else {
+        selectedPieceIdx = -1;
+      }
+
+      renderPlayersHeader(state);
+      renderBenchBar(state);
+      logBanner.textContent = state.log || '';
+
+      // 윷가락 애니메이션 또는 현재 상태 표시
+      if (state.lastRoll && state.lastRoll.rollId !== lastAnimRollId) {
+        lastAnimRollId = state.lastRoll.rollId;
+        playYutTumbleAnimation(state.lastRoll.sticks, state.lastRoll);
+        // 윷/모가 나왔을 때 AI 봇 반응 말풍선
+        if (state.n >= 2 && (state.lastRoll.val === 4 || state.lastRoll.val === 5)) {
+          const opp = (state.lastRoll.by + 1) % state.n;
+          if (opp !== ctx.me) {
+            ctx.later(450, () => triggerEmote(opp, '헐 윷·모야?! 😱', false));
+          }
+        }
+      } else if (!yutAnimTimer) {
+        yutSvgHost.innerHTML = renderYutSticksSvg(state.lastRoll?.sticks, 0);
+        yutBadge.textContent = state.lastRoll ? state.lastRoll.label : '윷을 던져봐!';
+      }
+
+      // 나온 윷 결과 칩 렌더링
+      moveChipsRow.innerHTML = '';
+      if (state.pendingMoves.length === 0) {
+        const empty = document.createElement('span');
+        css(empty, { fontSize: '11px', color: 'var(--soft)', fontWeight: '800' });
+        empty.textContent =
+          state.throwsLeft > 0 ? `🎲 남은 던지기: ${state.throwsLeft}회` : '이동 대기 중';
+        moveChipsRow.appendChild(empty);
+      } else {
+        state.pendingMoves.forEach((val, idx) => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          const active = isMyTurn && idx === selectedMoveIdx;
+          css(chip, {
+            padding: '4px 9px',
+            borderRadius: '8px',
+            border: '2px solid var(--ink)',
+            background: active ? '#ffd84d' : 'var(--bg)',
+            fontSize: '11.5px',
+            fontWeight: '900',
+            color: 'var(--ink)',
+            cursor: isMyTurn ? 'pointer' : 'default',
+            boxShadow: active ? '0 2px 0 var(--ink)' : 'none',
+          });
+          chip.textContent = `${shortMoveName(val)} (${val > 0 ? `+${val}` : val})`;
+          if (isMyTurn) {
+            chip.onclick = () => {
+              ctx.sound('tap');
+              selectedMoveIdx = idx;
+              drawAll(state);
+            };
+          }
+          moveChipsRow.appendChild(chip);
+        });
+      }
+
+      // 하단 버튼 1: 윷 던지기
+      throwBtn.disabled = !(isMyTurn && state.throwsLeft > 0);
+      throwBtn.style.opacity = throwBtn.disabled ? '0.45' : '1';
+      throwBtn.textContent =
+        state.throwsLeft > 1 ? `🎲 윷 던지기! (${state.throwsLeft}회)` : '🎲 윷 던지기!';
+      throwBtn.onclick = () => {
+        if (throwBtn.disabled) return;
+        ctx.sound('roll');
+        ctx.send({ t: 'throw' });
+      };
+
+      // 하단 버튼 2: 선택한 말 이동 확정 (미선택 시 첫 대기 말 선택 도우미)
+      const activeVal = state.pendingMoves[selectedMoveIdx];
+      const hasMoves = isMyTurn && state.pendingMoves.length > 0;
+      const canConfirm = hasMoves && selectedPieceIdx >= 0;
+      const waitingIdx = isMyTurn ? state.pieces[ctx.me].findIndex((pc) => pc.pos === -1) : -1;
+      const canPickWaiting = hasMoves && !canConfirm && activeVal !== -1 && waitingIdx >= 0;
+
+      if (canConfirm) {
+        confirmMoveBtn.disabled = false;
+        confirmMoveBtn.style.opacity = '1';
+        confirmMoveBtn.style.background = '#6fd6b3';
+        confirmMoveBtn.textContent = `✅ ${shortMoveName(activeVal)} 이동 확정!`;
+        confirmMoveBtn.onclick = () => {
+          const pIdx = selectedPieceIdx;
+          selectedPieceIdx = -1;
+          ctx.sound('step');
+          ctx.send({ t: 'move', moveIdx: selectedMoveIdx, pieceIdx: pIdx });
+        };
+      } else if (canPickWaiting) {
+        confirmMoveBtn.disabled = false;
+        confirmMoveBtn.style.opacity = '1';
+        confirmMoveBtn.style.background = '#fef08a';
+        confirmMoveBtn.textContent = `🐣 새 말 선택하기`;
+        confirmMoveBtn.onclick = () => {
+          ctx.sound('tap');
+          selectedPieceIdx = waitingIdx;
+          drawAll(state);
+        };
+      } else {
+        confirmMoveBtn.disabled = true;
+        confirmMoveBtn.style.opacity = '0.45';
+        confirmMoveBtn.style.background = 'var(--chip)';
+        confirmMoveBtn.textContent = hasMoves ? '말을 먼저 터치!' : '이동 대기';
+        confirmMoveBtn.onclick = null;
+      }
+
+      renderBoardSvg(state);
+    }
+
     return {
       draw(state) {
-        const isMyTurn = ctx.me >= 0 && state.turn === ctx.me;
-        const curName = ctx.names[state.turn] || `${state.turn + 1}P`;
-        turnBadge.textContent = isMyTurn ? '내 차례!' : `${curName} 차례`;
-        logText.textContent = state.log || '';
-
-        // 플레이어별 말 현황 칩
-        playersRow.innerHTML = '';
-        for (let i = 0; i < state.n; i++) {
-          const th = PLAYER_THEMES[i % PLAYER_THEMES.length];
-          const waiting = state.pieces[i].filter((pc) => pc.pos === -1).length;
-          const finished = state.pieces[i].filter((pc) => pc.pos === GOAL).length;
-          const chip = document.createElement('div');
-          css(chip, {
-            display: 'flex',
-            alignItems: 'center',
-            gap: '4px',
-            padding: '2px 7px',
-            borderRadius: '7px',
-            border: i === state.turn ? '2px solid var(--ink)' : '1px solid var(--line)',
-            background: i === state.turn ? th.body : 'var(--chip)',
-            fontSize: '11px',
-            fontWeight: i === state.turn ? '800' : '600',
-            color: 'var(--ink)',
-          });
-          chip.innerHTML = `${renderDeguriTokenSvg(i, 1, 16)}<span>${ctx.names[i]}: 대기 ${waiting} · 완주 ${finished}/${PIECES_PER_PLAYER}</span>`;
-          playersRow.appendChild(chip);
-        }
-
-        // 윷가락 표시 및 던지기 연출
-        yutSvgBox.innerHTML = renderYutSticksSvg(state.lastRoll?.sticks);
-        yutResultLbl.textContent = state.lastRoll ? state.lastRoll.label : '윷을 던져봐!';
-        if (state.lastRoll && state.lastRoll.rollId !== lastAnimRollId) {
-          lastAnimRollId = state.lastRoll.rollId;
-          yutSvgBox.style.transform = 'scale(1.12) rotate(-3deg)';
-          ctx.later(180, () => {
-            yutSvgBox.style.transform = 'none';
-          });
-        }
-
-        // 선택된 이동 칩 보정
-        if (selectedMoveIdx >= state.pendingMoves.length) selectedMoveIdx = 0;
-
-        movesChipRow.innerHTML = '';
-        if (state.pendingMoves.length === 0) {
-          const empty = document.createElement('span');
-          css(empty, { fontSize: '11px', color: 'var(--soft)', fontWeight: '700' });
-          empty.textContent = state.throwsLeft > 0 ? `남은 던지기: ${state.throwsLeft}회` : '이동 대기 중';
-          movesChipRow.appendChild(empty);
-        } else {
-          state.pendingMoves.forEach((val, idx) => {
-            const chip = document.createElement('button');
-            chip.type = 'button';
-            const active = isMyTurn && idx === selectedMoveIdx;
-            css(chip, {
-              padding: '3px 8px',
-              borderRadius: '7px',
-              border: '2px solid var(--ink)',
-              background: active ? '#6fd6b3' : 'var(--bg)',
-              fontSize: '11px',
-              fontWeight: '900',
-              color: 'var(--ink)',
-              cursor: isMyTurn ? 'pointer' : 'default',
-            });
-            chip.textContent = moveLabel(val);
-            if (isMyTurn) {
-              chip.onclick = () => {
-                ctx.sound('tap');
-                selectedMoveIdx = idx;
-                renderBoardSvg(state);
-                this.draw(state);
-              };
-            }
-            movesChipRow.appendChild(chip);
-          });
-        }
-
-        // 하단 버튼 활성화 상태
-        throwBtn.disabled = !(isMyTurn && state.throwsLeft > 0);
-        throwBtn.style.opacity = throwBtn.disabled ? '0.45' : '1';
-        throwBtn.textContent = state.throwsLeft > 1 ? `윷 던지기! (${state.throwsLeft}회)` : '윷 던지기!';
-        throwBtn.onclick = () => {
-          if (throwBtn.disabled) return;
-          ctx.sound('roll');
-          ctx.send({ t: 'throw' });
-        };
-
-        const activeVal = state.pendingMoves[selectedMoveIdx];
-        const waitingIdx = isMyTurn ? state.pieces[ctx.me].findIndex((pc) => pc.pos === -1) : -1;
-        const canSpawn = isMyTurn && state.pendingMoves.length > 0 && activeVal !== -1 && waitingIdx >= 0;
-        spawnBtn.disabled = !canSpawn;
-        spawnBtn.style.opacity = canSpawn ? '1' : '0.45';
-        spawnBtn.onclick = () => {
-          if (!canSpawn) return;
-          ctx.sound('step');
-          ctx.send({ t: 'move', moveIdx: selectedMoveIdx, pieceIdx: waitingIdx });
-        };
-
-        renderBoardSvg(state);
+        drawAll(state);
+      },
+      peek(p, data) {
+        if (!data || typeof data.emote !== 'string') return;
+        triggerEmote(p, data.emote, false);
+      },
+      dispose() {
+        clearTimeout(yutAnimTimer);
+        clearInterval(emoteSweepTimer);
       },
     };
   },
