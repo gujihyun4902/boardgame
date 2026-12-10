@@ -48,6 +48,10 @@ function josa(s, a, b) { // 받침이 있으면 a, 없으면 b (감자가 / 콩�
   const jong = c >= 0xac00 && c <= 0xd7a3 ? (c - 0xac00) % 28 !== 0 : /[013678]$/.test(s);
   return s + (jong ? a : b);
 }
+// 열받을 때 찍는 스티커 (숫자는 못 알려 줘요). 앞쪽은 그림, 뒤쪽은 글자
+const STK = ['🤬', '😡', '💢', '🖕', '😤', '🙄', '👊', '🔥', '💀', '😭', '#@%!', '아오 씨', '야!!!', 'ㅡㅡ', '개빡침', '장난함?', '에휴', '으아악'];
+const WORD_INK = ['#d81b60', '#c62828', '#e65100', '#212121', '#b71c1c', '#5e2a84', '#455a64', '#c2185b'];
+const isWord = (k) => k >= 10;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const CSS = `
@@ -122,6 +126,20 @@ const CSS = `
 .nc-ready i{width:10px;height:10px;border-radius:50%;background:#cfd8ea}
 .nc-ready i.on{background:#3cbf7a}
 .nc-flash{z-index:10}
+.nc-tray{display:flex;gap:6px;padding:6px 8px;flex:none;overflow-x:auto;scrollbar-width:none;align-items:center}
+.nc-tray::-webkit-scrollbar{display:none}
+.nc-tray button{flex:none;height:34px;min-width:34px;padding:0 6px;border-radius:10px;background:#f1f4fa;font:22px/1 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif}
+.nc-tray button.w{font:900 13px/1 -apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;color:var(--ink2,#c62828);padding:0 9px}
+.nc-tray button.on{background:#ffd9cf;box-shadow:0 0 0 3px var(--accent)}
+.nc-tray .lb{flex:none;font:700 11px var(--font);color:var(--soft);white-space:nowrap;padding-right:2px}
+.nc-tray.sel .lb{color:var(--accent)}
+.nc-stk{position:absolute;inset:0;pointer-events:none;z-index:20;overflow:hidden}
+.nc-st{position:absolute;width:0;height:0}
+.nc-st span{position:absolute;left:0;top:0;transform:translate(-50%,-50%) rotate(var(--r));font:46px/1 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;animation:ncStamp 1.2s ease-out forwards;filter:drop-shadow(0 3px 0 #0003)}
+.nc-st span.w{font:900 26px/1 -apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;color:var(--ink2);white-space:nowrap;letter-spacing:-1px;-webkit-text-stroke:5px #fff;paint-order:stroke fill;filter:drop-shadow(0 3px 0 #0003)}
+.nc-st i{position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:50%;border:3px solid var(--pc);opacity:0;animation:ncRing .5s ease-out}
+@keyframes ncStamp{0%{scale:2.2;opacity:0}12%{scale:.9;opacity:1}20%{scale:1.08}26%{scale:1;translate:-3px 0}32%{translate:3px 0}38%{translate:0 0}80%{opacity:1}100%{opacity:0;scale:1.1}}
+@keyframes ncRing{0%{opacity:.9;scale:.4}100%{opacity:0;scale:1.4}}
 @keyframes ncDrop{from{transform:translateY(40px) scale(.9);opacity:.4}}
 @keyframes ncShake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 @keyframes ncWave{50%{opacity:.9}}
@@ -140,6 +158,7 @@ export default {
     '차례가 없어요! 셋 중 제일 작은 수부터 한 장씩 가운데에 내야 해요. 내 카드는 늘 제일 작은 것부터 나가요.',
     '숫자는 말하면 안 돼요. 게임 중엔 대화가 잠기고, 단계 사이에만 열려요. 기다리는 시간으로 눈치를 봐요.',
     '더 작은 카드가 남아 있는데 큰 수를 내면 목숨이 하나 줄어요. 그보다 작은 카드는 다 버리고 이어서 해요.',
+    '열받으면 스티커(🤬 · 💢 · #@%! · 아오 씨…)를 골라 화면 아무 데나 막 눌러요. 친구 화면에도 쾅 찍히고 1초 뒤에 사라져요. 숫자를 알려 주는 건 안 돼요!',
     '얼음!: 카드가 있는 사람이 다 누르면 각자 제일 작은 카드를 한 장씩 버려요. 다시 누르면 취소돼요.',
     '잠깐!: 누가 누르면 멈춰요. 다 "준비"를 누르면 다시 시작해요. 숨 한번 고르고 싶을 때 써요.',
     '처음엔 목숨이 사람 수만큼, 얼음이 1개예요. 2·5·8단계를 깨면 얼음, 3·6·9단계를 깨면 목숨을 하나씩 받아요.',
@@ -253,15 +272,32 @@ export default {
     ctx.board.innerHTML = `<style>${CSS}</style><div class="nc">
       <div class="pb nc-stat"></div><div class="nc-mates"></div>
       <div class="pb nc-table"></div>
+      ${me >= 0 ? `<div class="pb nc-tray"><span class="lb">열받으면 →</span>${STK.map((t, k) => `<button type="button" data-k="${k}"${isWord(k) ? ` class="w" style="--ink2:${WORD_INK[k % WORD_INK.length]}"` : ''}>${esc(t)}</button>`).join('')}</div>` : ''}
       ${me >= 0 ? `<div class="pb nc-hand"><div class="hd">내 카드 <small>제일 작은 수부터 나가요</small></div><div class="nc-cards"></div><div class="nc-tip"></div>
         <div class="nc-btns"><button class="nc-b ice" type="button" data-a="ice"></button><button class="nc-b wait" type="button" data-a="wait">✋ 잠깐!</button></div></div>` : ''}
-      <div class="nc-over"></div><div class="nc-flash"></div></div>`;
+      <div class="nc-over"></div><div class="nc-flash"></div><div class="nc-stk"></div></div>`;
     const root = ctx.board.querySelector('.nc');
     const $ = (sel) => root.querySelector(sel);
+    let restAt = 0;
     let S = null, lastK = -1, playedAt = 0, busy = false, flashTimer = 0, lastLives = -1;
     const nm = (p) => esc(names[p] || '?');
 
+    let stkSel = -1, nid = 0, out = [];
+    const seen = {};
     root.addEventListener('click', async (e) => {
+      if (me >= 0 && S) {
+        const kb = e.target.closest('[data-k]');
+        if (kb) { setStk(stkSel === +kb.dataset.k ? -1 : +kb.dataset.k); return; }
+        // 스티커를 골랐으면 버튼·카드 말고 아무 데나 눌러서 찍어요 (연타 가능)
+        if (stkSel >= 0 && !e.target.closest('[data-a="card"],[data-a="ice"],[data-a="wait"],[data-a="ready"],.nc-tray')) {
+          const r = root.getBoundingClientRect();
+          const x = Math.max(2, Math.min(98, Math.round(((e.clientX - r.left) / r.width) * 100)));
+          const y = Math.max(2, Math.min(98, Math.round(((e.clientY - r.top) / r.height) * 100)));
+          stamp(me, stkSel, x, y);
+          share(stkSel, x, y);
+          return;
+        }
+      }
       const el = e.target.closest('[data-a]');
       if (!el || !S || me < 0) return;
       const a = el.dataset.a;
@@ -274,6 +310,41 @@ export default {
       if (a === 'ready') { el.disabled = true; ctx.send({ t: 'r' }, { quiet: true }); return; }
       if (a === 'close') { hideFlash(); }
     });
+    function setStk(k) {
+      stkSel = k;
+      const tr = $('.nc-tray');
+      tr.classList.toggle('sel', k >= 0);
+      tr.querySelector('.lb').textContent = k >= 0 ? '아무 데나 쾅!' : '열받으면 →';
+      tr.querySelectorAll('[data-k]').forEach((b) => b.classList.toggle('on', +b.dataset.k === k));
+    }
+    // 스티커 한 장: p가 (x%, y%)에 찍은 것. 1.2초 뒤에 사라져요
+    function stamp(p, k, x, y) {
+      const layer = $('.nc-stk');
+      if (!layer) return;
+      const el = document.createElement('div');
+      el.className = 'nc-st';
+      el.style.left = x + '%'; el.style.top = y + '%';
+      el.innerHTML = `<i style="--pc:${FACES[p % FACES.length]}"></i><span${isWord(k) ? ' class="w"' : ''} style="--r:${Math.round(Math.random() * 30 - 15)}deg;--ink2:${WORD_INK[k % WORD_INK.length]}">${esc(STK[k])}</span>`;
+      layer.appendChild(el);
+      while (layer.children.length > 40) layer.firstChild.remove();
+      setTimeout(() => el.remove(), 1250);
+      if (p !== me) ctx.sound('tap');
+    }
+    // 친구 폰에 보내기: 0.25초마다 한 번 묶어서 가니까, 1.2초 안에 찍은 것들을 같이 보내요
+    function share(k, x, y) {
+      const now = Date.now();
+      out = out.filter((o) => now - o.at < 1200).slice(-11);
+      out.push({ at: now, v: [++nid, k, x, y] });
+      ctx.peek({ st: out.map((o) => o.v) });
+    }
+    function received(p, d) {
+      if (!Number.isInteger(p) || p < 0 || p >= names.length || p === me || !d || !Array.isArray(d.st)) return;
+      const ok = (v) => Array.isArray(v) && v.length === 4 && v.every(Number.isInteger) && v[0] > (seen[p] || 0) && v[1] >= 0 && v[1] < STK.length && v[2] >= 0 && v[2] <= 100 && v[3] >= 0 && v[3] <= 100;
+      const fresh = d.st.filter(ok).slice(-12);
+      if (!fresh.length) return;
+      seen[p] = Math.max(...fresh.map((v) => v[0]));
+      fresh.forEach((v, i) => setTimeout(() => stamp(p, v[1], v[2], v[3]), i * (240 / fresh.length)));
+    }
     async function playLow() {
       if (busy || S.phase !== 'play' || !S.hands[me].length) return;
       busy = true;
@@ -281,13 +352,20 @@ export default {
       await ctx.send({ t: 'p' }, { quiet: true });
       ctx.later(350, () => { busy = false; });
     }
-    // 컴퓨터: 스페이스로 내기 (입력칸에 있을 땐 빼고)
+    // 컴퓨터: 스페이스로 내기, 쉬는 화면에서는 시작·준비 (입력칸에 있을 땐 빼고)
     const onKey = (e) => {
       if (e.code !== 'Space' || me < 0 || !S) return;
       const tg = e.target;
       if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA')) return;
       if (!ctx.board.isConnected || ctx.board.closest('[hidden]')) return;
       e.preventDefault();
+      if (S.phase === 'clear' || S.phase === 'pause') {
+        // 카드를 연타하다 바로 넘어가지 않게, 쉬는 화면이 뜨고 0.8초 뒤부터 받아요
+        if (e.repeat || S.ready[me] || Date.now() - restAt < 800) return;
+        const b = $('[data-a="ready"]:not([disabled])');
+        if (b) { b.disabled = true; ctx.send({ t: 'r' }, { quiet: true }); }
+        return;
+      }
       playLow();
     };
     document.addEventListener('keydown', onKey);
@@ -360,11 +438,11 @@ export default {
         const got = S.got === 'life' ? `상으로 <b>목숨 하나</b>가 생겼어요 ${HEART(true)}` : S.got === 'ice' ? `상으로 <b>얼음 하나</b>가 생겼어요 ${ICE(true)}` : '다음 단계는 한 장 더!';
         o.innerHTML = `<div class="nc-dim"></div><div class="pb nc-pop"><h2 class="ok">${S.level}단계 성공!</h2><p>${got}</p>
           ${ctx.chat ? '<p>지금은 대화가 열렸어요 · 머리글 💬</p>' : ''}
-          ${me >= 0 ? `<button class="nc-go" type="button" data-a="ready"${S.ready[me] ? ' disabled' : ''}>${S.ready[me] ? '친구들을 기다려요…' : `${S.level + 1}단계 시작`}</button>` : ''}
+          ${me >= 0 ? `<button class="nc-go" type="button" data-a="ready"${S.ready[me] ? ' disabled' : ''}>${S.ready[me] ? '친구들을 기다려요…' : `${S.level + 1}단계 시작${matchMedia('(pointer:fine)').matches ? ' (스페이스)' : ''}`}</button>` : ''}
           ${readyDots()}<p style="font-size:11px">다 준비되면 시작해요</p></div>`;
       } else if (S.phase === 'pause') {
         o.innerHTML = `<div class="nc-dim"></div><div class="pb nc-pop"><h2>✋ 잠깐!</h2><p>${S.by === me ? '내가' : `<b>${josa(nm(S.by), '이', '가')}</b>`} 멈췄어요. 숨 한번 고르고, 다 준비되면 다시 해요</p>
-          ${me >= 0 ? `<button class="nc-go" type="button" data-a="ready"${S.ready[me] ? ' disabled' : ''}>${S.ready[me] ? '친구들을 기다려요…' : '준비됐어요'}</button>` : ''}${readyDots()}</div>`;
+          ${me >= 0 ? `<button class="nc-go" type="button" data-a="ready"${S.ready[me] ? ' disabled' : ''}>${S.ready[me] ? '친구들을 기다려요…' : `준비됐어요${matchMedia('(pointer:fine)').matches ? ' (스페이스)' : ''}`}</button>` : ''}${readyDots()}</div>`;
       } else o.innerHTML = '';
     }
     // 잠깐 뜨는 알림(틀림 · 얼음)
@@ -399,10 +477,12 @@ export default {
         const fresh = !first && !!top && (!prevTop || top.c !== prevTop.c);
         if (first || fresh || !top) playedAt = Date.now();
         if (S.phase === 'clear' && prevPhase && prevPhase !== 'clear') ctx.sound('good');
+        if ((S.phase === 'clear' || S.phase === 'pause') && S.phase !== prevPhase) restAt = Date.now();
         drawStat(); drawMates(); drawTable(fresh); drawHand(); drawOver();
         if (S.ev && S.ev.k !== lastK) { if (!first) showEvent(S.ev); lastK = S.ev.k; }
         if (ctx.chat) ctx.chat.lock(S.phase === 'play' || S.phase === 'pause' ? '게임 중엔 말 못 해요 · 단계 사이에 열려요' : null);
       },
+      peek: received,
       dispose() { clearInterval(tick); clearTimeout(flashTimer); document.removeEventListener('keydown', onKey); },
     };
   },

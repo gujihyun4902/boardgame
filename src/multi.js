@@ -117,8 +117,16 @@ async function showLobby(g, room) {
     const n = L.seats.length + L.room.bots;
     if (n < g.players.min) return ui.toast(`${g.players.min}명이 모여야 시작할 수 있어요`);
     $('roomStart').disabled = true;
-    try { await net.updateRoom(room.code, { status: 'play' }); } catch (e) { ui.toast(e.message); $('roomStart').disabled = false; }
+    try { await net.updateRoom(room.code, { status: 'play' }); } catch (e) { ui.toast(e.message); $('roomStart').disabled = false; return; }
+    checkStart();   // 실시간 알림이 늦거나 빠져도 방장은 바로 시작해요
   };
+  // 방이 시작됐는지 직접 물어봐요. 실시간 알림을 놓친 폰도 몇 초 안에 따라 들어가요
+  async function checkStart() {
+    if (lobby !== L) return;
+    const r = await net.getRoom(room.code).catch(() => null);
+    if (r && r.status === 'play' && lobby === L) { closeLobby(); playRoom(g, r); }
+  }
+  L.poll = setInterval(checkStart, 4000);
   async function setBots(d) {
     if (!host) return;
     const v = Math.max(0, Math.min(g.players.max - L.seats.length, L.room.bots + d));
@@ -155,7 +163,7 @@ async function showLobby(g, room) {
   if (fresh && fresh.status === 'play' && lobby === L) { closeLobby(); playRoom(g, fresh); }
 }
 
-function closeLobby() { if (lobby) { const s = lobby.stop; lobby = null; chat.chatPause(); if (s) s(); } }
+function closeLobby() { if (lobby) { const s = lobby.stop; clearInterval(lobby.poll); lobby = null; chat.chatPause(); if (s) s(); } }
 
 async function playRoom(g, room) {
   const seats = await net.getSeats(room.code);
