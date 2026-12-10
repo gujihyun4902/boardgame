@@ -8,7 +8,7 @@ const GAME_META = [
   { type: 'apt-rescue', title: '불타는 아파트 옥상 구조', hint: '층 중앙을 망치로 때려 옥상 데구리를 구출해!' },
   { type: 'hat', title: '모자 속 데구리 찾기', hint: 'Lv.7+ 초고난도! 데구리가 숨은 모자를 끝까지 추적해!' },
   { type: 'fish', title: '어항 속 앞줄 데구리 찾기', hint: '겹쳐 헤엄치는 데구리 중 가장 앞쪽부터 차례로 터치!' },
-  { type: 'spatial', title: '공간지각 입체 모양 맞추기', hint: '위·앞·옆 나무 블록 투영도와 일치하는 데구리 블록은?' },
+  { type: 'spatial', title: '공간지각 입체 모양 맞추기', hint: '위·앞·옆 나무 블록 투영도와 일치하는 입체 데구리 블록은?' },
   { type: 'lid', title: '열어! 뚜껑 열기', hint: '게이지가 최대가 되어 "열어!"가 뜰 때 정확히 클릭!' },
   { type: 'ladder', title: '데구리 왕관 사다리', hint: '불꽃을 피해 5줄 사다리를 올라 꼭대기 왕관을 차지해!' },
   { type: 'warm', title: '양손 비벼 따뜻하게', hint: '좌·우 버튼(또는 A/D, ←/→)을 번갈아 연타해 100°C 달성!' },
@@ -28,17 +28,145 @@ function shuffle(arr, rng) {
   return a;
 }
 
+// 3D 아이소메트릭 입체 데구리 블록 SVG (공간지각 보기용)
+function renderIsoDeguriBlocksSvg(grid) {
+  const ox = 65;
+  const oy = 38;
+  const tw = 17;
+  const th = 9.5;
+  const bh = 13;
+  const palettes = [
+    { top: '#fff9eb', left: '#f5e6c4', right: '#e2cfa3', cheek: '#ff9ebb' },
+    { top: '#ffe680', left: '#ffd23f', right: '#ebb417', cheek: '#ff85a1' },
+    { top: '#ffb3c6', left: '#ff8fab', right: '#e66c8a', cheek: '#ffe066' },
+  ];
+
+  let parts = [];
+  // 바닥 그림자 판
+  const bTop = `${ox},${oy + th * 0.2}`;
+  const bRight = `${ox + 3 * tw},${oy + 3 * th + th * 0.2}`;
+  const bBot = `${ox},${oy + 6 * th + th * 0.2}`;
+  const bLeft = `${ox - 3 * tw},${oy + 3 * th + th * 0.2}`;
+  parts.push(`<polygon points="${bTop} ${bRight} ${bBot} ${bLeft}" fill="#e9ecef" stroke="#8d99ae" stroke-width="1"/>`);
+
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      const h = grid[r][c];
+      for (let z = 0; z < h; z++) {
+        const pal = palettes[z % palettes.length];
+        const cx = ox + (c - r) * tw;
+        const cy = oy + (c + r) * th - z * bh;
+        const pTop = `${cx},${cy - th} ${cx + tw},${cy} ${cx},${cy + th} ${cx - tw},${cy}`;
+        const pLeft = `${cx - tw},${cy} ${cx},${cy + th} ${cx},${cy + th + bh} ${cx - tw},${cy + bh}`;
+        const pRight = `${cx},${cy + th} ${cx + tw},${cy} ${cx + tw},${cy + bh} ${cx},${cy + th + bh}`;
+
+        parts.push(`<polygon points="${pLeft}" fill="${pal.left}" stroke="#2b2d42" stroke-width="1.2" stroke-linejoin="round"/>`);
+        parts.push(`<polygon points="${pRight}" fill="${pal.right}" stroke="#2b2d42" stroke-width="1.2" stroke-linejoin="round"/>`);
+        parts.push(`<polygon points="${pTop}" fill="${pal.top}" stroke="#2b2d42" stroke-width="1.2" stroke-linejoin="round"/>`);
+
+        // 윗면 주사위 눈 (1~3)
+        if (z === 0) {
+          parts.push(`<circle cx="${cx}" cy="${cy}" r="1.7" fill="#ff595e"/>`);
+        } else if (z === 1) {
+          parts.push(`<circle cx="${cx - 4.2}" cy="${cy - 1.5}" r="1.4" fill="#2b2d42"/>`);
+          parts.push(`<circle cx="${cx + 4.2}" cy="${cy + 1.5}" r="1.4" fill="#2b2d42"/>`);
+        } else {
+          parts.push(`<circle cx="${cx - 5}" cy="${cy - 2}" r="1.3" fill="#2b2d42"/>`);
+          parts.push(`<circle cx="${cx}" cy="${cy}" r="1.3" fill="#ff595e"/>`);
+          parts.push(`<circle cx="${cx + 5}" cy="${cy + 2}" r="1.3" fill="#2b2d42"/>`);
+        }
+
+        // 앞왼쪽 면 데구리 귀여운 표정
+        const fx = cx - tw * 0.5;
+        const fy = cy + th * 0.5 + bh * 0.54;
+        parts.push(`<circle cx="${fx - 3.6}" cy="${fy - 1.2}" r="1.25" fill="#2b2d42"/>`);
+        parts.push(`<circle cx="${fx + 3.6}" cy="${fy + 1.8}" r="1.25" fill="#2b2d42"/>`);
+        parts.push(`<ellipse cx="${fx - 5.2}" cy="${fy + 0.5}" rx="1.6" ry="0.9" fill="${pal.cheek}" opacity="0.85"/>`);
+        parts.push(`<ellipse cx="${fx + 5.2}" cy="${fy + 3.5}" rx="1.6" ry="0.9" fill="${pal.cheek}" opacity="0.85"/>`);
+        parts.push(`<path d="M ${fx - 1.6} ${fy + 1.4} Q ${fx} ${fy + 3.4} ${fx + 1.6} ${fy + 2.6}" fill="none" stroke="#2b2d42" stroke-width="1.1" stroke-linecap="round"/>`);
+      }
+    }
+  }
+  return `<svg viewBox="0 0 130 116" width="112" height="96" style="display:block;">${parts.join('')}</svg>`;
+}
+
+// 수중 데구리 캐릭터 SVG (수경 + 주황 발 + 6종 머리 장식)
+function renderSwimDeguriSvg(accIdx) {
+  const bodyColors = ['#fff9eb', '#ffe680', '#ffd6e0', '#d8f3dc', '#e0fbfc', '#f3d5ff'];
+  const body = bodyColors[accIdx % bodyColors.length];
+  let accSvg = '';
+  if (accIdx === 0) {
+    // 빨간 리본
+    accSvg = `<polygon points="28,12 18,6 20,16" fill="#ff595e" stroke="#2b2d42" stroke-width="1.6"/>
+              <polygon points="36,12 46,6 44,16" fill="#ff595e" stroke="#2b2d42" stroke-width="1.6"/>
+              <circle cx="32" cy="12" r="3.5" fill="#ffca3a" stroke="#2b2d42" stroke-width="1.5"/>`;
+  } else if (accIdx === 1) {
+    // 초록 새싹
+    accSvg = `<path d="M32,14 Q32,6 26,4" fill="none" stroke="#2b2d42" stroke-width="2" stroke-linecap="round"/>
+              <ellipse cx="23" cy="6" rx="5.5" ry="3" transform="rotate(-22 23 6)" fill="#52b788" stroke="#2b2d42" stroke-width="1.5"/>
+              <ellipse cx="38" cy="7" rx="5.5" ry="3" transform="rotate(22 38 7)" fill="#74c69d" stroke="#2b2d42" stroke-width="1.5"/>`;
+  } else if (accIdx === 2) {
+    // 황금 왕관
+    accSvg = `<polygon points="20,14 22,5 28,10 32,4 36,10 42,5 44,14" fill="#ffd166" stroke="#2b2d42" stroke-width="1.6" stroke-linejoin="round"/>`;
+  } else if (accIdx === 3) {
+    // 별핀
+    accSvg = `<polygon points="43,7 45,11 49,11 46,14 47,18 43,15 39,18 40,14 37,11 41,11" fill="#ffca3a" stroke="#2b2d42" stroke-width="1.4"/>`;
+  } else if (accIdx === 4) {
+    // 핑크 하트
+    accSvg = `<path d="M32,14 C27,8 20,10 23,15 C26,18 32,20 32,20 C32,20 38,18 41,15 C44,10 37,8 32,14 Z" transform="translate(0,-6)" fill="#ff7096" stroke="#2b2d42" stroke-width="1.5"/>`;
+  } else {
+    // 민트 헤드폰
+    accSvg = `<path d="M13,30 C13,13 51,13 51,30" fill="none" stroke="#3a86ff" stroke-width="3.5" stroke-linecap="round"/>
+              <rect x="9" y="25" width="6" height="12" rx="3" fill="#4cc9f0" stroke="#2b2d42" stroke-width="1.6"/>
+              <rect x="49" y="25" width="6" height="12" rx="3" fill="#4cc9f0" stroke="#2b2d42" stroke-width="1.6"/>`;
+  }
+
+  return `<svg viewBox="0 0 64 64" width="58" height="58" style="display:block;overflow:visible;">
+    <ellipse cx="24" cy="54" rx="6" ry="3.5" fill="#ff924c" stroke="#2b2d42" stroke-width="1.8"/>
+    <ellipse cx="40" cy="54" rx="6" ry="3.5" fill="#ff924c" stroke="#2b2d42" stroke-width="1.8"/>
+    <rect x="14" y="13" width="36" height="39" rx="11" fill="${body}" stroke="#2b2d42" stroke-width="2.2"/>
+    <line x1="14" y1="30" x2="50" y2="30" stroke="#3a86ff" stroke-width="3"/>
+    <rect x="17" y="23" width="13" height="12" rx="4" fill="#caf0f8" fill-opacity="0.75" stroke="#2b2d42" stroke-width="1.8"/>
+    <rect x="34" y="23" width="13" height="12" rx="4" fill="#caf0f8" fill-opacity="0.75" stroke="#2b2d42" stroke-width="1.8"/>
+    <line x1="30" y1="29" x2="34" y2="29" stroke="#2b2d42" stroke-width="2"/>
+    <circle cx="23.5" cy="29" r="2.2" fill="#2b2d42"/>
+    <circle cx="40.5" cy="29" r="2.2" fill="#2b2d42"/>
+    <ellipse cx="19" cy="39" rx="3.2" ry="1.8" fill="#ff8fab" opacity="0.85"/>
+    <ellipse cx="45" cy="39" rx="3.2" ry="1.8" fill="#ff8fab" opacity="0.85"/>
+    <path d="M28,40 Q32,44 36,40" fill="none" stroke="#2b2d42" stroke-width="2" stroke-linecap="round"/>
+    ${accSvg}
+  </svg>`;
+}
+
+// 마술사 모자 SVG
+function renderMagicHatSvg() {
+  return `<svg viewBox="0 0 64 58" width="54" height="50" style="display:block;">
+    <path d="M16,42 L19,12 C19,8 45,8 45,12 L48,42 Z" fill="#3d405b" stroke="#2b2d42" stroke-width="2.2" stroke-linejoin="round"/>
+    <polygon points="17.5,33 46.5,33 47.5,41 16.5,41" fill="#ff7a59" stroke="#2b2d42" stroke-width="1.8"/>
+    <polygon points="32,16 33.8,20.5 38.5,20.8 34.8,23.8 36,28.4 32,25.8 28,28.4 29.2,23.8 25.5,20.8 30.2,20.5" fill="#ffd166" stroke="#2b2d42" stroke-width="1.2"/>
+    <ellipse cx="32" cy="43" rx="27" ry="6.5" fill="#2b2d42" stroke="#1d1e2c" stroke-width="2"/>
+    <ellipse cx="32" cy="42" rx="25" ry="4.5" fill="#4a4e69"/>
+  </svg>`;
+}
+
+// 간식 먹이통 SVG
+function renderFoodBowlSvg(num, color) {
+  return `<svg viewBox="0 0 64 52" width="56" height="46" style="display:block;">
+    <ellipse cx="32" cy="18" rx="18" ry="5" fill="#d4a373" stroke="#2b2d42" stroke-width="1.8"/>
+    <circle cx="26" cy="17" r="3" fill="#bc6c25"/><circle cx="32" cy="16" r="3.2" fill="#dda15e"/><circle cx="38" cy="17" r="3" fill="#bc6c25"/>
+    <path d="M11,18 L53,18 L58,42 C58,46 6,46 6,42 Z" fill="${color}" stroke="#2b2d42" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="32" cy="31" r="10" fill="#ffffff" stroke="#2b2d42" stroke-width="1.6"/>
+    <text x="32" y="35.5" text-anchor="middle" font-size="13" font-weight="900" fill="#2b2d42">${num}</text>
+  </svg>`;
+}
+
 function makeRoundData(type, roundIdx, rng) {
   const lv = Math.min(7, roundIdx + 1);
 
   if (type === 'feed') {
     const answerBowl = Math.floor(rng() * 6);
     const others = shuffle([0, 1, 2, 3, 4, 5].filter((i) => i !== answerBowl), rng);
-    const d1 = others[0];
-    const d2 = others[1];
-    const d3 = others[2];
-    const d4 = others[3];
-    const d5 = others[4];
+    const [d1, d2, d3, d4, d5] = others;
     const trials = shuffle(
       [
         { bowls: shuffle([answerBowl, d1, d2], rng), happy: true },
@@ -51,7 +179,7 @@ function makeRoundData(type, roundIdx, rng) {
   }
 
   if (type === 'apt-rescue') {
-    const floors = Math.min(9, 5 + Math.floor(roundIdx / 2));
+    const floors = Math.min(8, 5 + Math.floor(roundIdx / 2));
     const speed = 1.15 + roundIdx * 0.14;
     return { type, lv, floors, speed };
   }
@@ -64,14 +192,12 @@ function makeRoundData(type, roundIdx, rng) {
     const ops = [];
     for (let s = 0; s < swaps; s++) {
       const modeRoll = rng();
+      const order = shuffle([0, 1, 2, 3, 4], rng);
       if (modeRoll < 0.34) {
-        const order = shuffle([0, 1, 2, 3, 4], rng);
         ops.push({ kind: 'double', pairs: [[order[0], order[1]], [order[2], order[3]]] });
       } else if (modeRoll < 0.62) {
-        const order = shuffle([0, 1, 2, 3, 4], rng);
         ops.push({ kind: 'triple', cycle: [order[0], order[1], order[2]] });
       } else {
-        const order = shuffle([0, 1, 2, 3, 4], rng);
         ops.push({ kind: 'single', pairs: [[order[0], order[1]]] });
       }
     }
@@ -136,7 +262,7 @@ function makeRoundData(type, roundIdx, rng) {
 
   if (type === 'ladder') {
     const cols = 5;
-    const height = 36 + roundIdx * 2;
+    const height = 34 + roundIdx * 2;
     const rows = [];
     let safeCol = 2;
     for (let r = 0; r < height; r++) {
@@ -177,8 +303,6 @@ function makeRoundData(type, roundIdx, rng) {
       let nextO = rng() < 0.5;
       let nextB = rng() < 0.5;
       if (nextO === curO && nextB === curB) nextO = !nextO;
-      const oTxt = nextO ? '주황 올려!' : '주황 내려!';
-      const bTxt = nextB ? '파랑 올려!' : '파랑 내려!';
       const text =
         nextO && !nextB
           ? '파랑 올리지 말고 주황 올려!'
@@ -187,7 +311,7 @@ function makeRoundData(type, roundIdx, rng) {
           : nextO && nextB
           ? '주황·파랑 둘 다 올려!'
           : '둘 다 올리지 말고 내려!';
-      prompts.push({ text: `${text} (${oTxt} / ${bTxt})`, wantO: nextO, wantB: nextB });
+      prompts.push({ text, wantO: nextO, wantB: nextB });
       curO = nextO;
       curB = nextB;
     }
@@ -215,7 +339,6 @@ function makeRoundData(type, roundIdx, rng) {
     return { type, lv, pairs, deck };
   }
 
-  // math
   const count = 4 + Math.min(2, Math.floor(roundIdx / 3));
   const pairs = [];
   for (let i = 0; i < count; i++) {
@@ -620,28 +743,31 @@ export default {
       barEl.style.width = '100%';
       startTimerLoop();
 
-      // 1. 간식 먹이통 찾기 (표 없이 시식 애니메이션 + 표정 추리)
+      // 1. 간식 먹이통 찾기 (표 없이 6개 먹이통 SVG + 3회 시식 반응 애니메이션)
       if (data.type === 'feed') {
-        const BOWL_COLORS = ['#ff8fb1', '#ffd84d', '#6fd6b3', '#6f9bff', '#b892ff', '#ff9a6b'];
+        const BOWL_COLORS = ['#ff8fab', '#ffd166', '#6fd6b3', '#6f9bff', '#c77dff', '#ff9e6d'];
         const arena = document.createElement('div');
         css(arena, {
           position: 'relative',
           width: '100%',
-          maxWidth: '300px',
-          height: '250px',
+          maxWidth: '310px',
+          height: '245px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
+          background: '#fff3e0',
+          border: '2px solid var(--ink)',
+          borderRadius: '18px',
         });
 
         const statusBadge = document.createElement('div');
         css(statusBadge, {
           fontSize: '12px',
-          fontWeight: '700',
+          fontWeight: '800',
           color: 'var(--ink)',
           marginBottom: '6px',
-          background: 'var(--chip)',
-          padding: '4px 10px',
+          background: '#ffd166',
+          padding: '4px 12px',
           borderRadius: '999px',
           border: '1.5px solid var(--ink)',
         });
@@ -649,8 +775,8 @@ export default {
 
         const centerMascot = document.createElement('div');
         css(centerMascot, {
-          width: '72px',
-          height: '72px',
+          width: '74px',
+          height: '74px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -675,20 +801,14 @@ export default {
             left: `${bx}%`,
             top: `${by}%`,
             transform: 'translate(-50%, -50%)',
-            width: '54px',
-            height: '44px',
-            borderRadius: '12px 12px 18px 18px',
-            border: '2.5px solid var(--ink)',
-            background: BOWL_COLORS[i],
-            fontWeight: '800',
-            fontSize: '15px',
-            color: 'var(--ink)',
+            background: 'transparent',
+            border: 'none',
+            padding: '0',
             cursor: 'pointer',
-            boxShadow: '0 3px 0 var(--shade)',
             transition: 'transform 0.28s ease, left 0.28s ease, top 0.28s ease',
             zIndex: '3',
           });
-          b.textContent = `${i + 1}번`;
+          b.innerHTML = renderFoodBowlSvg(i + 1, BOWL_COLORS[i]);
           b.dataset.bx = `${bx}%`;
           b.dataset.by = `${by}%`;
           b.onclick = () => {
@@ -697,7 +817,7 @@ export default {
               reportProgress(100);
               finishLocalRound(true);
             } else {
-              b.style.opacity = '0.35';
+              b.style.opacity = '0.32';
               b.disabled = true;
               centerMascot.innerHTML = ctx.kit.mascot(5, 'sad');
               applyTimePenalty(2500, '시큼한 먹이통이야!');
@@ -709,7 +829,6 @@ export default {
 
         stageEl.append(statusBadge, arena);
 
-        // 3회차 시식 애니메이션 순차 재생
         data.trials.forEach((tr, tIdx) => {
           const startAt = 250 + tIdx * 1350;
           ctx.later(startAt, () => {
@@ -718,8 +837,8 @@ export default {
             tr.bowls.forEach((bi, k) => {
               const el = bowlEls[bi];
               el.style.left = `${34 + k * 16}%`;
-              el.style.top = '26%';
-              el.style.transform = 'translate(-50%, -50%) scale(1.08)';
+              el.style.top = '25%';
+              el.style.transform = 'translate(-50%, -50%) scale(1.1)';
             });
           });
           ctx.later(startAt + 420, () => {
@@ -727,12 +846,14 @@ export default {
             if (tr.happy) {
               ctx.sound('good');
               centerMascot.innerHTML = ctx.kit.mascot(5, 'wow');
-              centerMascot.style.transform = 'scale(1.16) translateY(-4px)';
+              centerMascot.style.transform = 'scale(1.18) translateY(-5px)';
+              statusBadge.style.background = '#80ed99';
               statusBadge.textContent = `${tIdx + 1}번째 결과: 좋아한다! 😍`;
             } else {
               ctx.sound('bad');
               centerMascot.innerHTML = ctx.kit.mascot(5, 'sad');
-              centerMascot.style.transform = 'scale(0.94)';
+              centerMascot.style.transform = 'scale(0.92)';
+              statusBadge.style.background = '#ffccd5';
               statusBadge.textContent = `${tIdx + 1}번째 결과: 시큼해한다! 😖`;
             }
           });
@@ -740,6 +861,7 @@ export default {
             if (!roundActive) return;
             centerMascot.innerHTML = ctx.kit.mascot(5, 'smile');
             centerMascot.style.transform = 'none';
+            statusBadge.style.background = '#ffd166';
             tr.bowls.forEach((bi) => {
               const el = bowlEls[bi];
               el.style.left = el.dataset.bx;
@@ -756,7 +878,7 @@ export default {
         return;
       }
 
-      // 2. 불타는 아파트 옥상 구조작전 (픽셀 데구리 망치 + 층 정중앙 타격 / 경계 스턴)
+      // 2. 불타는 아파트 옥상 구조작전 (픽셀 데구리 망치 + 노란 조준선 + 경계 0.5초 스턴)
       if (data.type === 'apt-rescue') {
         let floors = Array.from({ length: data.floors }, (_, i) => data.floors - i);
         const totalFloors = data.floors;
@@ -772,32 +894,40 @@ export default {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: '12px',
+          gap: '8px',
           cursor: 'pointer',
           position: 'relative',
+          background: '#1d3557',
+          border: '2px solid var(--ink)',
+          borderRadius: '14px',
+          padding: '8px',
+          boxSizing: 'border-box',
         });
 
         const hammerTrack = document.createElement('div');
         css(hammerTrack, {
-          width: '66px',
-          height: '240px',
+          width: '86px',
+          height: '245px',
           position: 'relative',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
+          flexShrink: '0',
         });
 
         const hammerEl = document.createElement('div');
         css(hammerEl, {
           position: 'absolute',
-          left: '4px',
+          left: '0px',
           top: '0px',
-          width: '58px',
-          height: '44px',
+          width: '86px',
+          height: '46px',
+          display: 'flex',
+          alignItems: 'center',
           transformOrigin: 'left center',
           transition: 'transform 0.08s ease-out',
         });
-        hammerEl.innerHTML = ctx.kit.px(
+
+        const hammerPx = document.createElement('div');
+        css(hammerPx, { width: '62px', height: '46px', flexShrink: '0' });
+        hammerPx.innerHTML = ctx.kit.px(
           [
             '....kkkkkk..',
             '...kdyyyydk.',
@@ -808,8 +938,17 @@ export default {
             '....kkkkkk..',
           ],
           0,
-          { k: 'var(--ink)', d: '#e0623a', y: '#ffd84d', w: '#ffffff' }
+          { k: '#111827', d: '#e0623a', y: '#ffd84d', w: '#ffffff' }
         );
+
+        const laserLine = document.createElement('div');
+        css(laserLine, {
+          flex: '1',
+          height: '3px',
+          borderTop: '2.5px dashed #ffd166',
+        });
+
+        hammerEl.append(hammerPx, laserLine);
         hammerTrack.appendChild(hammerEl);
 
         const bldgCol = document.createElement('div');
@@ -818,7 +957,7 @@ export default {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'flex-end',
-          width: '140px',
+          width: '154px',
         });
 
         const roofEl = document.createElement('div');
@@ -835,18 +974,19 @@ export default {
 
         const matEl = document.createElement('div');
         css(matEl, {
-          width: '148px',
-          height: '14px',
+          width: '164px',
+          height: '16px',
           marginTop: '4px',
-          background: '#6fd6b3',
-          border: '2px solid var(--ink)',
+          background: 'repeating-linear-gradient(90deg, #ff595e 0 14px, #ffca3a 14px 28px)',
+          border: '2px solid #111827',
           borderRadius: '6px',
           fontSize: '10px',
-          fontWeight: '800',
+          fontWeight: '900',
+          color: '#111827',
           textAlign: 'center',
-          lineHeight: '11px',
+          lineHeight: '13px',
         });
-        matEl.textContent = '구조 에어매트';
+        matEl.textContent = '에어매트';
 
         bldgCol.append(roofEl, floorsBox, matEl);
         field.append(hammerTrack, bldgCol);
@@ -854,26 +994,25 @@ export default {
 
         function drawFloors() {
           floorsBox.innerHTML = '';
-          const hPerFloor = Math.max(20, Math.min(34, Math.floor(175 / totalFloors)));
+          const hPerFloor = Math.max(22, Math.min(35, Math.floor(175 / totalFloors)));
           floors.forEach((fNum) => {
             const row = document.createElement('div');
             css(row, {
               width: '100%',
               height: `${hPerFloor}px`,
-              background: '#ff9a6b',
-              border: '2px solid var(--ink)',
-              borderRadius: '6px',
+              background: '#c8553d',
+              border: '2px solid #111827',
+              borderRadius: '5px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               padding: '0 10px',
               boxSizing: 'border-box',
               fontSize: '12px',
-              fontWeight: '800',
-              color: 'var(--ink)',
+              fontWeight: '900',
+              color: '#fff',
             });
-            row.dataset.fnum = String(fNum);
-            row.innerHTML = `<span>${fNum}층</span><span>🔥 🪟 🔥</span>`;
+            row.innerHTML = `<span>${fNum}층</span><span style="background:#ffd166;color:#111;padding:1px 6px;border-radius:3px;border:1.5px solid #111;">🔥</span>`;
             floorsBox.appendChild(row);
           });
         }
@@ -884,17 +1023,16 @@ export default {
           if (performance.now() >= stunnedUntil) {
             hammerPhase += 0.032 * data.speed;
           }
-          const trackH = hammerTrack.clientHeight || 240;
-          const y = ((Math.sin(hammerPhase) + 1) / 2) * (trackH - 44);
+          const trackH = hammerTrack.clientHeight || 245;
+          const y = ((Math.sin(hammerPhase) + 1) / 2) * (trackH - 46);
           hammerEl.style.top = `${y}px`;
           hammerRaf = requestAnimationFrame(moveHammer);
         };
         hammerRaf = requestAnimationFrame(moveHammer);
 
         const swingHammer = () => {
-          if (!roundActive) return;
-          if (performance.now() < stunnedUntil) return;
-          hammerEl.style.transform = 'translateX(24px) rotate(12deg)';
+          if (!roundActive || performance.now() < stunnedUntil) return;
+          hammerEl.style.transform = 'translateX(22px) rotate(10deg)';
           ctx.later(110, () => {
             hammerEl.style.transform = 'none';
           });
@@ -928,9 +1066,7 @@ export default {
             drawFloors();
             const cleared = totalFloors - floors.length;
             reportProgress(Math.round((cleared / totalFloors) * 100));
-            if (floors.length === 0) {
-              finishLocalRound(true);
-            }
+            if (floors.length === 0) finishLocalRound(true);
           } else {
             ctx.sound('bad');
             stunnedUntil = performance.now() + 500;
@@ -953,21 +1089,21 @@ export default {
         return;
       }
 
-      // 3. 모자 속 데구리 찾기 (Lv.7+ · 번호 제거 · 가로 포물선 스왑)
+      // 3. 모자 속 데구리 찾기 (Lv.7+ · 번호 제거 · 마술사 실크햇 SVG 가로 포물선 스왑)
       if (data.type === 'hat') {
         const info = document.createElement('div');
-        css(info, { fontSize: '12px', fontWeight: '800', color: 'var(--ink)', marginBottom: '16px' });
-        info.textContent = `Lv.${data.lv} · 데구리 위치를 잘 기억해!`;
+        css(info, { fontSize: '12px', fontWeight: '800', color: 'var(--ink)', marginBottom: '12px' });
+        info.textContent = `Lv.${data.lv} · 데구리 위치를 끝까지 추적해!`;
 
         const row = document.createElement('div');
         css(row, {
           position: 'relative',
           width: '100%',
           maxWidth: '320px',
-          height: '130px',
+          height: '135px',
         });
 
-        const slots = [0, 1, 2, 3, 4]; // slot -> hatId
+        const slots = [0, 1, 2, 3, 4];
         const hats = [];
         let canPick = false;
 
@@ -977,9 +1113,9 @@ export default {
           css(holder, {
             position: 'absolute',
             left: `${id * 20}%`,
-            top: '36px',
+            top: '38px',
             width: '20%',
-            height: '64px',
+            height: '66px',
             background: 'transparent',
             border: 'none',
             padding: '0',
@@ -993,8 +1129,8 @@ export default {
           css(deguriEl, {
             position: 'absolute',
             bottom: '4px',
-            width: '36px',
-            height: '36px',
+            width: '38px',
+            height: '38px',
             display: 'none',
             visibility: 'hidden',
           });
@@ -1004,16 +1140,10 @@ export default {
 
           const capEl = document.createElement('div');
           css(capEl, {
-            width: '48px',
-            height: '46px',
-            background: '#4a5568',
-            border: '2.5px solid var(--ink)',
-            borderRadius: '14px 14px 4px 4px',
-            borderBottom: '8px solid var(--accent)',
-            boxSizing: 'border-box',
             transition: 'transform 0.25s ease',
             zIndex: '2',
           });
+          capEl.innerHTML = renderMagicHatSvg();
 
           holder.append(deguriEl, capEl);
           holder.onclick = () => {
@@ -1021,12 +1151,12 @@ export default {
             if (id === data.targetSlot) {
               deguriEl.style.display = 'block';
               deguriEl.style.visibility = 'visible';
-              capEl.style.transform = 'translateY(-32px)';
+              capEl.style.transform = 'translateY(-34px)';
               reportProgress(100);
               finishLocalRound(true);
             } else {
               canPick = false;
-              capEl.style.transform = 'translateY(-28px)';
+              capEl.style.transform = 'translateY(-30px)';
               applyTimePenalty(2000, '빈 모자야!');
               ctx.later(420, () => {
                 capEl.style.transform = 'none';
@@ -1041,11 +1171,10 @@ export default {
 
         stageEl.append(info, row);
 
-        // 시작 시 1.1초간 데구리 공개 후 완전히 숨김
         const targetHat = hats[data.targetSlot];
         targetHat.deguriEl.style.display = 'block';
         targetHat.deguriEl.style.visibility = 'visible';
-        targetHat.capEl.style.transform = 'translateY(-32px)';
+        targetHat.capEl.style.transform = 'translateY(-34px)';
 
         ctx.later(1100, () => {
           if (!roundActive) return;
@@ -1071,13 +1200,13 @@ export default {
               const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
               const arc = Math.sin(t * Math.PI) * 32 * arcDir;
               hatA.holder.style.left = `${startX_A + (startX_B - startX_A) * ease}%`;
-              hatA.holder.style.top = `${36 - arc}px`;
+              hatA.holder.style.top = `${38 - arc}px`;
               hatB.holder.style.left = `${startX_B + (startX_A - startX_B) * ease}%`;
-              hatB.holder.style.top = `${36 + arc}px`;
+              hatB.holder.style.top = `${38 + arc}px`;
               if (t < 1) requestAnimationFrame(step);
               else {
-                hatA.holder.style.top = '36px';
-                hatB.holder.style.top = '36px';
+                hatA.holder.style.top = '38px';
+                hatB.holder.style.top = '38px';
                 resolve();
               }
             };
@@ -1121,7 +1250,7 @@ export default {
         return;
       }
 
-      // 4. 어항 속 앞줄 데구리 찾기
+      // 4. 어항 속 앞줄 데구리 찾기 (수경 + 주황 발 + 머리 장식 착용 수중 데구리 SVG)
       if (data.type === 'fish') {
         const tank = document.createElement('div');
         css(tank, {
@@ -1129,14 +1258,13 @@ export default {
           width: '100%',
           maxWidth: '320px',
           height: '240px',
-          background: '#cfe8ff',
+          background: 'linear-gradient(180deg, #e0fbfc 0%, #98f5e1 85%, #f4d58d 85%, #e6ccb2 100%)',
           border: '2.5px solid var(--ink)',
           borderRadius: '14px',
           overflow: 'hidden',
         });
         stageEl.appendChild(tank);
 
-        const ACC_COLORS = ['#ff7a59', '#ffd84d', '#6fd6b3', '#b892ff', '#ff8fb1', '#5b7cff'];
         const stateFishes = data.fishes.map((f) => ({ ...f, cleared: false }));
         const els = new Map();
 
@@ -1148,17 +1276,13 @@ export default {
             left: `${f.x}%`,
             top: `${f.y}%`,
             transform: 'translate(-50%, -50%)',
-            width: '54px',
-            height: '54px',
-            borderRadius: '14px',
-            background: ACC_COLORS[f.acc],
-            border: '2.5px solid var(--ink)',
+            background: 'transparent',
+            border: 'none',
             zIndex: String(f.z * 10),
             cursor: 'pointer',
-            padding: '4px',
-            boxShadow: '0 3px 0 rgba(0,0,0,0.25)',
+            padding: '0',
           });
-          btn.innerHTML = ctx.kit.mascot(3, 'smile');
+          btn.innerHTML = renderSwimDeguriSvg(f.acc);
           btn.onclick = () => {
             if (!roundActive || f.cleared) return;
             const remaining = stateFishes.filter((x) => !x.cleared);
@@ -1188,13 +1312,14 @@ export default {
             if (f.cleared) continue;
             f.x += f.vx * dt;
             f.y += f.vy * dt;
-            if (f.x < 12) { f.x = 12; f.vx = Math.abs(f.vx); }
-            if (f.x > 88) { f.x = 88; f.vx = -Math.abs(f.vx); }
-            if (f.y < 14) { f.y = 14; f.vy = Math.abs(f.vy); }
-            if (f.y > 86) { f.y = 86; f.vy = -Math.abs(f.vy); }
+            if (f.x < 14) { f.x = 14; f.vx = Math.abs(f.vx); }
+            if (f.x > 86) { f.x = 86; f.vx = -Math.abs(f.vx); }
+            if (f.y < 16) { f.y = 16; f.vy = Math.abs(f.vy); }
+            if (f.y > 82) { f.y = 82; f.vy = -Math.abs(f.vy); }
             const el = els.get(f.id);
             el.style.left = `${f.x}%`;
             el.style.top = `${f.y}%`;
+            el.style.transform = `translate(-50%, -50%) scaleX(${f.vx >= 0 ? 1 : -1})`;
           }
           swimRaf = requestAnimationFrame(swim);
         };
@@ -1203,16 +1328,16 @@ export default {
         return;
       }
 
-      // 5. 공간지각 입체 모양 맞추기 (위·앞·옆 나무 블록 투영도 + 데구리 블록 선택지)
+      // 5. 공간지각 입체 모양 맞추기 (상단 나무 블록 투영도 + 하단 3D 입체 데구리 블록 SVG)
       if (data.type === 'spatial') {
         const topView = data.target.map((row) => row.map((v) => v));
         const frontView = [0, 1, 2].map((c) => Math.max(data.target[0][c], data.target[1][c], data.target[2][c]));
         const sideView = [0, 1, 2].map((r) => Math.max(data.target[r][0], data.target[r][1], data.target[r][2]));
 
         const viewsRow = document.createElement('div');
-        css(viewsRow, { display: 'flex', gap: '10px', marginBottom: '12px', alignItems: 'flex-end' });
+        css(viewsRow, { display: 'flex', gap: '10px', marginBottom: '10px', alignItems: 'flex-end' });
 
-        function woodBox(label, grid2d) {
+        function woodBox(label, grid2d, showHeightNum) {
           const box = document.createElement('div');
           css(box, { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' });
           const g = document.createElement('div');
@@ -1220,7 +1345,7 @@ export default {
             display: 'grid',
             gridTemplateColumns: 'repeat(3, 18px)',
             gap: '2px',
-            background: 'var(--bg)',
+            background: '#f8f9fa',
             padding: '4px',
             border: '1.5px solid var(--ink)',
             borderRadius: '6px',
@@ -1231,18 +1356,19 @@ export default {
               width: '18px',
               height: '18px',
               borderRadius: '3px',
-              border: '1px solid var(--ink)',
-              background: val > 0 ? '#d4a373' : '#fff',
+              border: '1px solid #8d6e63',
+              background: val > 0 ? 'linear-gradient(135deg, #e0a96d 0%, #c68642 100%)' : '#ffffff',
               fontSize: '10px',
-              fontWeight: '800',
+              fontWeight: '900',
+              color: '#2b2d42',
               textAlign: 'center',
               lineHeight: '16px',
             });
-            cell.textContent = val > 0 ? String(val) : '';
+            cell.textContent = showHeightNum && val > 0 ? String(val) : '';
             g.appendChild(cell);
           });
           const cap = document.createElement('span');
-          css(cap, { fontSize: '11px', fontWeight: '700' });
+          css(cap, { fontSize: '11px', fontWeight: '800' });
           cap.textContent = label;
           box.append(g, cap);
           return box;
@@ -1250,34 +1376,23 @@ export default {
 
         const front2d = [3, 2, 1].map((h) => frontView.map((v) => (v >= h ? 1 : 0)));
         const side2d = [3, 2, 1].map((h) => sideView.map((v) => (v >= h ? 1 : 0)));
-        viewsRow.append(woodBox('위에서 본 모습', topView), woodBox('앞에서 본 모습', front2d), woodBox('옆에서 본 모습', side2d));
+        viewsRow.append(
+          woodBox('위에서 본 모습', topView, true),
+          woodBox('앞에서 본 모습', front2d, false),
+          woodBox('옆에서 본 모습', side2d, false)
+        );
 
         const optsGrid = document.createElement('div');
-        css(optsGrid, { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', width: '100%', maxWidth: '300px' });
+        css(optsGrid, { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', width: '100%', maxWidth: '310px' });
 
         data.options.forEach((grid, idx) => {
-          const btn = makeTileBtn('', { height: '74px', flexDirection: 'column', gap: '2px' });
-          const mini = document.createElement('div');
-          css(mini, { display: 'grid', gridTemplateColumns: 'repeat(3, 16px)', gap: '2px' });
-          const layerCols = ['#fff', '#fff8e7', '#ffd84d', '#ff8fb1'];
-          grid.flat().forEach((h) => {
-            const c = document.createElement('div');
-            css(c, {
-              width: '16px',
-              height: '16px',
-              border: '1px solid var(--ink)',
-              borderRadius: '3px',
-              background: layerCols[h],
-              fontSize: '10px',
-              lineHeight: '14px',
-            });
-            c.textContent = h > 0 ? `${h}` : '';
-            mini.appendChild(c);
-          });
+          const btn = makeTileBtn('', { height: '114px', flexDirection: 'column', gap: '1px', padding: '2px' });
+          const isoWrap = document.createElement('div');
+          isoWrap.innerHTML = renderIsoDeguriBlocksSvg(grid);
           const lbl = document.createElement('span');
-          css(lbl, { fontSize: '11px' });
+          css(lbl, { fontSize: '11px', fontWeight: '800' });
           lbl.textContent = `${idx + 1}번 데구리 블록`;
-          btn.append(mini, lbl);
+          btn.append(isoWrap, lbl);
           btn.onclick = () => {
             if (!roundActive) return;
             if (idx === data.answerIdx) {
@@ -1302,8 +1417,8 @@ export default {
 
         const ring = document.createElement('div');
         css(ring, {
-          width: '132px',
-          height: '132px',
+          width: '136px',
+          height: '136px',
           borderRadius: '50%',
           border: '3px dashed var(--ink)',
           display: 'flex',
@@ -1332,7 +1447,7 @@ export default {
 
         const cheer = document.createElement('div');
         css(cheer, { marginTop: '10px', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: '700' });
-        cheer.innerHTML = `${ctx.kit.mascot(3, 'wow')}<span>글자가 뜰 때 눌러!</span>`;
+        cheer.innerHTML = `${ctx.kit.mascot(3, 'wow')}<span>"열어!"가 뜰 때 눌러!</span>`;
 
         stageEl.append(ring, cheer);
 
@@ -1340,7 +1455,7 @@ export default {
           if (!roundActive) return;
           phase += 0.045 * data.speed;
           const ratio = (Math.sin(phase) + 1) / 2;
-          const size = 28 + ratio * 100;
+          const size = 28 + ratio * 102;
           fillCircle.style.width = `${size}px`;
           fillCircle.style.height = `${size}px`;
           if (ratio >= 0.86) {
@@ -1388,11 +1503,11 @@ export default {
         const viewport = document.createElement('div');
         css(viewport, {
           width: '100%',
-          maxWidth: '290px',
+          maxWidth: '295px',
           height: '175px',
           border: '2px solid var(--ink)',
           borderRadius: '10px',
-          background: 'var(--bg)',
+          background: '#fefae0',
           padding: '6px',
           boxSizing: 'border-box',
           display: 'flex',
@@ -1401,7 +1516,7 @@ export default {
         });
 
         const ctrl = document.createElement('div');
-        css(ctrl, { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', width: '100%', maxWidth: '290px', marginTop: '8px' });
+        css(ctrl, { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', width: '100%', maxWidth: '295px', marginTop: '8px' });
 
         function renderLadder() {
           info.textContent = `높이: ${curRow} / ${data.height - 1}층 👑`;
@@ -1413,7 +1528,7 @@ export default {
             for (let c = 0; c < 5; c++) {
               const cell = document.createElement('div');
               css(cell, {
-                border: '1.5px solid var(--line)',
+                border: '1.5px solid #bc6c25',
                 borderRadius: '6px',
                 background: '#fff',
                 display: 'flex',
@@ -1425,12 +1540,13 @@ export default {
                 cell.style.background = '#ffd84d';
                 cell.innerHTML = ctx.kit.mascot(2, 'wow');
               } else if (r === data.height - 1) {
+                cell.style.background = '#fff3b0';
                 cell.textContent = '👑';
               } else if (data.rows[r][c] === 1) {
                 cell.style.background = '#ffe4e6';
                 cell.textContent = '🔥';
               } else {
-                cell.textContent = '═';
+                cell.innerHTML = `<div style="width:70%;height:4px;background:#d4a373;border-radius:2px;"></div>`;
               }
               line.appendChild(cell);
             }
@@ -1480,7 +1596,7 @@ export default {
         return;
       }
 
-      // 8. 양손 비벼 따뜻하게 (데구리 뎁히기)
+      // 8. 양손 비벼 따뜻하게
       if (data.type === 'warm') {
         let heat = 0;
         let lastSide = '';
@@ -1490,8 +1606,8 @@ export default {
 
         const mascotBox = document.createElement('div');
         css(mascotBox, {
-          width: '92px',
-          height: '92px',
+          width: '96px',
+          height: '96px',
           borderRadius: '18px',
           border: '2.5px solid var(--ink)',
           background: '#dbeafe',
@@ -1499,6 +1615,7 @@ export default {
           alignItems: 'center',
           justifyContent: 'center',
           marginBottom: '12px',
+          transition: 'background 0.2s',
         });
         mascotBox.innerHTML = ctx.kit.mascot(6, 'sad');
 
@@ -1524,8 +1641,7 @@ export default {
         }
 
         function rub(side) {
-          if (!roundActive) return;
-          if (lastSide === side) return;
+          if (!roundActive || lastSide === side) return;
           lastSide = side;
           ctx.sound('step');
           heat += 1;
@@ -1561,7 +1677,7 @@ export default {
         return;
       }
 
-      // 9. 데구리 청기백기
+      // 9. 데구리 청기백기 (깃발 든 데구리 SVG 실시간 반영)
       if (data.type === 'flag') {
         let stepIdx = 0;
         let orangeUp = false;
@@ -1572,22 +1688,40 @@ export default {
           fontSize: '14px',
           fontWeight: '800',
           textAlign: 'center',
-          padding: '8px 10px',
-          background: 'var(--bg)',
+          padding: '7px 10px',
+          background: '#fff3b0',
           border: '2px solid var(--ink)',
           borderRadius: '10px',
-          marginBottom: '12px',
+          marginBottom: '8px',
           width: '100%',
           maxWidth: '310px',
           boxSizing: 'border-box',
         });
 
-        const flagsRow = document.createElement('div');
-        css(flagsRow, { display: 'flex', gap: '12px', width: '100%', maxWidth: '300px', marginBottom: '10px' });
+        const flagStage = document.createElement('div');
+        css(flagStage, { marginBottom: '8px' });
 
-        const oBtn = makeTileBtn('', { flex: '1', height: '74px', flexDirection: 'column', fontSize: '13px' });
-        const bBtn = makeTileBtn('', { flex: '1', height: '74px', flexDirection: 'column', fontSize: '13px' });
-        const okBtn = makeTileBtn('결정 완료!', { width: '100%', maxWidth: '300px', padding: '10px', background: 'var(--accent)', color: '#fff', fontSize: '15px' });
+        const flagsRow = document.createElement('div');
+        css(flagsRow, { display: 'flex', gap: '10px', width: '100%', maxWidth: '300px', marginBottom: '8px' });
+
+        const oBtn = makeTileBtn('', { flex: '1', height: '48px', fontSize: '13px' });
+        const bBtn = makeTileBtn('', { flex: '1', height: '48px', fontSize: '13px' });
+        const okBtn = makeTileBtn('결정 완료!', { width: '100%', maxWidth: '300px', padding: '9px', background: 'var(--accent)', color: '#fff', fontSize: '15px' });
+
+        function renderFlagMascot() {
+          const oY = orangeUp ? 8 : 42;
+          const bY = blueUp ? 8 : 42;
+          flagStage.innerHTML = `<svg viewBox="0 0 140 76" width="130" height="70" style="display:block;">
+            <line x1="28" y1="${oY}" x2="28" y2="${oY + 26}" stroke="#2b2d42" stroke-width="2.5"/>
+            <polygon points="28,${oY} 6,${oY + 6} 28,${oY + 13}" fill="#ff7a59" stroke="#2b2d42" stroke-width="1.6"/>
+            <line x1="112" y1="${bY}" x2="112" y2="${bY + 26}" stroke="#2b2d42" stroke-width="2.5"/>
+            <polygon points="112,${bY} 134,${bY + 6} 112,${bY + 13}" fill="#3a86ff" stroke="#2b2d42" stroke-width="1.6"/>
+            <rect x="46" y="14" width="48" height="48" rx="14" fill="#ffe680" stroke="#2b2d42" stroke-width="2.2"/>
+            <circle cx="62" cy="34" r="2.8" fill="#2b2d42"/>
+            <circle cx="78" cy="34" r="2.8" fill="#2b2d42"/>
+            <path d="M65,45 Q70,50 75,45" fill="none" stroke="#2b2d42" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>`;
+        }
 
         function syncFlags() {
           promptBox.textContent = `(${stepIdx + 1}/${data.prompts.length}) ${data.prompts[stepIdx].text}`;
@@ -1595,6 +1729,7 @@ export default {
           oBtn.textContent = orangeUp ? '🚩 주황: 올림' : '🏳️ 주황: 내림';
           bBtn.style.background = blueUp ? '#6f9bff' : 'var(--cell)';
           bBtn.textContent = blueUp ? '🚩 파랑: 올림' : '🏳️ 파랑: 내림';
+          renderFlagMascot();
         }
 
         oBtn.onclick = () => { ctx.sound('tap'); orangeUp = !orangeUp; syncFlags(); };
@@ -1614,7 +1749,7 @@ export default {
         };
 
         flagsRow.append(oBtn, bBtn);
-        stageEl.append(promptBox, flagsRow, okBtn);
+        stageEl.append(promptBox, flagStage, flagsRow, okBtn);
         syncFlags();
         return;
       }
