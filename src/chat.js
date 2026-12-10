@@ -7,7 +7,7 @@ const FACES = ['#ff7a59', '#5b7cff', '#4fcfa6', '#f6a821', '#b892ff', '#ff6f91']
 const QUICK = ['ㅋㅋㅋ', '아깝다!', '빨리 해~', '잘했어 👍', '한 판 더?'];
 const MAX = 100;
 
-const chat = { code: null, me: '', send: null, msgs: [], unread: 0, panels: new Set(), lastSent: 0, bubTimer: 0, buttons: [] };
+const chat = { code: null, me: '', send: null, msgs: [], unread: 0, panels: new Set(), lastSent: 0, bubTimer: 0, buttons: [], lock: null };
 
 const colorOf = (name) => { let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return FACES[h % FACES.length]; };
 
@@ -19,11 +19,11 @@ export function chatJoin(code, myName, sendFn, keep = false) {
   renderAll();
 }
 // 방 연결이 바뀌는 동안(방 화면 → 게임 화면) 잠깐 보낼 곳이 없어요
-export function chatPause() { chat.send = null; }
+export function chatPause() { chat.send = null; chatLock(null); }
 // 방을 아주 나갈 때
 export const chatCode = () => chat.code;
 export function chatLeave() {
-  chat.code = null; chat.send = null; chat.msgs = []; chat.unread = 0; chat.panels.clear();
+  chat.code = null; chat.send = null; chat.msgs = []; chat.unread = 0; chat.panels.clear(); chat.lock = null;
   closeSheet(); hideBubble(); renderAll();
 }
 export const chatActive = () => !!chat.code;
@@ -48,6 +48,7 @@ export function chatSystem(text) {
 function sendText(text) {
   text = String(text || '').trim().slice(0, MAX);
   if (!text || !chat.code) return false;
+  if (chat.lock) { toastLike(chat.lock); return false; }
   if (!chat.send) { toastLike('연결 중이에요. 잠깐 뒤에 보내 줘요'); return false; }
   if (Date.now() - chat.lastSent < 700) return false;   // 너무 빨리 연달아 보내지 않게
   chat.lastSent = Date.now();
@@ -70,6 +71,7 @@ function panelHTML(withClose) {
   return `<div class="ct-hd">💬 대화 <small>저장 안 돼요</small>${withClose ? '<button class="x" type="button" data-ct-close>닫기 ✕</button>' : ''}</div>
     <div class="ct-list" data-ct-list></div>
     <div class="ct-quick">${QUICK.map((q) => `<button type="button" data-ct-q>${esc(q)}</button>`).join('')}</div>
+    <div class="ct-lock" data-ct-lock></div>
     <form class="ct-in" data-ct-form><input maxlength="${MAX}" autocomplete="off" placeholder="메시지 보내기…" enterkeyhint="send"><button type="submit">보내기</button></form>`;
 }
 function wire(el) {
@@ -83,6 +85,9 @@ function wire(el) {
   el.addEventListener('keydown', (e) => e.stopPropagation());
 }
 function fillList(el) {
+  el.classList.toggle('locked', !!chat.lock);
+  const lk = el.querySelector('[data-ct-lock]');
+  if (lk) lk.textContent = chat.lock ? '🤫 ' + chat.lock : '';
   const list = el.querySelector('[data-ct-list]');
   if (!list) return;
   list.innerHTML = listHTML();
@@ -94,9 +99,18 @@ function renderAll() {
   for (const el of chat.panels) { if (el.isConnected) fillList(el); else chat.panels.delete(el); }
   for (const id of ['roomChatBtn', 'playChatBtn']) {
     const b = $(id); if (!b) continue;
+    if (b.firstChild && b.firstChild.nodeType === 3) b.firstChild.nodeValue = chat.lock ? '🤫' : '💬';
     const dot = b.querySelector('.ct-dot');
     dot.hidden = !chat.unread; dot.textContent = chat.unread > 9 ? '9+' : chat.unread;
   }
+}
+
+// 게임이 대화를 잠가요(말하면 안 되는 게임). msg: 잠긴 이유 한 줄, null이면 다시 열어요
+// 받은 메시지는 그대로 보여요. 방을 나가거나 판이 바뀌면 저절로 풀려요
+export function chatLock(msg) {
+  const was = chat.lock;
+  chat.lock = msg ? String(msg).slice(0, 60) : null;
+  if (was !== chat.lock) renderAll();
 }
 
 // 넓은 화면 게임: 게임 안 칸을 대화창으로

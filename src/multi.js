@@ -220,7 +220,8 @@ async function startMatch(g, opt) {
     // 게임 화면에 있는 동안만 테마 색 바꾸기: { '--bg': '#123', '--felt': '#456' } 처럼 CSS 변수만. 나가면 엔진이 되돌려요
     theme: (vars) => M.alive && ui.theme(vars),
     // 방 대화 (연습 판에서는 null): mount(el)로 게임 안 칸을 대화창으로, system(글)로 게임 소식 한 줄
-    chat: opt.net ? { mount: (el) => M.alive && chat.chatMount(el), system: (t) => M.alive && chat.chatSystem(t) } : null,
+    // lock(글)로 대화 잠그기(말하면 안 되는 게임), lock(null)로 다시 열기
+    chat: opt.net ? { mount: (el) => M.alive && chat.chatMount(el), system: (t) => M.alive && chat.chatSystem(t), lock: (t) => M.alive && chat.chatLock(t) } : null,
   };
   if (opt.net) chat.chatJoin(opt.net, ui.getNick(), null);   // 게임 화면이 대화창을 붙일 수 있게 먼저 들어가 둬요
   try { M.handle = g.view(ctx) || {}; } catch (e) { console.error(e); ui.toast('이 게임 화면에 오류가 있어요'); return ui.showHome(); }
