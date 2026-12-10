@@ -1,23 +1,106 @@
-// 두근두근 미니파티: 7라운드 동안 13종의 데구리 미니게임을 동시에 풀고 속도로 경쟁하는 2~4인 실시간 게임
+// 두근두근 미니파티: 방장이 난이도와 라운드 수를 정하고 13종의 데구리 미니게임으로 경쟁하는 2~4인 실시간 게임
 const ROUND_LIMIT_MS = 18000;
-const TOTAL_ROUNDS = 7;
 const RANK_POINTS = [100, 70, 45, 25];
+const ALLOWED_LVS = [1, 3, 5, 7];
+const ALLOWED_ROUNDS = [3, 5, 7, 10, 13];
+
+const DIFFICULTY_OPTIONS = [
+  { lv: 1, label: '쉬움', sub: 'Lv.1부터 시작' },
+  { lv: 3, label: '보통', sub: 'Lv.3부터 시작' },
+  { lv: 5, label: '어려움', sub: 'Lv.5부터 시작' },
+  { lv: 7, label: '매운맛', sub: '최고 난이도 Lv.7' },
+];
 
 const GAME_META = [
-  { type: 'feed', title: '간식 먹이통 찾기', hint: '3번의 시식 반응을 보고 데구리가 좋아하는 통을 찾아!' },
-  { type: 'apt-rescue', title: '불타는 아파트 옥상 구조', hint: '층 중앙을 망치로 때려 옥상 데구리를 구출해!' },
-  { type: 'hat', title: '모자 속 데구리 찾기', hint: 'Lv.7+ 초고난도! 데구리가 숨은 모자를 끝까지 추적해!' },
-  { type: 'fish', title: '어항 속 앞줄 데구리 찾기', hint: '겹쳐 헤엄치는 데구리 중 가장 앞쪽부터 차례로 터치!' },
-  { type: 'spatial', title: '공간지각 입체 모양 맞추기', hint: '위·앞·옆 나무 블록 투영도와 일치하는 입체 데구리 블록은?' },
-  { type: 'lid', title: '열어! 뚜껑 열기', hint: '게이지가 최대가 되어 "열어!"가 뜰 때 정확히 클릭!' },
-  { type: 'ladder', title: '데구리 왕관 사다리', hint: '불꽃을 피해 5줄 사다리를 올라 꼭대기 왕관을 차지해!' },
-  { type: 'warm', title: '양손 비벼 따뜻하게', hint: '좌·우 버튼(또는 A/D, ←/→)을 번갈아 연타해 100°C 달성!' },
-  { type: 'flag', title: '데구리 청기백기', hint: '데구리의 반전 지시문대로 주황·파랑 깃발을 조작해!' },
-  { type: 'order', title: '숫자 순서 터치', hint: '1번부터 마지막 숫자까지 오름차순으로 빠르게 눌러!' },
-  { type: 'arrows', title: '화살표 패턴 입력', hint: '제시된 긴 화살표 패턴을 순서대로 빠르게 입력!' },
-  { type: 'memory', title: '짝 맞추기 기억력', hint: '잠깐 공개될 때 카드 위치를 외워 모든 짝을 맞춰!' },
-  { type: 'math', title: '더 큰 수 고르기', hint: '양쪽 식 중 합이 더 큰 쪽을 연속으로 선택해!' },
+  {
+    type: 'feed',
+    title: '간식 먹이통 찾기',
+    hint: '3번의 시식 반응을 보고 데구리가 좋아하는 통을 찾아!',
+    detail: '6개 먹이통 중 3개씩 3번 시식합니다.\n😍 좋아한 조합과 😖 시큼해한 조합을 비교해 정답 통 1개를 누르세요!',
+  },
+  {
+    type: 'apt-rescue',
+    title: '불타는 아파트 옥상 구조',
+    hint: '층 중앙을 망치로 때려 옥상 데구리를 구출해!',
+    detail: '위아래로 움직이는 망치의 조준선이 층 정중앙에 올 때 클릭(또는 Space)하세요.\n층 사이 경계나 허공을 때리면 0.5초 동안 스턴에 걸립니다!',
+  },
+  {
+    type: 'hat',
+    title: '모자 속 데구리 찾기',
+    hint: 'Lv.7+ 초고난도! 데구리가 숨은 모자를 끝까지 추적해!',
+    detail: '처음에 데구리가 들어간 모자의 위치를 기억하세요.\n빠르게 교차하는 5개 모자를 끝까지 눈으로 쫓아 데구리를 찾으세요!',
+  },
+  {
+    type: 'fish',
+    title: '어항 속 앞줄 데구리 찾기',
+    hint: '겹쳐 헤엄치는 데구리 중 가장 앞쪽부터 차례로 터치!',
+    detail: '헤엄치며 겹치는 데구리들의 앞뒤 순서를 파악하세요.\n가장 앞쪽에 있는 데구리부터 순서대로 모두 터치하면 클리어!',
+  },
+  {
+    type: 'spatial',
+    title: '공간지각 입체 모양 맞추기',
+    hint: '위·앞·옆 나무 블록 투영도와 일치하는 입체 데구리 블록은?',
+    detail: '위·앞(↗)·옆(↖)에서 본 투영도를 모두 만족하는 블록을 찾으세요.\n보기 4개의 입체 데구리 블록 중 일치하는 1개를 선택하세요!',
+  },
+  {
+    type: 'lid',
+    title: '열어! 뚜껑 열기',
+    hint: '게이지가 최대가 되어 "열어!"가 뜰 때 정확히 클릭!',
+    detail: '가운데 원형 게이지가 커졌다 작아집니다.\n게이지가 최대가 되어 "열어!" 글자가 떴을 때 클릭(또는 Space)하세요!',
+  },
+  {
+    type: 'ladder',
+    title: '데구리 왕관 사다리',
+    hint: '불꽃을 피해 5줄 사다리를 올라 꼭대기 왕관을 차지해!',
+    detail: '버튼 또는 방향키(←/↑/→, A/W/D)로 한 칸씩 위로 올라가세요.\n불꽃(🔥)에 닿으면 아래로 미끄러지며 시간이 차감됩니다!',
+  },
+  {
+    type: 'warm',
+    title: '양손 비벼 따뜻하게',
+    hint: '좌·우 버튼(또는 A/D, ←/→)을 번갈아 연타해 100°C 달성!',
+    detail: '추위에 떠는 데구리를 위해 왼손(A/←)과 오른손(D/→)을 번갈아 연타하세요.\n한쪽만 연속으로 누르면 올라가지 않으며, 멈추면 체온이 식습니다!',
+  },
+  {
+    type: 'flag',
+    title: '데구리 청기백기',
+    hint: '데구리의 반전 지시문대로 주황·파랑 깃발을 조작해!',
+    detail: '상단 지시문을 끝까지 읽고 주황·파랑 깃발을 올리거나 내리세요.\n양쪽 깃발 상태를 맞춘 뒤 아래 "결정 완료!" 버튼을 누르세요!',
+  },
+  {
+    type: 'order',
+    title: '숫자 순서 터치',
+    hint: '1번부터 마지막 숫자까지 오름차순으로 빠르게 눌러!',
+    detail: '화면에 흩어진 숫자 타일을 1번부터 마지막 번호까지 순서대로 누르세요.\n잘못된 숫자를 누르면 제한 시간이 차감됩니다!',
+  },
+  {
+    type: 'arrows',
+    title: '화살표 패턴 입력',
+    hint: '제시된 긴 화살표 패턴을 순서대로 빠르게 입력!',
+    detail: '맨 왼쪽 노란 칸에 표시된 화살표 방향부터 차례대로 입력하세요.\n화면 버튼이나 키보드 방향키(↑/↓/←/→)를 사용할 수 있습니다!',
+  },
+  {
+    type: 'memory',
+    title: '짝 맞추기 기억력',
+    hint: '잠깐 공개될 때 카드 위치를 외워 모든 짝을 맞춰!',
+    detail: '1.5초 동안 모든 카드 그림이 공개된 뒤 뒤집힙니다.\n같은 그림 카드 2장씩 짝을 맞춰 모든 카드를 열어주세요!',
+  },
+  {
+    type: 'math',
+    title: '더 큰 수 고르기',
+    hint: '양쪽 식 중 합이 더 큰 쪽을 연속으로 선택해!',
+    detail: '왼쪽과 오른쪽 덧셈 식을 암산으로 빠르게 비교하세요.\n합이 더 큰 쪽 카드를 연속으로 선택하면 클리어!',
+  },
 ];
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    let t = (a += 0x6d2b79f5);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 function shuffle(arr, rng) {
   const a = [...arr];
@@ -155,8 +238,8 @@ function renderFoodBowlSvg(num, color) {
   </svg>`;
 }
 
-function makeRoundData(type, roundIdx, rng) {
-  const lv = Math.min(7, roundIdx + 1);
+function makeRoundData(type, roundIdx, rng, startLv = 1) {
+  const lv = Math.min(7, startLv + roundIdx);
 
   if (type === 'feed') {
     const answerBowl = Math.floor(rng() * 6);
@@ -174,16 +257,16 @@ function makeRoundData(type, roundIdx, rng) {
   }
 
   if (type === 'apt-rescue') {
-    const floors = Math.min(8, 5 + Math.floor(roundIdx / 2));
-    const speed = 1.15 + roundIdx * 0.14;
+    const floors = Math.min(9, 4 + Math.ceil(lv * 0.6));
+    const speed = 1.05 + lv * 0.14;
     return { type, lv, floors, speed };
   }
 
   if (type === 'hat') {
-    const hatLv = Math.max(7, lv + 4);
+    const hatLv = Math.max(7, lv + 3);
     const hatCount = 5;
     const targetSlot = Math.floor(rng() * hatCount);
-    const swaps = 30 + roundIdx * 2;
+    const swaps = 26 + lv * 3;
     const ops = [];
     for (let s = 0; s < swaps; s++) {
       const modeRoll = rng();
@@ -200,7 +283,7 @@ function makeRoundData(type, roundIdx, rng) {
   }
 
   if (type === 'fish') {
-    const count = Math.min(6, 4 + Math.floor(roundIdx / 3));
+    const count = Math.min(7, 3 + Math.ceil(lv * 0.5));
     const order = shuffle(Array.from({ length: count }, (_, i) => i), rng);
     const fishes = Array.from({ length: count }, (_, id) => ({
       id,
@@ -208,15 +291,15 @@ function makeRoundData(type, roundIdx, rng) {
       acc: id % 6,
       x: 22 + rng() * 56,
       y: 24 + rng() * 52,
-      vx: (rng() < 0.5 ? -1 : 1) * (24 + roundIdx * 3.5 + rng() * 12),
-      vy: (rng() < 0.5 ? -1 : 1) * (16 + roundIdx * 2.5 + rng() * 10),
+      vx: (rng() < 0.5 ? -1 : 1) * (20 + lv * 3.8 + rng() * 12),
+      vy: (rng() < 0.5 ? -1 : 1) * (14 + lv * 2.6 + rng() * 10),
     }));
     return { type, lv, count, fishes };
   }
 
   if (type === 'spatial') {
     const base = Array.from({ length: 3 }, () => Array(3).fill(0));
-    const totalCells = 4 + Math.min(3, Math.floor(roundIdx / 2));
+    const totalCells = 3 + Math.min(5, Math.ceil(lv * 0.7));
     let placed = 0;
     while (placed < totalCells) {
       const r = Math.floor(rng() * 3);
@@ -251,13 +334,13 @@ function makeRoundData(type, roundIdx, rng) {
   }
 
   if (type === 'lid') {
-    const speed = 1.45 + roundIdx * 0.16;
+    const speed = 1.3 + lv * 0.17;
     return { type, lv, speed };
   }
 
   if (type === 'ladder') {
     const cols = 5;
-    const height = 34 + roundIdx * 2;
+    const height = 28 + lv * 3;
     const rows = [];
     let safeCol = 2;
     for (let r = 0; r < height; r++) {
@@ -267,7 +350,7 @@ function makeRoundData(type, roundIdx, rng) {
       }
       const nextSafe = Math.max(0, Math.min(cols - 1, safeCol + (Math.floor(rng() * 3) - 1)));
       const row = Array(cols).fill(0);
-      const fireCount = r % 2 === 1 ? Math.min(3, 1 + Math.floor(roundIdx / 2)) : 1;
+      const fireCount = r % 2 === 1 ? Math.min(3, 1 + Math.floor(lv / 3)) : 1;
       let placed = 0;
       let guard = 0;
       while (placed < fireCount && guard < 20) {
@@ -285,12 +368,12 @@ function makeRoundData(type, roundIdx, rng) {
   }
 
   if (type === 'warm') {
-    const targetTaps = 55 + roundIdx * 5;
+    const targetTaps = 45 + lv * 7;
     return { type, lv, targetTaps };
   }
 
   if (type === 'flag') {
-    const steps = 4 + Math.min(2, Math.floor(roundIdx / 3));
+    const steps = 3 + Math.min(4, Math.ceil(lv * 0.5));
     const prompts = [];
     let curO = false;
     let curB = false;
@@ -314,30 +397,30 @@ function makeRoundData(type, roundIdx, rng) {
   }
 
   if (type === 'order') {
-    const size = roundIdx >= 4 ? 4 : 3;
+    const size = lv >= 4 ? 4 : 3;
     const maxNum = size * size;
     const nums = shuffle(Array.from({ length: maxNum }, (_, i) => i + 1), rng);
     return { type, lv, size, maxNum, nums };
   }
 
   if (type === 'arrows') {
-    const len = 16 + roundIdx;
+    const len = 12 + lv * 2;
     const seq = Array.from({ length: len }, () => Math.floor(rng() * 4));
     return { type, lv, seq };
   }
 
   if (type === 'memory') {
-    const pairs = roundIdx >= 3 ? 8 : 6;
+    const pairs = lv >= 4 ? 8 : 6;
     const pool = ['star', 'heart', 'flag', 'arrow', 'skull', 'stone', 'die', 'pawn'];
     const chosen = pool.slice(0, pairs);
     const deck = shuffle([...chosen, ...chosen], rng);
     return { type, lv, pairs, deck };
   }
 
-  const count = 4 + Math.min(2, Math.floor(roundIdx / 3));
+  const count = 3 + Math.min(4, Math.ceil(lv * 0.5));
   const pairs = [];
   for (let i = 0; i < count; i++) {
-    const base = 8 + roundIdx * 3;
+    const base = 6 + lv * 3;
     const a1 = base + Math.floor(rng() * 16);
     const a2 = 5 + Math.floor(rng() * 15);
     const b1 = base + Math.floor(rng() * 16);
@@ -355,14 +438,14 @@ function makeRoundData(type, roundIdx, rng) {
 export default {
   id: 'sand-party',
   name: '두근두근 미니파티',
-  desc: '7라운드 동안 바뀌는 13종의 데구리 미니게임! 속도 경쟁으로 1등을 차지해요',
+  desc: '방장이 난이도와 라운드 수를 정하고 13종의 데구리 미니게임으로 속도 경쟁을 펼쳐요',
   author: '민욱',
   minutes: '4분',
   players: { min: 2, max: 4 },
   rules: [
-    '총 7라운드 동안 매 라운드 무작위로 뽑히는 13종의 데구리 미니게임을 동시에 진행해요.',
-    '라운드가 올라갈수록 난이도가 높아지며, 오답 시 개인 제한 시간이 차감되거나 스턴에 걸려요.',
-    '제한 시간(18초) 안에 먼저 클리어할수록 순위 점수와 속도 보너스를 받아 우승해요.',
+    '방장(1번 플레이어)이 시작 난이도(Lv.1~Lv.7)와 총 라운드 수(3~13라운드)를 먼저 설정해요.',
+    '매 라운드 시작 전 5초 동안 게임 설명이 표시된 뒤 3.. 2.. 1.. 시작! 신호와 함께 경기가 열려요.',
+    '제한 시간(18초) 안에 먼저 클리어할수록 순위 점수와 속도 보너스를 받아 최종 우승해요.',
   ],
   score: {
     label: '누적 파티 점수',
@@ -389,13 +472,15 @@ export default {
   },
 
   setup(n, rng) {
-    const order = shuffle(GAME_META.map((g) => g.type), rng);
-    const rounds = order.slice(0, TOTAL_ROUNDS).map((t, idx) => makeRoundData(t, idx, rng));
+    const seed = Math.floor(rng() * 2147483647) || 1234567;
     return {
       n,
+      phase: 'lobby',
+      seed,
+      startLv: 1,
+      totalRounds: 7,
       round: 0,
-      totalRounds: TOTAL_ROUNDS,
-      rounds,
+      rounds: [],
       scores: Array(n).fill(0),
       roundDone: Array(n).fill(null),
       lastSummary: null,
@@ -403,6 +488,7 @@ export default {
   },
 
   actors(state) {
+    if (state.phase === 'lobby') return [0];
     if (state.round >= state.totalRounds) return [];
     const active = [];
     for (let i = 0; i < state.n; i++) {
@@ -412,6 +498,7 @@ export default {
   },
 
   current(state) {
+    if (state.phase === 'lobby') return 0;
     if (state.round >= state.totalRounds) return -1;
     return state.roundDone.findIndex((x) => x === null);
   },
@@ -421,24 +508,64 @@ export default {
   },
 
   botKey(state, p) {
+    if (state.phase === 'lobby') return `lobby-${p}`;
     return `${state.round}-${state.roundDone[p] ? 1 : 0}`;
   },
 
   botDelay(state, p, rng) {
-    return 5600 + state.round * 350 + Math.floor(rng() * 4400);
+    if (state.phase === 'lobby') return 400;
+    const introMs = state.round === 0 ? 8700 : 10200;
+    const lv = state.rounds[state.round]?.lv || state.startLv || 1;
+    const solveMs = Math.max(2600, 5200 - lv * 180 + Math.floor(rng() * 4200));
+    return introMs + solveMs;
   },
 
   bot(state, p, rng) {
+    if (state.phase === 'lobby') {
+      if (p !== 0) return null;
+      return { t: 'start', startLv: state.startLv, totalRounds: state.totalRounds };
+    }
     if (state.round >= state.totalRounds || state.roundDone[p] !== null) return null;
-    if (rng() < 0.08 + state.round * 0.015) return { t: 'timeout' };
-    const ms = 3600 + state.round * 350 + Math.floor(rng() * 4500);
+    const lv = state.rounds[state.round]?.lv || 1;
+    if (rng() < 0.06 + lv * 0.015) return { t: 'timeout' };
+    const ms = Math.max(2400, 3400 + lv * 260 + Math.floor(rng() * 4200));
     return { t: 'clear', ms };
   },
 
   play(state, p, action) {
     if (!Number.isInteger(p) || p < 0 || p >= state.n) return null;
+    if (!action || typeof action !== 'object') return null;
+
+    if (state.phase === 'lobby') {
+      if (p !== 0) return null;
+      const startLv = Number(action.startLv);
+      const totalRounds = Number(action.totalRounds);
+      if (!ALLOWED_LVS.includes(startLv) || !ALLOWED_ROUNDS.includes(totalRounds)) return null;
+
+      if (action.t === 'config') {
+        const s = structuredClone(state);
+        s.startLv = startLv;
+        s.totalRounds = totalRounds;
+        return s;
+      }
+
+      if (action.t === 'start') {
+        const s = structuredClone(state);
+        s.startLv = startLv;
+        s.totalRounds = totalRounds;
+        const prng = mulberry32(s.seed);
+        const order = shuffle(GAME_META.map((g) => g.type), prng);
+        s.rounds = order.slice(0, totalRounds).map((t, idx) => makeRoundData(t, idx, prng, startLv));
+        s.phase = 'play';
+        s.round = 0;
+        s.roundDone = Array(s.n).fill(null);
+        return s;
+      }
+      return null;
+    }
+
     if (state.round >= state.totalRounds || state.roundDone[p] !== null) return null;
-    if (!action || (action.t !== 'clear' && action.t !== 'timeout')) return null;
+    if (action.t !== 'clear' && action.t !== 'timeout') return null;
 
     const s = structuredClone(state);
     if (action.t === 'clear') {
@@ -468,7 +595,7 @@ export default {
   },
 
   result(state) {
-    if (state.round < state.totalRounds) return null;
+    if (state.phase === 'lobby' || state.round < state.totalRounds) return null;
     const best = Math.max(...state.scores);
     const winners = state.scores.map((sc, i) => (sc === best ? i : -1)).filter((i) => i >= 0);
     return { winners, scores: [...state.scores] };
@@ -513,14 +640,14 @@ export default {
     });
 
     const titleEl = document.createElement('span');
-    titleEl.textContent = '준비 중…';
+    titleEl.textContent = '방장 게임 설정';
 
     const badgeWrap = document.createElement('div');
     css(badgeWrap, { display: 'flex', gap: '4px', alignItems: 'center' });
 
     const timeTextEl = document.createElement('span');
     css(timeTextEl, { fontSize: '11px', fontWeight: '700', color: 'var(--soft)' });
-    timeTextEl.textContent = '18.0초';
+    timeTextEl.textContent = '대기 중';
 
     const rnumEl = document.createElement('span');
     css(rnumEl, {
@@ -530,7 +657,7 @@ export default {
       borderRadius: '999px',
       fontSize: '11px',
     });
-    rnumEl.textContent = `1 / ${TOTAL_ROUNDS}`;
+    rnumEl.textContent = '설정';
 
     badgeWrap.append(timeTextEl, rnumEl);
     headRow.append(titleEl, badgeWrap);
@@ -573,6 +700,7 @@ export default {
     ctx.board.appendChild(wrap);
 
     let latestState = null;
+    let renderedPhase = '';
     let renderedRound = -1;
     let roundActive = false;
     let roundStartAt = 0;
@@ -581,6 +709,7 @@ export default {
     let rafId = 0;
     let livePcts = {};
     let cleanupGame = null;
+    let seqToken = 0;
 
     function clearStage() {
       if (cleanupGame) {
@@ -601,6 +730,21 @@ export default {
       peersEl.innerHTML = '';
       ctx.names.forEach((nm, i) => {
         const chip = document.createElement('span');
+        if (state.phase === 'lobby') {
+          css(chip, {
+            fontSize: '11px',
+            padding: '2px 7px',
+            borderRadius: '6px',
+            border: '1px solid var(--line)',
+            background: i === 0 ? '#fef08a' : 'var(--chip)',
+            fontWeight: i === 0 ? '800' : '500',
+            color: 'var(--ink)',
+          });
+          chip.textContent = i === 0 ? `👑 ${nm} (방장)` : `${nm} (대기 중)`;
+          peersEl.appendChild(chip);
+          return;
+        }
+
         const d = state.roundDone[i];
         css(chip, {
           fontSize: '11px',
@@ -658,6 +802,153 @@ export default {
       }
       stageEl.appendChild(box);
       return box;
+    }
+
+    function renderLobby(state) {
+      clearStage();
+      titleEl.textContent = '두근두근 미니파티 · 대기실';
+      timeTextEl.textContent = '시작 전';
+      rnumEl.textContent = `${state.totalRounds}R`;
+      barEl.style.width = '100%';
+      renderPeers(state);
+
+      const isHost = ctx.me === 0;
+      const box = document.createElement('div');
+      css(box, {
+        width: '100%',
+        maxWidth: '320px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+      });
+
+      const header = document.createElement('div');
+      css(header, {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+        background: 'var(--bg)',
+        padding: '8px 10px',
+        borderRadius: '10px',
+        border: '1.5px solid var(--ink)',
+      });
+      const mascot = document.createElement('div');
+      css(mascot, { width: '38px', height: '38px', flexShrink: '0' });
+      mascot.innerHTML = ctx.kit.mascot(5, 'smile');
+      const desc = document.createElement('div');
+      css(desc, { fontSize: '12px', fontWeight: '700', lineHeight: '1.4' });
+      desc.textContent = isHost
+        ? '방장님, 시작 난이도와 라운드 수를 선택한 뒤 게임을 시작해 주세요!'
+        : `방장(${ctx.names[0] || '1P'})이 난이도와 라운드 수를 정하고 있어요…`;
+      header.append(mascot, desc);
+      box.appendChild(header);
+
+      // 1. 시작 난이도 선택
+      const lvSection = document.createElement('div');
+      css(lvSection, { display: 'flex', flexDirection: 'column', gap: '5px' });
+      const lvLabel = document.createElement('div');
+      css(lvLabel, { fontSize: '12px', fontWeight: '800', color: 'var(--ink)' });
+      lvLabel.textContent = '1. 시작 난이도';
+
+      const lvGrid = document.createElement('div');
+      css(lvGrid, { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' });
+
+      DIFFICULTY_OPTIONS.forEach((opt) => {
+        const selected = state.startLv === opt.lv;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.disabled = !isHost;
+        css(btn, {
+          padding: '7px 6px',
+          borderRadius: '9px',
+          border: '2px solid var(--ink)',
+          background: selected ? '#ffd84d' : 'var(--cell)',
+          cursor: isHost ? 'pointer' : 'default',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: '2px',
+          boxShadow: selected ? '0 2px 0 var(--ink)' : 'none',
+          opacity: isHost || selected ? '1' : '0.65',
+        });
+        btn.innerHTML = `<span style="font-size:13px;font-weight:900;color:var(--ink);">${opt.label}</span>
+                         <span style="font-size:10px;font-weight:700;color:var(--soft);">${opt.sub}</span>`;
+        if (isHost) {
+          btn.onclick = () => {
+            ctx.sound('tap');
+            ctx.send({ t: 'config', startLv: opt.lv, totalRounds: state.totalRounds }, { quiet: true });
+          };
+        }
+        lvGrid.appendChild(btn);
+      });
+      lvSection.append(lvLabel, lvGrid);
+      box.appendChild(lvSection);
+
+      // 2. 라운드 수 선택
+      const rSection = document.createElement('div');
+      css(rSection, { display: 'flex', flexDirection: 'column', gap: '5px' });
+      const rLabel = document.createElement('div');
+      css(rLabel, { fontSize: '12px', fontWeight: '800', color: 'var(--ink)' });
+      rLabel.textContent = '2. 총 라운드 수';
+
+      const rRow = document.createElement('div');
+      css(rRow, { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '5px' });
+
+      ALLOWED_ROUNDS.forEach((rc) => {
+        const selected = state.totalRounds === rc;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.disabled = !isHost;
+        css(btn, {
+          padding: '8px 2px',
+          borderRadius: '8px',
+          border: '2px solid var(--ink)',
+          background: selected ? '#6fd6b3' : 'var(--cell)',
+          fontSize: '12px',
+          fontWeight: '900',
+          color: 'var(--ink)',
+          cursor: isHost ? 'pointer' : 'default',
+          boxShadow: selected ? '0 2px 0 var(--ink)' : 'none',
+          opacity: isHost || selected ? '1' : '0.65',
+        });
+        btn.textContent = `${rc}R`;
+        if (isHost) {
+          btn.onclick = () => {
+            ctx.sound('tap');
+            ctx.send({ t: 'config', startLv: state.startLv, totalRounds: rc }, { quiet: true });
+          };
+        }
+        rRow.appendChild(btn);
+      });
+      rSection.append(rLabel, rRow);
+      box.appendChild(rSection);
+
+      // 3. 시작 버튼 (방장 전용)
+      if (isHost) {
+        const startBtn = document.createElement('button');
+        startBtn.type = 'button';
+        css(startBtn, {
+          marginTop: '2px',
+          padding: '11px',
+          borderRadius: '11px',
+          border: '2.5px solid var(--ink)',
+          background: 'var(--accent)',
+          color: '#fff',
+          fontSize: '15px',
+          fontWeight: '900',
+          cursor: 'pointer',
+          boxShadow: '0 3px 0 var(--ink)',
+        });
+        const diffObj = DIFFICULTY_OPTIONS.find((d) => d.lv === state.startLv) || DIFFICULTY_OPTIONS[0];
+        startBtn.textContent = `${diffObj.label}(Lv.${state.startLv}) · ${state.totalRounds}라운드 시작!`;
+        startBtn.onclick = () => {
+          ctx.sound('good');
+          ctx.send({ t: 'start', startLv: state.startLv, totalRounds: state.totalRounds }, { quiet: true });
+        };
+        box.appendChild(startBtn);
+      }
+
+      stageEl.appendChild(box);
     }
 
     function finishLocalRound(ok) {
@@ -989,7 +1280,7 @@ export default {
 
         function drawFloors() {
           floorsBox.innerHTML = '';
-          const hPerFloor = Math.max(22, Math.min(35, Math.floor(175 / totalFloors)));
+          const hPerFloor = Math.max(20, Math.min(35, Math.floor(175 / totalFloors)));
           floors.forEach((fNum) => {
             const row = document.createElement('div');
             css(row, {
@@ -1084,7 +1375,7 @@ export default {
         return;
       }
 
-      // 3. 모자 속 데구리 찾기 (Lv.7+ · 번호 제거 · 마술사 실크햇 SVG)
+      // 3. 모자 속 데구리 찾기
       if (data.type === 'hat') {
         const info = document.createElement('div');
         css(info, { fontSize: '12px', fontWeight: '800', color: 'var(--ink)', marginBottom: '12px' });
@@ -1323,7 +1614,7 @@ export default {
         return;
       }
 
-      // 5. 공간지각 입체 모양 맞추기 (나무 블록 투영도 + 3D 입체 데구리 블록 SVG)
+      // 5. 공간지각 입체 모양 맞추기
       if (data.type === 'spatial') {
         const topView = data.target.map((row) => row.map((v) => v));
         const frontView = [0, 1, 2].map((c) => Math.max(data.target[0][c], data.target[1][c], data.target[2][c]));
@@ -1970,7 +2261,97 @@ export default {
       }
     }
 
+    function showGameGuideAndCountdown(data, meta, token) {
+      if (token !== seqToken) return;
+      clearStage();
+
+      const guideBox = document.createElement('div');
+      css(guideBox, {
+        width: '100%',
+        maxWidth: '310px',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        textAlign: 'center',
+        gap: '10px',
+      });
+
+      const badge = document.createElement('span');
+      css(badge, {
+        background: '#ffd84d',
+        border: '2px solid var(--ink)',
+        borderRadius: '999px',
+        padding: '3px 12px',
+        fontSize: '12px',
+        fontWeight: '900',
+        color: 'var(--ink)',
+      });
+      badge.textContent = `게임 설명 · Lv.${data.lv}`;
+
+      const h = document.createElement('h3');
+      css(h, { margin: '0', fontSize: '20px', fontWeight: '900', color: 'var(--ink)' });
+      h.textContent = meta.title || '';
+
+      const detailCard = document.createElement('div');
+      css(detailCard, {
+        width: '100%',
+        background: 'var(--bg)',
+        border: '2px solid var(--ink)',
+        borderRadius: '12px',
+        padding: '12px 10px',
+        boxSizing: 'border-box',
+        fontSize: '13px',
+        fontWeight: '700',
+        lineHeight: '1.55',
+        color: 'var(--ink)',
+        whiteSpace: 'pre-line',
+      });
+      detailCard.textContent = meta.detail || meta.hint || '';
+
+      const guideTimerTxt = document.createElement('div');
+      css(guideTimerTxt, { fontSize: '12px', fontWeight: '800', color: 'var(--soft)' });
+      guideTimerTxt.textContent = '5초 뒤 카운트다운이 시작됩니다…';
+
+      guideBox.append(badge, h, detailCard, guideTimerTxt);
+      stageEl.appendChild(guideBox);
+
+      // 5초 동안 설명 표시 후 3.. 2.. 1.. 시작! 카운트다운
+      ctx.later(5000, () => {
+        if (token !== seqToken) return;
+        const steps = [
+          { label: '3', delay: 850, snd: 'tap' },
+          { label: '2', delay: 850, snd: 'tap' },
+          { label: '1', delay: 850, snd: 'tap' },
+          { label: '시작!', delay: 450, snd: 'good' },
+        ];
+
+        const runCountdown = (idx) => {
+          if (token !== seqToken) return;
+          if (idx >= steps.length) {
+            mountMiniGame(data);
+            return;
+          }
+          const st = steps[idx];
+          ctx.sound(st.snd);
+          clearStage();
+          const numEl = document.createElement('div');
+          css(numEl, {
+            fontSize: st.label === '시작!' ? '44px' : '58px',
+            fontWeight: '900',
+            color: st.label === '시작!' ? 'var(--accent)' : 'var(--ink)',
+            textShadow: '0 3px 0 rgba(0,0,0,0.12)',
+          });
+          numEl.textContent = st.label;
+          stageEl.appendChild(numEl);
+          ctx.later(st.delay, () => runCountdown(idx + 1));
+        };
+
+        runCountdown(0);
+      });
+    }
+
     function beginRoundSequence(state) {
+      const token = ++seqToken;
       const rIdx = state.round;
       const data = state.rounds[rIdx];
       const meta = GAME_META.find((g) => g.type === data.type) || {};
@@ -1986,21 +2367,19 @@ export default {
       renderPeers(state);
 
       const startRoulette = () => {
+        if (token !== seqToken) return;
         ctx.sound('roll');
         let spin = 0;
         const spinStep = () => {
-          if (renderedRound !== rIdx) return;
+          if (token !== seqToken) return;
           if (spin < 7) {
             const sample = GAME_META[spin % GAME_META.length];
             showBanner(null, `🎰 ${sample.title}`, `라운드 ${rIdx + 1}`);
             spin++;
-            ctx.later(110, spinStep);
+            ctx.later(100, spinStep);
           } else {
             titleEl.textContent = `${meta.title} (Lv.${data.lv})`;
-            showBanner(null, meta.title, meta.hint || '');
-            ctx.later(850, () => {
-              if (renderedRound === rIdx) mountMiniGame(data);
-            });
+            showGameGuideAndCountdown(data, meta, token);
           }
         };
         spinStep();
@@ -2048,7 +2427,15 @@ export default {
     return {
       draw(state) {
         latestState = state;
+        if (state.phase === 'lobby') {
+          renderedPhase = 'lobby';
+          renderedRound = -1;
+          renderLobby(state);
+          return;
+        }
         if (state.round >= state.totalRounds) {
+          seqToken++;
+          renderedPhase = 'end';
           renderedRound = state.round;
           roundActive = false;
           cancelAnimationFrame(rafId);
@@ -2057,7 +2444,8 @@ export default {
           showBanner(ctx.kit.mascot(5, 'wow'), '모든 라운드 종료!', '최종 순위표를 확인해 봐!');
           return;
         }
-        if (state.round !== renderedRound) {
+        if (renderedPhase !== 'play' || state.round !== renderedRound) {
+          renderedPhase = 'play';
           renderedRound = state.round;
           beginRoundSequence(state);
         } else {
@@ -2070,6 +2458,7 @@ export default {
         if (latestState) renderPeers(latestState);
       },
       dispose() {
+        seqToken++;
         roundActive = false;
         cancelAnimationFrame(rafId);
         if (cleanupGame) {
