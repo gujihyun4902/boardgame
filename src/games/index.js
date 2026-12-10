@@ -1,11 +1,12 @@
 // 게임 목록. 새 게임을 만들면 여기에 파일 이름을 한 줄 추가해요. (자세한 방법: docs/게임-만들기.md)
 // 게임 파일 하나에 오류가 있어도 다른 게임은 그대로 돌아가도록, 파일마다 따로 불러와요.
 export const GAME_FILES = [
-  './flip.js',
+'./flip.js',
   './dice-road.js',
   './updown.js',
   './kushi.js',
   './sand-party.js',
+  './deguri-yut.js',
 ];
 
 // 각 파일을 불러와서 게임 목록을 돌려줘요. 불러오지 못한 게임은 "오류로 쉬는 중"으로 남겨요.
