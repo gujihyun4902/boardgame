@@ -126,7 +126,25 @@ const CSS = `
 .nc-ready i{width:10px;height:10px;border-radius:50%;background:#cfd8ea}
 .nc-ready i.on{background:#3cbf7a}
 .nc-flash{z-index:10}
-.nc-tray{display:flex;gap:6px;padding:6px 8px;flex:none;overflow-x:auto;scrollbar-width:none;align-items:center}
+.nc-trayw{position:relative;flex:none;padding:0;overflow:hidden}
+.nc-tray{display:flex;gap:6px;padding:6px 8px;overflow-x:auto;scrollbar-width:none;align-items:center;scroll-behavior:smooth}
+.nc-ar{position:absolute;top:0;bottom:0;width:38px;display:grid;place-items:center;font:700 15px var(--font);color:#fff;z-index:2;padding:0}
+.nc-ar b{width:26px;height:26px;border-radius:50%;background:var(--accent);display:grid;place-items:center;box-shadow:0 2px 0 #0003}
+.nc-ar.l{left:0;background:linear-gradient(90deg,#fff 55%,#fff0)}
+.nc-ar.r{right:0;background:linear-gradient(270deg,#fff 55%,#fff0)}
+.nc-ar[hidden]{display:none}
+.nc-vote{position:absolute;left:12px;right:12px;top:12px;z-index:5;background:#e3f4ff;border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 0 0 3px #5b9bff,0 6px 0 #0003;animation:ncPop .35s ease-out,ncGlow 1.2s ease-in-out .35s infinite}
+.nc-vote>svg{width:34px;height:34px;flex:none;animation:ncSpin 3s linear infinite}
+.nc-vote .t{flex:1;min-width:0;font:700 14px/1.35 var(--font);color:#2f3e66}
+.nc-vote .t small{display:block;font-weight:400;font-size:11px;color:#4a6aa8}
+.nc-vote button{flex:none;height:40px;padding:0 12px;border-radius:10px;background:#5b9bff;color:#fff;font:700 14px var(--font);box-shadow:0 3px 0 #3a6fd0}
+.nc-vote button.off{background:#fff;color:#5b9bff;box-shadow:0 0 0 2px #5b9bff inset,0 3px 0 #3a6fd0}
+.nc-b.ice.on svg path,.nc-b.ice.on svg circle{stroke:#fff}
+.nc-b.ice.on svg circle{fill:#5b9bff}
+.nc-b.ice.call{animation:ncGlow 1.2s ease-in-out infinite}
+@keyframes ncPop{0%{transform:translateY(-30px) scale(.8);opacity:0}70%{transform:translateY(4px) scale(1.03)}}
+@keyframes ncGlow{50%{box-shadow:0 0 0 3px #5b9bff,0 0 0 9px #5b9bff55,0 6px 0 #0003}}
+@keyframes ncSpin{to{transform:rotate(360deg)}}
 .nc-tray::-webkit-scrollbar{display:none}
 .nc-tray button{flex:none;height:34px;min-width:34px;padding:0 6px;border-radius:10px;background:#f1f4fa;font:22px/1 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif}
 .nc-tray button.w{font:900 13px/1 -apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;color:var(--ink2,#c62828);padding:0 9px}
@@ -272,13 +290,13 @@ export default {
     ctx.board.innerHTML = `<style>${CSS}</style><div class="nc">
       <div class="pb nc-stat"></div><div class="nc-mates"></div>
       <div class="pb nc-table"></div>
-      ${me >= 0 ? `<div class="pb nc-tray"><span class="lb">열받으면 →</span>${STK.map((t, k) => `<button type="button" data-k="${k}"${isWord(k) ? ` class="w" style="--ink2:${WORD_INK[k % WORD_INK.length]}"` : ''}>${esc(t)}</button>`).join('')}</div>` : ''}
+      ${me >= 0 ? `<div class="pb nc-trayw"><button type="button" class="nc-ar l" data-ar="-1" hidden><b>◀</b></button><div class="nc-tray"><span class="lb">열받으면 →</span>${STK.map((t, k) => `<button type="button" data-k="${k}"${isWord(k) ? ` class="w" style="--ink2:${WORD_INK[k % WORD_INK.length]}"` : ''}>${esc(t)}</button>`).join('')}</div><button type="button" class="nc-ar r" data-ar="1"><b>▶</b></button></div>` : ''}
       ${me >= 0 ? `<div class="pb nc-hand"><div class="hd">내 카드 <small>제일 작은 수부터 나가요</small></div><div class="nc-cards"></div><div class="nc-tip"></div>
         <div class="nc-btns"><button class="nc-b ice" type="button" data-a="ice"></button><button class="nc-b wait" type="button" data-a="wait">✋ 잠깐!</button></div></div>` : ''}
       <div class="nc-over"></div><div class="nc-flash"></div><div class="nc-stk"></div></div>`;
     const root = ctx.board.querySelector('.nc');
     const $ = (sel) => root.querySelector(sel);
-    let restAt = 0;
+    let restAt = 0, prevVotes = 0;
     let S = null, lastK = -1, playedAt = 0, busy = false, flashTimer = 0, lastLives = -1;
     const nm = (p) => esc(names[p] || '?');
 
@@ -286,10 +304,12 @@ export default {
     const seen = {};
     root.addEventListener('click', async (e) => {
       if (me >= 0 && S) {
+        const ar = e.target.closest('[data-ar]');
+        if (ar) { const tr = $('.nc-tray'); tr.scrollLeft += +ar.dataset.ar * tr.clientWidth * 0.7; return; }
         const kb = e.target.closest('[data-k]');
         if (kb) { setStk(stkSel === +kb.dataset.k ? -1 : +kb.dataset.k); return; }
         // 스티커를 골랐으면 버튼·카드 말고 아무 데나 눌러서 찍어요 (연타 가능)
-        if (stkSel >= 0 && !e.target.closest('[data-a="card"],[data-a="ice"],[data-a="wait"],[data-a="ready"],.nc-tray')) {
+        if (stkSel >= 0 && !e.target.closest('[data-a="card"],[data-a="ice"],[data-a="wait"],[data-a="ready"],.nc-trayw')) {
           const r = root.getBoundingClientRect();
           const x = Math.max(2, Math.min(98, Math.round(((e.clientX - r.left) / r.width) * 100)));
           const y = Math.max(2, Math.min(98, Math.round(((e.clientY - r.top) / r.height) * 100)));
@@ -369,6 +389,17 @@ export default {
       playLow();
     };
     document.addEventListener('keydown', onKey);
+    // 스티커 줄: 양옆 화살표, 마우스 휠로도 옆으로 넘겨요
+    const tray = $('.nc-tray');
+    if (tray) {
+      const arrows = () => {
+        root.querySelector('.nc-ar.l').hidden = tray.scrollLeft < 4;
+        root.querySelector('.nc-ar.r').hidden = tray.scrollLeft + tray.clientWidth > tray.scrollWidth - 4;
+      };
+      tray.addEventListener('scroll', arrows, { passive: true });
+      tray.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { tray.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+      requestAnimationFrame(arrows);
+    }
     // 'N초 전'을 계속 고쳐요
     const tick = setInterval(() => { if (S) drawWho(); }, 500);
 
@@ -402,8 +433,19 @@ export default {
       let h;
       if (!pile.length) h = `<div class="nc-empty">${S.level}단계<br><small style="font-weight:400">제일 작은 수부터</small></div>`;
       else h = `<div class="nc-pile">${pile.map((o, i) => card(o.c, i === pile.length - 1 ? (fresh ? 'new' : '') : pile.length - 1 - i === 1 ? 'u1' : 'u2')).join('')}</div>`;
-      tb.innerHTML = `${h}<div class="nc-who"></div><div class="nc-calm">${S.phase === 'play' ? (pile.length ? '조용히… 다음은 누구일까요' : '시작! 누가 제일 작을까요') : ''}<small>${S.phase === 'play' ? '숫자를 말하면 안 돼요' : ''}</small>${S.phase === 'play' ? '<div class="nc-wave"><i></i><i></i><i></i></div>' : ''}</div>`;
+      tb.innerHTML = `${h}<div class="nc-who"></div><div class="nc-calm">${S.phase === 'play' ? (pile.length ? '조용히… 다음은 누구일까요' : '시작! 누가 제일 작을까요') : ''}<small>${S.phase === 'play' ? '숫자를 말하면 안 돼요' : ''}</small>${S.phase === 'play' ? '<div class="nc-wave"><i></i><i></i><i></i></div>' : ''}</div>${voteHTML()}`;
       drawWho();
+    }
+    // 누가 얼음을 누르면 판 위에 크게 알려요. 같이 누르기 / 취소 버튼도 여기에
+    function voteHTML() {
+      if (S.phase !== 'play' || !S.vote.some(Boolean)) return '';
+      const who = S.vote.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
+      const total = holders(S).length;
+      const others = who.filter((i) => i !== me).map((i) => nm(i));
+      const meIn = me >= 0 && S.vote[me], canJoin = me >= 0 && S.hands[me].length && !meIn;
+      const title = others.length ? `${others.join(', ')}${josa(names[who.filter((i) => i !== me).slice(-1)[0]], '이', '가').slice(-1)} 얼음! 하재요` : '얼음! 하자고 했어요';
+      const sub = meIn ? `친구들을 기다려요 · ${who.length}/${total}명` : `${who.length}/${total}명 · 다 누르면 제일 작은 카드 버리기`;
+      return `<div class="nc-vote">${ICE(true)}<div class="t">${title}<small>${sub}</small></div>${canJoin ? '<button type="button" data-a="ice">나도 얼음!</button>' : meIn ? '<button type="button" class="off" data-a="ice">취소</button>' : ''}</div>`;
     }
     function drawWho() {
       const w = $('.nc-who');
@@ -422,8 +464,9 @@ export default {
         : `<div style="align-self:center;color:var(--soft);font-size:12px">${S.phase === 'play' ? '다 냈어요! 친구들을 기다려요' : ''}</div>`;
       $('.nc-tip').textContent = h.length && S.phase === 'play' ? (matchMedia('(pointer:fine)').matches ? '▲ 눌러서 내기 (스페이스)' : '▲ 눌러서 내기') : '';
       const holdersN = holders(S).length, votes = S.vote.filter(Boolean).length;
-      const ib = $('[data-a="ice"]');
+      const ib = $('.nc-b.ice');
       ib.classList.toggle('on', !!S.vote[me]);
+      ib.classList.toggle('call', S.phase === 'play' && !S.vote[me] && votes > 0 && h.length > 0);
       ib.disabled = S.phase !== 'play' || !h.length || (S.ice <= 0 && !S.vote[me]);
       ib.innerHTML = `${ICE(true)} ${S.vote[me] ? '얼음 취소' : '얼음!'} <small>${votes ? `${votes}/${holdersN}명 눌렀어요` : S.ice > 0 ? '다 같이 제일 작은 카드 버리기' : '얼음이 없어요'}</small>`;
       $('[data-a="wait"]').disabled = S.phase !== 'play';
@@ -479,6 +522,8 @@ export default {
         if (S.phase === 'clear' && prevPhase && prevPhase !== 'clear') ctx.sound('good');
         if ((S.phase === 'clear' || S.phase === 'pause') && S.phase !== prevPhase) restAt = Date.now();
         drawStat(); drawMates(); drawTable(fresh); drawHand(); drawOver();
+        if (prevVotes === 0 && S.phase === 'play' && S.vote.some((v, i) => v && i !== me)) ctx.sound('good');
+        prevVotes = S.phase === 'play' ? S.vote.filter(Boolean).length : 0;
         if (S.ev && S.ev.k !== lastK) { if (!first) showEvent(S.ev); lastK = S.ev.k; }
         if (ctx.chat) ctx.chat.lock(S.phase === 'play' || S.phase === 'pause' ? '게임 중엔 말 못 해요 · 단계 사이에 열려요' : null);
       },
