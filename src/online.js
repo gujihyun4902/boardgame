@@ -45,6 +45,15 @@ export async function getRoom(code) {
   return data;
 }
 
+// 같은 멤버로 다시 하기: 방장이 since 뒤에 새로 연(아직 시작 전인) 같은 게임 방
+export async function findNewRoom(host, game, since, notCode) {
+  const db = await client();
+  const { data, error } = await db.from('rooms').select('code,status').eq('host', host).eq('game', game).eq('status', 'wait')
+    .neq('code', notCode).gt('created_at', since).order('created_at', { ascending: false }).limit(1);
+  fail(error, '방을 찾지 못했어요');
+  return data && data[0] || null;
+}
+
 export async function getSeats(code) {
   const db = await client();
   const { data, error } = await db.from('seats').select('*').eq('room', code).order('seat');

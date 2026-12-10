@@ -170,7 +170,7 @@ async function playRoom(g, room) {
   const names = [...seats.map((s) => s.name), ...Array.from({ length: room.bots }, (_, i) => '데구리 ' + (i + 1))];
   const bots = names.map((_, i) => i >= seats.length);
   const me = seats.findIndex((s) => s.client === net.clientId());
-  startMatch(g, { names, bots, me, seed: room.seed, net: room.code, humans: seats.length, host: room.host === net.clientId(), roomBots: room.bots });
+  startMatch(g, { names, bots, me, seed: room.seed, net: room.code, humans: seats.length, host: room.host === net.clientId(), hostId: room.host, roomBots: room.bots });
 }
 
 // ---------- 한 판 ----------
@@ -362,6 +362,17 @@ function finish(M, res) {
     again.onclick = () => playAgain(M);
   };
   later(M, 900, M.showResult);
+  // 방장이 아닌 폰: 실시간 알림을 놓쳐도(화면이 꺼졌다 켜졌을 때 등) 방장이 새로 연 방을 몇 초마다 찾아 따라가요
+  if (M.net && !M.host && M.hostId) {
+    const since = new Date(Date.now() - 60000).toISOString();
+    const poll = async () => {
+      if (!M.alive || M.going) return;
+      const r = await net.findNewRoom(M.hostId, M.g.id, since, M.net).catch(() => null);
+      if (r && M.alive && !M.going) { ui.toast('방장이 새 판을 열었어요!'); return goAgain(M, r.code); }
+      later(M, 3000, poll);
+    };
+    later(M, 3000, poll);
+  }
 }
 
 // 같은 멤버로 다시 하기. 연습은 바로 새 판, 방은 방장이 새 방을 만들고 모두에게 알려서 같이 대기실로 가요
