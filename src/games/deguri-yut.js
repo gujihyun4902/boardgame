@@ -1,4 +1,4 @@
-// 데구리 윷놀이: 4가락 윷을 던져 지름길·업기·잡기로 4마리 데구리를 먼저 완주시키는 2~4인 전통 보드게임
+// 데구리 윷놀이: 한 칸씩 통통 뛰는 이동·잡기 튕김 애니메이션과 약올리기 기능을 갖춘 2~4인 윷놀이
 const GOAL = 99;
 const PIECES_PER_PLAYER = 4;
 
@@ -9,7 +9,7 @@ const PLAYER_THEMES = [
   { name: '하늘', body: '#90dbf4', ear: '#3b82f6', cheek: '#ff8fab', badge: '#2563eb', bg: '#dbeafe' },
 ];
 
-const QUICK_EMOTES = [
+const NORMAL_EMOTES = [
   '🙏 아.. 나 제발!!',
   '😱 제발 잡지마!!',
   '🔥 가즈아!!',
@@ -18,9 +18,22 @@ const QUICK_EMOTES = [
   '👏 나이스!!',
 ];
 
+const TAUNT_MOCK_EMOTES = [
+  '😜 메롱~ 집 잘 가!',
+  '👋 바이바이~ 처음부터!',
+  '🤣 딱 걸렸네 ㅋㅋㅋㅋ',
+  '🔥 윷놀이 맛집이네~',
+];
+
+const TAUNT_RAGE_EMOTES = [
+  '😡 아!! 내 말!! 복수한다!!',
+  '😭 한 번만 봐주지..',
+  '🤬 다음 턴에 딱 기다려!!',
+  '😱 으아악 내 데구리!!',
+];
+
 // 29칸 윷판 좌표 (viewBox 360 x 360)
 const BOARD_NODES = [
-  // 외곽 20칸 (0: 출발/도착, 5: 우상단 지름길, 10: 좌상단 지름길, 15: 좌하단 코너)
   { id: 0, x: 316, y: 316, corner: true, label: '출발·도착' },
   { id: 1, x: 316, y: 262 },
   { id: 2, x: 316, y: 208 },
@@ -41,7 +54,6 @@ const BOARD_NODES = [
   { id: 17, x: 154, y: 316 },
   { id: 18, x: 208, y: 316 },
   { id: 19, x: 262, y: 316 },
-  // 대각선 지름길 9칸 (20~24: 우상->좌하, 22: 방 중앙, 25~28: 좌상->우하)
   { id: 20, x: 270, y: 90 },
   { id: 21, x: 225, y: 135 },
   { id: 22, x: 180, y: 180, corner: true, shortcut: true, label: '방' },
@@ -177,12 +189,11 @@ function cleanupUnplayableMoves(s) {
   }
 }
 
-// 귀여운 4가락 윷 SVG (애니메이션 단계별 회전/공중 부양 지원)
+// 4가락 윷 SVG (던지기 회전 애니메이션 포함)
 function renderYutSticksSvg(sticks, animFrame = 0) {
   const arr = sticks || [1, 0, 1, 0];
   const parts = [];
 
-  // 멍석(둥근 돗자리) 배경
   parts.push(`<ellipse cx="104" cy="48" rx="98" ry="38" fill="#f4d58d" stroke="#8d6e63" stroke-width="2" stroke-dasharray="4 3"/>`);
 
   arr.forEach((rawFlat, idx) => {
@@ -221,10 +232,10 @@ function renderYutSticksSvg(sticks, animFrame = 0) {
     parts.push(`<text x="16" y="20" font-size="14">✨</text><text x="184" y="20" font-size="14">✨</text>`);
   }
 
-  return `<svg viewBox="0 0 208 90" width="194" height="84" style="display:block;overflow:visible;">${parts.join('')}</svg>`;
+  return `<svg viewBox="0 0 208 90" width="190" height="82" style="display:block;overflow:visible;">${parts.join('')}</svg>`;
 }
 
-// 귀여운 데구리 말 토큰 SVG (귀 + 볼터치 + 업기 배지)
+// 귀여운 데구리 말 토큰 SVG
 function renderDeguriTokenSvg(playerIdx, stackCount = 1, size = 32, selected = false) {
   const th = PLAYER_THEMES[playerIdx % PLAYER_THEMES.length];
   const ring = selected
@@ -249,17 +260,56 @@ function renderDeguriTokenSvg(playerIdx, stackCount = 1, size = 32, selected = f
   </svg>`;
 }
 
+// SVG 윷판 내부용 데구리 말 그룹 조각
+function renderBoardPieceGroupSvg(playerIdx, stackCount, px, py, opts = {}) {
+  const th = PLAYER_THEMES[playerIdx % PLAYER_THEMES.length];
+  const scaleX = opts.scaleX || 1;
+  const scaleY = opts.scaleY || 1;
+  const rot = opts.rot || 0;
+  const opacity = opts.opacity !== undefined ? opts.opacity : 1;
+  const ring = opts.isSelected
+    ? `<circle cx="0" cy="0" r="19" fill="none" stroke="#ef4444" stroke-width="3" stroke-dasharray="4 2"/>`
+    : opts.canSelect
+    ? `<circle cx="0" cy="0" r="17.5" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="3 2"/>`
+    : '';
+  const face = opts.shocked
+    ? `<line x1="-6.5" y1="-3" x2="-2" y2="1" stroke="#2b2d42" stroke-width="1.8" stroke-linecap="round"/>
+       <line x1="-2" y1="-3" x2="-6.5" y2="1" stroke="#2b2d42" stroke-width="1.8" stroke-linecap="round"/>
+       <line x1="2" y1="-3" x2="6.5" y2="1" stroke="#2b2d42" stroke-width="1.8" stroke-linecap="round"/>
+       <line x1="6.5" y1="-3" x2="2" y2="1" stroke="#2b2d42" stroke-width="1.8" stroke-linecap="round"/>
+       <circle cx="0" cy="5.5" r="2.8" fill="#ff595e" stroke="#2b2d42" stroke-width="1.3"/>`
+    : `<circle cx="-4.2" cy="-1" r="1.9" fill="#2b2d42"/>
+       <circle cx="4.2" cy="-1" r="1.9" fill="#2b2d42"/>
+       <ellipse cx="-7" cy="3.2" rx="2.3" ry="1.3" fill="${th.cheek}" opacity="0.88"/>
+       <ellipse cx="7" cy="3.2" rx="2.3" ry="1.3" fill="${th.cheek}" opacity="0.88"/>
+       <path d="M-2.8,4 Q0,7.2 2.8,4" fill="none" stroke="#2b2d42" stroke-width="1.8" stroke-linecap="round"/>`;
+  const badge =
+    stackCount > 1
+      ? `<circle cx="12" cy="-11" r="8" fill="${th.badge}" stroke="#2b2d42" stroke-width="1.6"/>
+         <text x="12" y="-7.8" text-anchor="middle" font-size="9.5" font-weight="900" fill="#fff">×${stackCount}</text>`
+      : '';
+
+  return `<g transform="translate(${px} ${py}) rotate(${rot}) scale(${scaleX} ${scaleY})" opacity="${opacity}">
+    ${ring}
+    <circle cx="-7" cy="-11" r="3.8" fill="${th.ear}" stroke="#2b2d42" stroke-width="1.6"/>
+    <circle cx="7" cy="-11" r="3.8" fill="${th.ear}" stroke="#2b2d42" stroke-width="1.6"/>
+    <rect x="-13" y="-11" width="26" height="24" rx="8.5" fill="${th.body}" stroke="#2b2d42" stroke-width="2.2"/>
+    ${face}
+    ${badge}
+  </g>`;
+}
+
 export default {
   id: 'deguri-yut',
   name: '데구리 윷놀이',
-  desc: '귀여운 데구리 말을 선택해 이동 경로를 확인하고 윷·모·잡기로 먼저 완주하는 2~4인 윷놀이',
+  desc: '한 칸씩 통통 뛰며 이동하고 상대 말을 날려버린 뒤 약올리기까지 즐기는 2~4인 윷놀이',
   author: '민욱',
   minutes: '5분',
   players: { min: 2, max: 4 },
   rules: [
     '자기 차례에 "윷 던지기!"를 눌러 빽도(-1)·도(1)·개(2)·걸(3)·윷(4)·모(5) 중 하나를 뽑아요.',
     '이동할 데구리 말을 먼저 터치하면 이동 경로와 도착 칸이 미리 표시돼요! 도착 칸(또는 이동 확정 버튼)을 눌러 이동하세요.',
-    '윷이나 모가 나오거나 상대 말을 잡으면 한 번 더 던지고, 하단 이모티콘으로 친구들과 실시간 대화를 나눌 수 있어요.',
+    '상대 말을 잡으면 튕겨 나가는 연출과 함께 한 번 더 던지고, 약올리기 버튼으로 상대를 도발할 수 있어요!',
   ],
   score: {
     label: '완주한 데구리 말',
@@ -298,6 +348,8 @@ export default {
       pendingMoves: [],
       pieces,
       lastRoll: null,
+      lastMoveAnim: null,
+      lastCapture: null,
       log: '1번 플레이어부터 윷을 던져 주세요!',
       step: 0,
     };
@@ -324,7 +376,7 @@ export default {
   },
 
   botDelay(state, p, rng) {
-    return 750 + Math.floor(rng() * 500);
+    return 850 + Math.floor(rng() * 500);
   },
 
   bot(state, p, rng) {
@@ -425,8 +477,8 @@ export default {
 
       const stepVal = s.pendingMoves[mIdx];
       const targetPc = s.pieces[p][pIdx];
-      const sim = simulateMove(targetPc.pos, targetPc.prev, stepVal);
-      if (!sim) return null;
+      const pathObj = getMovePath(targetPc.pos, targetPc.prev, stepVal);
+      if (!pathObj) return null;
 
       s.pendingMoves.splice(mIdx, 1);
       const originPos = targetPc.pos;
@@ -437,29 +489,42 @@ export default {
           : [targetPc];
 
       for (const pc of movingGroup) {
-        pc.pos = sim.pos;
-        pc.prev = sim.prev;
+        pc.pos = pathObj.dest;
+        pc.prev = pathObj.prev;
       }
 
-      if (sim.pos === GOAL) {
+      const capturedList = [];
+      let totalCaptured = 0;
+
+      if (pathObj.dest === GOAL) {
         s.log = `데구리 ${movingGroup.length}마리 완주 성공! 🎉`;
       } else {
-        let captured = 0;
         for (let opp = 0; opp < s.n; opp++) {
           if (opp === p) continue;
+          let oppHitCount = 0;
           for (const opPc of s.pieces[opp]) {
-            if (opPc.pos === sim.pos) {
+            if (opPc.pos === pathObj.dest) {
               opPc.pos = -1;
               opPc.prev = -1;
-              captured++;
+              oppHitCount++;
+              totalCaptured++;
             }
           }
+          if (oppHitCount > 0) {
+            capturedList.push({ player: opp, count: oppHitCount });
+          }
         }
-        if (captured > 0) {
+        if (totalCaptured > 0) {
           s.throwsLeft += 1;
-          s.log = `상대 말 ${captured}마리를 잡았다! 한 번 더 던지기! 🔥`;
+          s.log = `상대 말 ${totalCaptured}마리를 잡았다! 한 번 더 던지기! 🔥`;
+          s.lastCapture = {
+            by: p,
+            victims: capturedList.map((c) => c.player),
+            count: totalCaptured,
+            atStep: s.step,
+          };
         } else {
-          const totalOnSpot = s.pieces[p].filter((pc) => pc.pos === sim.pos).length;
+          const totalOnSpot = s.pieces[p].filter((pc) => pc.pos === pathObj.dest).length;
           if (totalOnSpot > movingGroup.length) {
             s.log = `데구리 ${totalOnSpot}마리 업기 성공! 🤝`;
           } else {
@@ -467,6 +532,15 @@ export default {
           }
         }
       }
+
+      s.lastMoveAnim = {
+        animId: s.step,
+        player: p,
+        count: movingGroup.length,
+        path: pathObj.nodes,
+        destPos: pathObj.dest,
+        captured: capturedList,
+      };
 
       if (!this.result(s)) {
         if (s.throwsLeft === 0) {
@@ -566,14 +640,11 @@ export default {
     turnBanner.append(turnLeft, turnGuidePill);
 
     const playersGrid = document.createElement('div');
-    css(playersGrid, {
-      display: 'grid',
-      gap: '5px',
-    });
+    css(playersGrid, { display: 'grid', gap: '5px' });
 
     topSection.append(turnBanner, playersGrid);
 
-    // 2. 중앙 크고 귀여운 윷판 + 출발 대기석
+    // 2. 중앙 크고 귀여운 윷판 + 대형 약올리기 팝업 + 출발 대기석
     const centerCard = document.createElement('div');
     css(centerCard, {
       flex: '1',
@@ -591,6 +662,27 @@ export default {
       overflow: 'hidden',
     });
 
+    // 대형 도발/약올리기 팝업 배너
+    const tauntBannerEl = document.createElement('div');
+    css(tauntBannerEl, {
+      position: 'absolute',
+      top: '10px',
+      left: '50%',
+      transform: 'translateX(-50%) scale(0.9)',
+      display: 'none',
+      alignItems: 'center',
+      gap: '7px',
+      background: '#ffffff',
+      border: '2.5px solid var(--ink)',
+      borderRadius: '999px',
+      padding: '5px 14px 5px 8px',
+      boxShadow: '0 4px 0 var(--ink)',
+      zIndex: '30',
+      maxWidth: '92%',
+      pointerEvents: 'none',
+      transition: 'transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1)',
+    });
+
     const boardSvgHost = document.createElement('div');
     css(boardSvgHost, {
       flex: '1',
@@ -601,7 +693,6 @@ export default {
       justifyContent: 'center',
     });
 
-    // 내 말 대기석 & 완주석 바
     const benchBar = document.createElement('div');
     css(benchBar, {
       width: '100%',
@@ -618,9 +709,9 @@ export default {
       flexShrink: '0',
     });
 
-    centerCard.append(boardSvgHost, benchBar);
+    centerCard.append(tauntBannerEl, boardSvgHost, benchBar);
 
-    // 3. 하단 윷 던지기 애니메이션 패널 + 이동 확정 버튼 + 이모티콘 바
+    // 3. 하단 윷 던지기 애니메이션 패널 + 이동 확정 + 약올리기/이모티콘 바
     const bottomPanel = document.createElement('div');
     css(bottomPanel, {
       background: 'var(--card)',
@@ -739,16 +830,41 @@ export default {
     rightControls.append(logBanner, moveChipsRow, actionBtnRow);
     yutAndBtns.append(yutBox, rightControls);
 
-    // 감정표현 이모티콘 퀵 바
-    const emoteBar = document.createElement('div');
-    css(emoteBar, {
+    // 약올리기 & 감정표현 이모티콘 퀵 바
+    const emoteWrap = document.createElement('div');
+    css(emoteWrap, {
       display: 'flex',
-      gap: '4px',
-      overflowX: 'auto',
+      alignItems: 'center',
+      gap: '5px',
       paddingTop: '2px',
     });
 
-    bottomPanel.append(yutAndBtns, emoteBar);
+    const tauntToggleBtn = document.createElement('button');
+    tauntToggleBtn.type = 'button';
+    css(tauntToggleBtn, {
+      flexShrink: '0',
+      padding: '4px 9px',
+      borderRadius: '999px',
+      border: '2px solid var(--ink)',
+      background: '#ffccd5',
+      fontSize: '11px',
+      fontWeight: '900',
+      color: 'var(--ink)',
+      cursor: 'pointer',
+    });
+    tauntToggleBtn.textContent = '😈 약올리기';
+
+    const emoteBar = document.createElement('div');
+    css(emoteBar, {
+      flex: '1',
+      minWidth: '0',
+      display: 'flex',
+      gap: '4px',
+      overflowX: 'auto',
+    });
+
+    emoteWrap.append(tauntToggleBtn, emoteBar);
+    bottomPanel.append(yutAndBtns, emoteWrap);
     wrap.append(topSection, centerCard, bottomPanel);
     ctx.board.appendChild(wrap);
 
@@ -756,41 +872,97 @@ export default {
     let selectedMoveIdx = 0;
     let selectedPieceIdx = -1;
     let lastAnimRollId = -1;
+    let lastPlayedMoveAnimId = -1;
+    let lastHandledCaptureStep = -1;
     let yutAnimTimer = 0;
+    let moveAnimRaf = 0;
+    let activeMoveAnim = null; // { data, startAt, hopDur, bounceDur, lastStepIdx, bounceSoundPlayed }
     let playerEmotes = {}; // p -> { text, at }
+    let tauntBannerTimer = 0;
     let emoteSweepTimer = 0;
+    let tauntMode = 'normal'; // 'normal' | 'mock' | 'rage'
 
-    function triggerEmote(p, text, broadcast = false) {
+    function showBigTauntBanner(p, text, kind = 'mock') {
+      clearTimeout(tauntBannerTimer);
+      const th = PLAYER_THEMES[p % PLAYER_THEMES.length];
+      const senderName = ctx.names[p] || `${p + 1}P`;
+      tauntBannerEl.style.background =
+        kind === 'rage' ? '#ffe4e6' : kind === 'mock' ? '#fef08a' : '#ffffff';
+      tauntBannerEl.innerHTML = `
+        ${renderDeguriTokenSvg(p, 1, 28)}
+        <div style="min-width:0;">
+          <div style="font-size:10px;font-weight:900;color:${th.badge};">${senderName}</div>
+          <div style="font-size:12.5px;font-weight:900;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${text}</div>
+        </div>
+      `;
+      tauntBannerEl.style.display = 'flex';
+      requestAnimationFrame(() => {
+        tauntBannerEl.style.transform = 'translateX(-50%) scale(1)';
+      });
+      tauntBannerTimer = setTimeout(() => {
+        tauntBannerEl.style.transform = 'translateX(-50%) scale(0.9)';
+        tauntBannerEl.style.display = 'none';
+      }, 2800);
+    }
+
+    function triggerEmote(p, text, broadcast = false, big = false, kind = 'normal') {
       if (p < 0) return;
       playerEmotes[p] = { text, at: performance.now() };
+      if (big) {
+        showBigTauntBanner(p, text, kind);
+      }
       if (broadcast && ctx.me >= 0) {
-        ctx.sound('tap');
-        ctx.peek({ emote: text });
+        ctx.sound(kind === 'mock' ? 'good' : 'tap');
+        ctx.peek({ emote: text, big, kind });
       }
       if (latestState) renderPlayersHeader(latestState);
     }
 
-    QUICK_EMOTES.forEach((em) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      css(btn, {
-        flexShrink: '0',
-        padding: '4px 8px',
-        borderRadius: '999px',
-        border: '1.5px solid var(--ink)',
-        background: 'var(--bg)',
-        fontSize: '11px',
-        fontWeight: '800',
-        color: 'var(--ink)',
-        cursor: 'pointer',
+    function renderEmoteButtons() {
+      emoteBar.innerHTML = '';
+      const list =
+        tauntMode === 'mock'
+          ? TAUNT_MOCK_EMOTES
+          : tauntMode === 'rage'
+          ? TAUNT_RAGE_EMOTES
+          : NORMAL_EMOTES;
+
+      tauntToggleBtn.style.background =
+        tauntMode === 'mock' ? '#ffd84d' : tauntMode === 'rage' ? '#ff9ebb' : '#e2e8f0';
+      tauntToggleBtn.textContent =
+        tauntMode === 'mock' ? '😈 약올리기 ON' : tauntMode === 'rage' ? '😤 발끈 모드' : '😈 약올리기';
+
+      list.forEach((em) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isTaunt = tauntMode !== 'normal';
+        css(btn, {
+          flexShrink: '0',
+          padding: '4px 9px',
+          borderRadius: '999px',
+          border: isTaunt ? '2px solid var(--ink)' : '1.5px solid var(--ink)',
+          background:
+            tauntMode === 'mock' ? '#fef9c3' : tauntMode === 'rage' ? '#ffe4e6' : 'var(--bg)',
+          fontSize: '11px',
+          fontWeight: '900',
+          color: 'var(--ink)',
+          cursor: 'pointer',
+        });
+        btn.textContent = em;
+        btn.onclick = () => {
+          if (ctx.me < 0) return;
+          triggerEmote(ctx.me, em, true, isTaunt, tauntMode);
+        };
+        emoteBar.appendChild(btn);
       });
-      btn.textContent = em;
-      btn.onclick = () => {
-        if (ctx.me < 0) return;
-        triggerEmote(ctx.me, em, true);
-      };
-      emoteBar.appendChild(btn);
-    });
+    }
+
+    tauntToggleBtn.onclick = () => {
+      ctx.sound('tap');
+      tauntMode = tauntMode === 'normal' ? 'mock' : tauntMode === 'mock' ? 'rage' : 'normal';
+      renderEmoteButtons();
+    };
+    renderEmoteButtons();
 
     emoteSweepTimer = setInterval(() => {
       const now = performance.now();
@@ -828,6 +1000,55 @@ export default {
         }
       };
       stepAnim();
+    }
+
+    function startMoveAnimation(animData) {
+      cancelAnimationFrame(moveAnimRaf);
+      const hops = Math.max(1, animData.path.length - 1);
+      const hopDur = hops * 215;
+      const bounceDur = animData.captured && animData.captured.length > 0 ? 680 : animData.destPos === GOAL ? 450 : 0;
+
+      activeMoveAnim = {
+        data: animData,
+        startAt: performance.now(),
+        hopDur,
+        bounceDur,
+        lastStepIdx: -1,
+        bounceSoundPlayed: false,
+      };
+
+      const tickMove = () => {
+        if (!activeMoveAnim || !latestState) return;
+        const now = performance.now();
+        const elapsed = now - activeMoveAnim.startAt;
+        const totalDur = activeMoveAnim.hopDur + activeMoveAnim.bounceDur;
+
+        if (elapsed < activeMoveAnim.hopDur) {
+          const stepIdx = Math.floor(elapsed / 215);
+          if (stepIdx > activeMoveAnim.lastStepIdx) {
+            activeMoveAnim.lastStepIdx = stepIdx;
+            ctx.sound('step');
+          }
+        } else if (!activeMoveAnim.bounceSoundPlayed) {
+          activeMoveAnim.bounceSoundPlayed = true;
+          if (activeMoveAnim.data.captured && activeMoveAnim.data.captured.length > 0) {
+            ctx.sound('bad');
+          } else if (activeMoveAnim.data.destPos === GOAL) {
+            ctx.sound('good');
+          }
+        }
+
+        renderBoardSvg(latestState);
+
+        if (elapsed < totalDur) {
+          moveAnimRaf = requestAnimationFrame(tickMove);
+        } else {
+          activeMoveAnim = null;
+          renderBoardSvg(latestState);
+        }
+      };
+
+      moveAnimRaf = requestAnimationFrame(tickMove);
     }
 
     function renderPlayersHeader(state) {
@@ -999,9 +1220,8 @@ export default {
           ? state.pendingMoves[Math.min(selectedMoveIdx, state.pendingMoves.length - 1)]
           : null;
 
-      // 내 이동 가능한 말 목록
       const movablePieces = new Set();
-      if (isMyTurn && activeMoveVal !== null) {
+      if (isMyTurn && activeMoveVal !== null && !activeMoveAnim) {
         state.pieces[ctx.me].forEach((pc, pIdx) => {
           if (simulateMove(pc.pos, pc.prev, activeMoveVal)) {
             movablePieces.add(pIdx);
@@ -1009,7 +1229,6 @@ export default {
         });
       }
 
-      // 선택된 말의 이동 경로 & 목적지 미리보기 계산
       let selectedPath = null;
       let previewBadgeText = '';
       if (isMyTurn && activeMoveVal !== null && selectedPieceIdx >= 0 && movablePieces.has(selectedPieceIdx)) {
@@ -1052,7 +1271,7 @@ export default {
         );
       }
 
-      // 진행 방향 안내 화살표 (외곽 반시계 방향)
+      // 진행 방향 안내 화살표
       svgParts.push(`<text x="334" y="184" font-size="12" font-weight="900" fill="#bc6c25">▲</text>`);
       svgParts.push(`<text x="176" y="26" font-size="12" font-weight="900" fill="#bc6c25">◀</text>`);
       svgParts.push(`<text x="18" y="184" font-size="12" font-weight="900" fill="#bc6c25">▼</text>`);
@@ -1066,14 +1285,12 @@ export default {
         );
       }
 
-      // 29개 윷판 칸 렌더링
       const destNodeId = selectedPath ? (selectedPath.dest === GOAL ? 0 : selectedPath.dest) : -1;
 
       for (const nd of BOARD_NODES) {
         const r = nd.corner ? 21 : 14.5;
         const isDest = nd.id === destNodeId;
-        const fill =
-          nd.id === 0 ? '#ffd166' : nd.shortcut ? '#ffccd5' : '#ffffff';
+        const fill = nd.id === 0 ? '#ffd166' : nd.shortcut ? '#ffccd5' : '#ffffff';
 
         if (isDest) {
           svgParts.push(
@@ -1092,60 +1309,134 @@ export default {
         }
       }
 
-      // 판 위 데구리 말 렌더링
+      // 애니메이션 상태 계산
+      const anim = activeMoveAnim;
+      const animElapsed = anim ? performance.now() - anim.startAt : 0;
+      const isHoppingPhase = anim && animElapsed < anim.hopDur;
+      const isBouncePhase = anim && animElapsed >= anim.hopDur;
+
+      // 판 위 정지 상태 데구리 말 렌더링
       for (let nodeId = 1; nodeId <= 28; nodeId++) {
         const nd = BOARD_NODES[nodeId];
         const occupants = [];
+
         for (let p = 0; p < state.n; p++) {
           const pIndices = [];
           state.pieces[p].forEach((pc, idx) => {
             if (pc.pos === nodeId) pIndices.push(idx);
           });
-          if (pIndices.length > 0) {
-            occupants.push({ player: p, indices: pIndices, count: pIndices.length, repIdx: pIndices[0] });
+          let count = pIndices.length;
+
+          // 현재 통통 튀며 이동 중인 그룹은 도착 전까지 목적지 칸에서 제외
+          if (anim && anim.player === p && anim.destPos === nodeId && isHoppingPhase) {
+            count = Math.max(0, count - anim.count);
+          }
+
+          if (count > 0) {
+            occupants.push({ player: p, indices: pIndices, count, repIdx: pIndices[0] });
+          }
+        }
+
+        // 아직 밟히기 전(홉 이동 중)인 피격 대상 말은 원래 자리에서 대기 표시
+        if (isHoppingPhase && anim.destPos === nodeId && anim.captured && anim.captured.length > 0) {
+          for (const cap of anim.captured) {
+            occupants.push({ player: cap.player, indices: [], count: cap.count, repIdx: -1 });
           }
         }
 
         occupants.forEach((occ, k) => {
           const offsetX = occupants.length > 1 ? (k === 0 ? -9 : 9) : 0;
-          const canSelectPiece = isMyTurn && occ.player === ctx.me && movablePieces.has(occ.repIdx);
+          const canSelectPiece =
+            !anim && isMyTurn && occ.player === ctx.me && occ.repIdx >= 0 && movablePieces.has(occ.repIdx);
           const isSelectedPiece =
-            isMyTurn && occ.player === ctx.me && selectedPieceIdx >= 0 && occ.indices.includes(selectedPieceIdx);
+            !anim &&
+            isMyTurn &&
+            occ.player === ctx.me &&
+            selectedPieceIdx >= 0 &&
+            occ.indices.includes(selectedPieceIdx);
           const isTargetNode = nodeId === destNodeId;
-          const th = PLAYER_THEMES[occ.player % PLAYER_THEMES.length];
           const px = nd.x + offsetX;
           const py = nd.y - 3;
 
+          const innerSvg = renderBoardPieceGroupSvg(occ.player, occ.count, px, py, {
+            isSelected: isSelectedPiece,
+            canSelect: canSelectPiece,
+          });
           svgParts.push(
-            `<g data-piece-player="${occ.player}" data-piece-idx="${occ.repIdx}" data-node="${nodeId}" style="cursor:${canSelectPiece || isTargetNode ? 'pointer' : 'default'};">
-              ${
-                isSelectedPiece
-                  ? `<circle cx="${px}" cy="${py}" r="19" fill="none" stroke="#ef4444" stroke-width="3" stroke-dasharray="4 2"/>`
-                  : canSelectPiece
-                  ? `<circle cx="${px}" cy="${py}" r="17.5" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="3 2"/>`
-                  : ''
-              }
-              <circle cx="${px - 7}" cy="${py - 11}" r="3.8" fill="${th.ear}" stroke="#2b2d42" stroke-width="1.6"/>
-              <circle cx="${px + 7}" cy="${py - 11}" r="3.8" fill="${th.ear}" stroke="#2b2d42" stroke-width="1.6"/>
-              <rect x="${px - 13}" y="${py - 11}" width="26" height="24" rx="8.5" fill="${th.body}" stroke="#2b2d42" stroke-width="2.2"/>
-              <circle cx="${px - 4.2}" cy="${py - 1}" r="1.9" fill="#2b2d42"/>
-              <circle cx="${px + 4.2}" cy="${py - 1}" r="1.9" fill="#2b2d42"/>
-              <ellipse cx="${px - 7}" cy="${py + 3.2}" rx="2.3" ry="1.3" fill="${th.cheek}" opacity="0.88"/>
-              <ellipse cx="${px + 7}" cy="${py + 3.2}" rx="2.3" ry="1.3" fill="${th.cheek}" opacity="0.88"/>
-              <path d="M${px - 2.8},${py + 4} Q${px},${py + 7.2} ${px + 2.8},${py + 4}" fill="none" stroke="#2b2d42" stroke-width="1.8" stroke-linecap="round"/>
-              ${
-                occ.count > 1
-                  ? `<circle cx="${px + 12}" cy="${py - 11}" r="8" fill="${th.badge}" stroke="#2b2d42" stroke-width="1.6"/>
-                     <text x="${px + 12}" y="${py - 7.8}" text-anchor="middle" font-size="9.5" font-weight="900" fill="#fff">×${occ.count}</text>`
-                  : ''
-              }
-            </g>`
+            `<g data-piece-player="${occ.player}" data-piece-idx="${occ.repIdx}" data-node="${nodeId}" style="cursor:${canSelectPiece || isTargetNode ? 'pointer' : 'default'};">${innerSvg}</g>`
           );
         });
       }
 
+      // 1) 한 칸씩 통통 뛰는 이동 중인 말 렌더링
+      if (isHoppingPhase && anim.data.path.length >= 2) {
+        const segIdx = Math.min(anim.data.path.length - 2, Math.floor(animElapsed / 215));
+        const segT = Math.min(1, (animElapsed - segIdx * 215) / 215);
+        const nA = BOARD_NODES[anim.data.path[segIdx]];
+        const nB = BOARD_NODES[anim.data.path[segIdx + 1]];
+        const hopHeight = Math.sin(segT * Math.PI) * 28;
+        const curX = nA.x + (nB.x - nA.x) * segT;
+        const curY = nA.y + (nB.y - nA.y) * segT - 3 - hopHeight;
+        const stretch = 1 + Math.sin(segT * Math.PI) * 0.16;
+
+        // 바닥 그림자
+        svgParts.push(
+          `<ellipse cx="${curX}" cy="${nA.y + (nB.y - nA.y) * segT + 10}" rx="${11 - hopHeight * 0.16}" ry="4" fill="rgba(0,0,0,0.2)"/>`
+        );
+        svgParts.push(
+          renderBoardPieceGroupSvg(anim.data.player, anim.data.count, curX, curY, {
+            scaleX: 2 - stretch,
+            scaleY: stretch,
+          })
+        );
+      }
+
+      // 2) 상대 말 잡기 충돌 & 튕겨 나가는 연출 렌더링
+      if (isBouncePhase && anim.data.destPos >= 1) {
+        const destNd = BOARD_NODES[anim.data.destPos];
+        const bT = Math.min(1, (animElapsed - anim.hopDur) / anim.bounceDur);
+
+        if (anim.data.captured && anim.data.captured.length > 0) {
+          // 충격 폭발 별 & "퍽!!" 텍스트
+          if (bT < 0.65) {
+            const boomScale = 0.7 + bT * 0.9;
+            svgParts.push(
+              `<g transform="translate(${destNd.x} ${destNd.y - 14}) scale(${boomScale})" opacity="${1 - bT}">
+                <circle cx="0" cy="0" r="22" fill="#ffd84d" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="5 3"/>
+                <text x="0" y="5" text-anchor="middle" font-size="13" font-weight="900" fill="#dc2626">💥 퍽!!</text>
+              </g>`
+            );
+          }
+
+          // 잡힌 상대 말(들)이 포물선으로 빙글빙글 회전하며 화면 밖으로 날아감
+          anim.data.captured.forEach((cap, idx) => {
+            const dirX = destNd.x > 180 ? -1 : 1;
+            const spread = idx === 0 ? 1 : 0.7;
+            const flyX = destNd.x + dirX * bT * 175 * spread;
+            const flyY = destNd.y - Math.sin(bT * Math.PI * 0.85) * 125 + bT * bT * 95;
+            const spin = dirX * bT * 720;
+            const alpha = Math.max(0, 1 - Math.max(0, (bT - 0.55) / 0.45));
+
+            svgParts.push(
+              renderBoardPieceGroupSvg(cap.player, cap.count, flyX, flyY, {
+                rot: spin,
+                opacity: alpha,
+                shocked: true,
+              })
+            );
+          });
+        } else if (anim.data.destPos === GOAL) {
+          // 완주 축하 이펙트
+          svgParts.push(
+            `<g transform="translate(${destNd.x} ${destNd.y - 26 - bT * 16})" opacity="${1 - bT}">
+              <text x="0" y="0" text-anchor="middle" font-size="15" font-weight="900" fill="#059669">🎉 완주!</text>
+            </g>`
+          );
+        }
+      }
+
       // 도착 칸 플로팅 미리보기 말풍선 배지
-      if (destNodeId >= 0 && previewBadgeText) {
+      if (!anim && destNodeId >= 0 && previewBadgeText) {
         const dnd = BOARD_NODES[destNodeId];
         const bx = Math.max(48, Math.min(312, dnd.x));
         const by = dnd.y < 70 ? dnd.y + 34 : dnd.y - 28;
@@ -1159,10 +1450,7 @@ export default {
 
       boardSvgHost.innerHTML = `<svg viewBox="0 0 360 360" style="width:100%;height:100%;max-width:340px;max-height:340px;display:block;">${svgParts.join('')}</svg>`;
 
-      // 클릭 이벤트 연결:
-      // 1) 반짝이는 도착 칸을 누르면 즉시 이동 확정!
-      // 2) 내 말을 누르면 해당 말을 선택(미리보기 갱신)하거나, 이미 선택된 말을 한 번 더 누르면 이동 확정!
-      if (isMyTurn && activeMoveVal !== null) {
+      if (!anim && isMyTurn && activeMoveVal !== null) {
         const mIdx = Math.min(selectedMoveIdx, state.pendingMoves.length - 1);
 
         boardSvgHost.querySelectorAll('[data-node]').forEach((el) => {
@@ -1184,7 +1472,6 @@ export default {
           const nid = Number(el.getAttribute('data-node'));
           el.addEventListener('click', (e) => {
             e.stopPropagation();
-            // 상대 말 칸이 내 도착 칸일 경우 잡기 실행
             if (nid === destNodeId && selectedPieceIdx >= 0 && pl !== ctx.me) {
               const chosen = selectedPieceIdx;
               selectedPieceIdx = -1;
@@ -1192,7 +1479,7 @@ export default {
               ctx.send({ t: 'move', moveIdx: mIdx, pieceIdx: chosen });
               return;
             }
-            if (pl === ctx.me && movablePieces.has(pIdx)) {
+            if (pl === ctx.me && pIdx >= 0 && movablePieces.has(pIdx)) {
               ctx.sound('tap');
               selectedPieceIdx = selectedPieceIdx === pIdx ? -1 : pIdx;
               drawAll(state);
@@ -1208,7 +1495,6 @@ export default {
 
       if (selectedMoveIdx >= state.pendingMoves.length) selectedMoveIdx = 0;
 
-      // 내 차례에 유효하지 않은 말 선택 초기화 & 이동 가능한 말이 1종류뿐일 때 자동 선택 미리보기
       if (isMyTurn && state.pendingMoves.length > 0) {
         const activeVal = state.pendingMoves[selectedMoveIdx];
         const validIndices = [];
@@ -1225,19 +1511,48 @@ export default {
         selectedPieceIdx = -1;
       }
 
+      // 말 이동 애니메이션 트리거
+      if (state.lastMoveAnim && state.lastMoveAnim.animId !== lastPlayedMoveAnimId) {
+        lastPlayedMoveAnimId = state.lastMoveAnim.animId;
+        startMoveAnimation(state.lastMoveAnim);
+      }
+
+      // 잡기 발생 시 약올리기/발끈 모드 자동 전환 + 봇 반응 도발
+      if (state.lastCapture && state.lastCapture.atStep !== lastHandledCaptureStep) {
+        lastHandledCaptureStep = state.lastCapture.atStep;
+        const cap = state.lastCapture;
+        if (ctx.me >= 0) {
+          if (cap.by === ctx.me) {
+            tauntMode = 'mock';
+            renderEmoteButtons();
+          } else if (cap.victims.includes(ctx.me)) {
+            tauntMode = 'rage';
+            renderEmoteButtons();
+          }
+        }
+        // AI 봇이 잡았거나 잡혔을 때 0.7초 뒤 자동 약올리기/발끈 말풍선
+        if (cap.by !== ctx.me) {
+          const mockLine = TAUNT_MOCK_EMOTES[cap.atStep % TAUNT_MOCK_EMOTES.length];
+          ctx.later(700, () => triggerEmote(cap.by, mockLine, false, true, 'mock'));
+        } else if (cap.victims.length > 0 && cap.victims[0] !== ctx.me) {
+          const victim = cap.victims[0];
+          const rageLine = TAUNT_RAGE_EMOTES[cap.atStep % TAUNT_RAGE_EMOTES.length];
+          ctx.later(750, () => triggerEmote(victim, rageLine, false, true, 'rage'));
+        }
+      }
+
       renderPlayersHeader(state);
       renderBenchBar(state);
       logBanner.textContent = state.log || '';
 
-      // 윷가락 애니메이션 또는 현재 상태 표시
+      // 윷가락 애니메이션
       if (state.lastRoll && state.lastRoll.rollId !== lastAnimRollId) {
         lastAnimRollId = state.lastRoll.rollId;
         playYutTumbleAnimation(state.lastRoll.sticks, state.lastRoll);
-        // 윷/모가 나왔을 때 AI 봇 반응 말풍선
         if (state.n >= 2 && (state.lastRoll.val === 4 || state.lastRoll.val === 5)) {
           const opp = (state.lastRoll.by + 1) % state.n;
           if (opp !== ctx.me) {
-            ctx.later(450, () => triggerEmote(opp, '헐 윷·모야?! 😱', false));
+            ctx.later(450, () => triggerEmote(opp, '헐 윷·모야?! 😱', false, false, 'normal'));
           }
         }
       } else if (!yutAnimTimer) {
@@ -1292,7 +1607,7 @@ export default {
         ctx.send({ t: 'throw' });
       };
 
-      // 하단 버튼 2: 선택한 말 이동 확정 (미선택 시 첫 대기 말 선택 도우미)
+      // 하단 버튼 2: 선택한 말 이동 확정
       const activeVal = state.pendingMoves[selectedMoveIdx];
       const hasMoves = isMyTurn && state.pendingMoves.length > 0;
       const canConfirm = hasMoves && selectedPieceIdx >= 0;
@@ -1337,11 +1652,13 @@ export default {
       },
       peek(p, data) {
         if (!data || typeof data.emote !== 'string') return;
-        triggerEmote(p, data.emote, false);
+        triggerEmote(p, data.emote, false, Boolean(data.big), data.kind || 'normal');
       },
       dispose() {
         clearTimeout(yutAnimTimer);
+        clearTimeout(tauntBannerTimer);
         clearInterval(emoteSweepTimer);
+        cancelAnimationFrame(moveAnimRaf);
       },
     };
   },
