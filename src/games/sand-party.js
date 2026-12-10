@@ -31,18 +31,17 @@ function shuffle(arr, rng) {
 // 3D 아이소메트릭 입체 데구리 블록 SVG (공간지각 보기용)
 function renderIsoDeguriBlocksSvg(grid) {
   const ox = 65;
-  const oy = 38;
+  const oy = 42;
   const tw = 17;
   const th = 9.5;
-  const bh = 13;
+  const bh = 12;
   const palettes = [
     { top: '#fff9eb', left: '#f5e6c4', right: '#e2cfa3', cheek: '#ff9ebb' },
     { top: '#ffe680', left: '#ffd23f', right: '#ebb417', cheek: '#ff85a1' },
     { top: '#ffb3c6', left: '#ff8fab', right: '#e66c8a', cheek: '#ffe066' },
   ];
 
-  let parts = [];
-  // 바닥 그림자 판
+  const parts = [];
   const bTop = `${ox},${oy + th * 0.2}`;
   const bRight = `${ox + 3 * tw},${oy + 3 * th + th * 0.2}`;
   const bBot = `${ox},${oy + 6 * th + th * 0.2}`;
@@ -64,7 +63,6 @@ function renderIsoDeguriBlocksSvg(grid) {
         parts.push(`<polygon points="${pRight}" fill="${pal.right}" stroke="#2b2d42" stroke-width="1.2" stroke-linejoin="round"/>`);
         parts.push(`<polygon points="${pTop}" fill="${pal.top}" stroke="#2b2d42" stroke-width="1.2" stroke-linejoin="round"/>`);
 
-        // 윗면 주사위 눈 (1~3)
         if (z === 0) {
           parts.push(`<circle cx="${cx}" cy="${cy}" r="1.7" fill="#ff595e"/>`);
         } else if (z === 1) {
@@ -76,7 +74,6 @@ function renderIsoDeguriBlocksSvg(grid) {
           parts.push(`<circle cx="${cx + 5}" cy="${cy + 2}" r="1.3" fill="#2b2d42"/>`);
         }
 
-        // 앞왼쪽 면 데구리 귀여운 표정
         const fx = cx - tw * 0.5;
         const fy = cy + th * 0.5 + bh * 0.54;
         parts.push(`<circle cx="${fx - 3.6}" cy="${fy - 1.2}" r="1.25" fill="#2b2d42"/>`);
@@ -87,7 +84,11 @@ function renderIsoDeguriBlocksSvg(grid) {
       }
     }
   }
-  return `<svg viewBox="0 0 130 116" width="112" height="96" style="display:block;">${parts.join('')}</svg>`;
+
+  parts.push(`<text x="18" y="102" font-size="10" font-weight="900" fill="#e0623a">앞 ↗</text>`);
+  parts.push(`<text x="90" y="102" font-size="10" font-weight="900" fill="#3a86ff">↖ 옆</text>`);
+
+  return `<svg viewBox="0 0 130 110" width="116" height="96" style="display:block;">${parts.join('')}</svg>`;
 }
 
 // 수중 데구리 캐릭터 SVG (수경 + 주황 발 + 6종 머리 장식)
@@ -96,26 +97,20 @@ function renderSwimDeguriSvg(accIdx) {
   const body = bodyColors[accIdx % bodyColors.length];
   let accSvg = '';
   if (accIdx === 0) {
-    // 빨간 리본
     accSvg = `<polygon points="28,12 18,6 20,16" fill="#ff595e" stroke="#2b2d42" stroke-width="1.6"/>
               <polygon points="36,12 46,6 44,16" fill="#ff595e" stroke="#2b2d42" stroke-width="1.6"/>
               <circle cx="32" cy="12" r="3.5" fill="#ffca3a" stroke="#2b2d42" stroke-width="1.5"/>`;
   } else if (accIdx === 1) {
-    // 초록 새싹
     accSvg = `<path d="M32,14 Q32,6 26,4" fill="none" stroke="#2b2d42" stroke-width="2" stroke-linecap="round"/>
               <ellipse cx="23" cy="6" rx="5.5" ry="3" transform="rotate(-22 23 6)" fill="#52b788" stroke="#2b2d42" stroke-width="1.5"/>
               <ellipse cx="38" cy="7" rx="5.5" ry="3" transform="rotate(22 38 7)" fill="#74c69d" stroke="#2b2d42" stroke-width="1.5"/>`;
   } else if (accIdx === 2) {
-    // 황금 왕관
     accSvg = `<polygon points="20,14 22,5 28,10 32,4 36,10 42,5 44,14" fill="#ffd166" stroke="#2b2d42" stroke-width="1.6" stroke-linejoin="round"/>`;
   } else if (accIdx === 3) {
-    // 별핀
     accSvg = `<polygon points="43,7 45,11 49,11 46,14 47,18 43,15 39,18 40,14 37,11 41,11" fill="#ffca3a" stroke="#2b2d42" stroke-width="1.4"/>`;
   } else if (accIdx === 4) {
-    // 핑크 하트
     accSvg = `<path d="M32,14 C27,8 20,10 23,15 C26,18 32,20 32,20 C32,20 38,18 41,15 C44,10 37,8 32,14 Z" transform="translate(0,-6)" fill="#ff7096" stroke="#2b2d42" stroke-width="1.5"/>`;
   } else {
-    // 민트 헤드폰
     accSvg = `<path d="M13,30 C13,13 51,13 51,30" fill="none" stroke="#3a86ff" stroke-width="3.5" stroke-linecap="round"/>
               <rect x="9" y="25" width="6" height="12" rx="3" fill="#4cc9f0" stroke="#2b2d42" stroke-width="1.6"/>
               <rect x="49" y="25" width="6" height="12" rx="3" fill="#4cc9f0" stroke="#2b2d42" stroke-width="1.6"/>`;
@@ -878,7 +873,7 @@ export default {
         return;
       }
 
-      // 2. 불타는 아파트 옥상 구조작전 (픽셀 데구리 망치 + 노란 조준선 + 경계 0.5초 스턴)
+      // 2. 불타는 아파트 옥상 구조작전
       if (data.type === 'apt-rescue') {
         let floors = Array.from({ length: data.floors }, (_, i) => data.floors - i);
         const totalFloors = data.floors;
@@ -1089,7 +1084,7 @@ export default {
         return;
       }
 
-      // 3. 모자 속 데구리 찾기 (Lv.7+ · 번호 제거 · 마술사 실크햇 SVG 가로 포물선 스왑)
+      // 3. 모자 속 데구리 찾기 (Lv.7+ · 번호 제거 · 마술사 실크햇 SVG)
       if (data.type === 'hat') {
         const info = document.createElement('div');
         css(info, { fontSize: '12px', fontWeight: '800', color: 'var(--ink)', marginBottom: '12px' });
@@ -1250,7 +1245,7 @@ export default {
         return;
       }
 
-      // 4. 어항 속 앞줄 데구리 찾기 (수경 + 주황 발 + 머리 장식 착용 수중 데구리 SVG)
+      // 4. 어항 속 앞줄 데구리 찾기
       if (data.type === 'fish') {
         const tank = document.createElement('div');
         css(tank, {
@@ -1328,11 +1323,11 @@ export default {
         return;
       }
 
-      // 5. 공간지각 입체 모양 맞추기 (상단 나무 블록 투영도 + 하단 3D 입체 데구리 블록 SVG)
+      // 5. 공간지각 입체 모양 맞추기 (나무 블록 투영도 + 3D 입체 데구리 블록 SVG)
       if (data.type === 'spatial') {
         const topView = data.target.map((row) => row.map((v) => v));
         const frontView = [0, 1, 2].map((c) => Math.max(data.target[0][c], data.target[1][c], data.target[2][c]));
-        const sideView = [0, 1, 2].map((r) => Math.max(data.target[r][0], data.target[r][1], data.target[r][2]));
+        const sideView = [2, 1, 0].map((r) => Math.max(data.target[r][0], data.target[r][1], data.target[r][2]));
 
         const viewsRow = document.createElement('div');
         css(viewsRow, { display: 'flex', gap: '10px', marginBottom: '10px', alignItems: 'flex-end' });
@@ -1677,7 +1672,7 @@ export default {
         return;
       }
 
-      // 9. 데구리 청기백기 (깃발 든 데구리 SVG 실시간 반영)
+      // 9. 데구리 청기백기
       if (data.type === 'flag') {
         let stepIdx = 0;
         let orangeUp = false;
