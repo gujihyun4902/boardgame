@@ -310,6 +310,11 @@ async function boot() {
   $('againBtn').onclick = () => run && startGame(run.game);
   $('rulesBtn').onclick = showRules;
   document.addEventListener('pointerdown', () => sound.unlock(), { once: true });
+  // 모바일 확대 막기: iOS 사파리는 user-scalable=no를 무시해서 두 손가락 확대(gesture)를 직접 막아요.
+  // 두 번 톡 확대는 CSS touch-action: manipulation으로 막아요(연타는 그대로 돼요. touchend를 막으면 연타가 씹혀요)
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
   window.addEventListener('unhandledrejection', (e) => { if (run) { console.error(e.reason); toast('게임에 오류가 났어요'); } });
 
   // ?game=./파일.js 를 붙이면 목록에 없는 게임도 열 수 있어요 (만드는 중인 게임 확인용)

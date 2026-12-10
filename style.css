@@ -9,6 +9,9 @@
 }
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
+/* 모바일에서 연타(두 번 톡)·두 손가락으로 확대되지 않게 해요 */
+*{touch-action:manipulation}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{font:13px/1.45 var(--font);color:var(--ink);background-color:var(--bg);overflow:hidden;
   background-image:linear-gradient(90deg,var(--check) 50%,transparent 50%),linear-gradient(var(--check) 50%,transparent 50%);
   background-size:32px 32px;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
