@@ -1,15 +1,18 @@
 // 두근두근 미니파티: 방장이 난이도와 라운드 수를 정하고 13종의 데구리 미니게임으로 경쟁하는 2~4인 실시간 게임
 const ROUND_LIMIT_MS = 18000;
+const GUIDE_DURATION_MS = 15000;
 const RANK_POINTS = [100, 70, 45, 25];
 const ALLOWED_LVS = [1, 3, 5, 7];
 const ALLOWED_ROUNDS = [3, 5, 7, 10, 13];
 
 const DIFFICULTY_OPTIONS = [
-  { lv: 1, label: '쉬움', sub: 'Lv.1부터 시작' },
-  { lv: 3, label: '보통', sub: 'Lv.3부터 시작' },
-  { lv: 5, label: '어려움', sub: 'Lv.5부터 시작' },
-  { lv: 7, label: '매운맛', sub: '최고 난이도 Lv.7' },
+  { lv: 1, label: '쉬움', sub: 'Lv.1 시작' },
+  { lv: 3, label: '보통', sub: 'Lv.3 시작' },
+  { lv: 5, label: '어려움', sub: 'Lv.5 시작' },
+  { lv: 7, label: '매운맛', sub: '최고 Lv.7' },
 ];
+
+const RIVAL_COLORS = ['#ffd84d', '#ff9ebb', '#72efdd', '#90dbf4'];
 
 const GAME_META = [
   {
@@ -171,10 +174,10 @@ function renderIsoDeguriBlocksSvg(grid) {
   parts.push(`<text x="18" y="102" font-size="10" font-weight="900" fill="#e0623a">앞 ↗</text>`);
   parts.push(`<text x="90" y="102" font-size="10" font-weight="900" fill="#3a86ff">↖ 옆</text>`);
 
-  return `<svg viewBox="0 0 130 110" width="116" height="96" style="display:block;">${parts.join('')}</svg>`;
+  return `<svg viewBox="0 0 130 110" width="112" height="90" style="display:block;">${parts.join('')}</svg>`;
 }
 
-// 수중 데구리 캐릭터 SVG (수경 + 주황 발 + 6종 머리 장식)
+// 수중 데구리 캐릭터 SVG
 function renderSwimDeguriSvg(accIdx) {
   const bodyColors = ['#fff9eb', '#ffe680', '#ffd6e0', '#d8f3dc', '#e0fbfc', '#f3d5ff'];
   const body = bodyColors[accIdx % bodyColors.length];
@@ -199,7 +202,7 @@ function renderSwimDeguriSvg(accIdx) {
               <rect x="49" y="25" width="6" height="12" rx="3" fill="#4cc9f0" stroke="#2b2d42" stroke-width="1.6"/>`;
   }
 
-  return `<svg viewBox="0 0 64 64" width="58" height="58" style="display:block;overflow:visible;">
+  return `<svg viewBox="0 0 64 64" width="54" height="54" style="display:block;overflow:visible;">
     <ellipse cx="24" cy="54" rx="6" ry="3.5" fill="#ff924c" stroke="#2b2d42" stroke-width="1.8"/>
     <ellipse cx="40" cy="54" rx="6" ry="3.5" fill="#ff924c" stroke="#2b2d42" stroke-width="1.8"/>
     <rect x="14" y="13" width="36" height="39" rx="11" fill="${body}" stroke="#2b2d42" stroke-width="2.2"/>
@@ -218,7 +221,7 @@ function renderSwimDeguriSvg(accIdx) {
 
 // 마술사 모자 SVG
 function renderMagicHatSvg() {
-  return `<svg viewBox="0 0 64 58" width="54" height="50" style="display:block;">
+  return `<svg viewBox="0 0 64 58" width="52" height="48" style="display:block;">
     <path d="M16,42 L19,12 C19,8 45,8 45,12 L48,42 Z" fill="#3d405b" stroke="#2b2d42" stroke-width="2.2" stroke-linejoin="round"/>
     <polygon points="17.5,33 46.5,33 47.5,41 16.5,41" fill="#ff7a59" stroke="#2b2d42" stroke-width="1.8"/>
     <polygon points="32,16 33.8,20.5 38.5,20.8 34.8,23.8 36,28.4 32,25.8 28,28.4 29.2,23.8 25.5,20.8 30.2,20.5" fill="#ffd166" stroke="#2b2d42" stroke-width="1.2"/>
@@ -229,12 +232,218 @@ function renderMagicHatSvg() {
 
 // 간식 먹이통 SVG
 function renderFoodBowlSvg(num, color) {
-  return `<svg viewBox="0 0 64 52" width="56" height="46" style="display:block;">
+  return `<svg viewBox="0 0 64 52" width="52" height="44" style="display:block;">
     <ellipse cx="32" cy="18" rx="18" ry="5" fill="#d4a373" stroke="#2b2d42" stroke-width="1.8"/>
     <circle cx="26" cy="17" r="3" fill="#bc6c25"/><circle cx="32" cy="16" r="3.2" fill="#dda15e"/><circle cx="38" cy="17" r="3" fill="#bc6c25"/>
     <path d="M11,18 L53,18 L58,42 C58,46 6,46 6,42 Z" fill="${color}" stroke="#2b2d42" stroke-width="2.2" stroke-linejoin="round"/>
     <circle cx="32" cy="31" r="10" fill="#ffffff" stroke="#2b2d42" stroke-width="1.6"/>
     <text x="32" y="35.5" text-anchor="middle" font-size="13" font-weight="900" fill="#2b2d42">${num}</text>
+  </svg>`;
+}
+
+// 경쟁자 라이브 모니터용 미니 화면 SVG 렌더러
+function renderRivalMiniViewport(data, pct, snap, doneInfo) {
+  if (doneInfo) {
+    if (doneInfo.ok) {
+      return `<svg viewBox="0 0 120 62" style="width:100%;height:100%;display:block;background:#d1fae5;">
+        <circle cx="60" cy="24" r="13" fill="#ffd166" stroke="#2b2d42" stroke-width="2"/>
+        <text x="60" y="29" text-anchor="middle" font-size="14" font-weight="900" fill="#2b2d42">★</text>
+        <text x="60" y="51" text-anchor="middle" font-size="11" font-weight="900" fill="#065f46">${doneInfo.rank}등 (${(doneInfo.ms / 1000).toFixed(1)}s)</text>
+      </svg>`;
+    }
+    return `<svg viewBox="0 0 120 62" style="width:100%;height:100%;display:block;background:#ffe4e6;">
+      <text x="60" y="29" text-anchor="middle" font-size="16">💀</text>
+      <text x="60" y="50" text-anchor="middle" font-size="11" font-weight="900" fill="#9f1239">시간 초과</text>
+    </svg>`;
+  }
+
+  const s = snap || {};
+  const t = data.type;
+
+  if (t === 'feed') {
+    const mood = s.mood === 'happy' ? '😍' : s.mood === 'sad' ? '😖' : pct >= 50 ? '🤔' : '😋';
+    const cols = ['#ff8fab', '#ffd166', '#6fd6b3', '#6f9bff', '#c77dff', '#ff9e6d'];
+    const bowls = cols
+      .map((c, i) => {
+        const ang = (Math.PI * 2 * i) / 6 - Math.PI / 2;
+        const cx = 60 + Math.cos(ang) * 34;
+        const cy = 31 + Math.sin(ang) * 20;
+        return `<circle cx="${cx}" cy="${cy}" r="5.5" fill="${c}" stroke="#2b2d42" stroke-width="1.3"/>`;
+      })
+      .join('');
+    return `<svg viewBox="0 0 120 62" style="width:100%;height:100%;display:block;background:#fff3e0;">
+      ${bowls}
+      <text x="60" y="36" text-anchor="middle" font-size="16">${mood}</text>
+    </svg>`;
+  }
+
+  if (t === 'apt-rescue') {
+    const total = data.floors || 5;
+    const left = s.left !== undefined ? s.left : Math.max(0, Math.ceil(total * (1 - pct / 100)));
+    const hY = s.hY !== undefined ? s.hY : 12 + ((Math.sin(performance.now() * 0.008) + 1) / 2) * 34;
+    const fH = Math.min(7, 36 / total);
+    const floorsSvg = Array.from({ length: left }, (_, i) => {
+      const y = 52 - (i + 1) * (fH + 1);
+      return `<rect x="54" y="${y}" width="38" height="${fH}" rx="1.5" fill="#e0623a" stroke="#111" stroke-width="1"/>`;
+    }).join('');
+    const topY = 52 - left * (fH + 1) - 8;
+    return `<svg viewBox="0 0 120 62" style="width:100%;height:100%;display:block;background:#1d3557;">
+      <rect x="50" y="53" width="46" height="4" rx="1.5" fill="#ffca3a"/>
+      ${floorsSvg}
+      <rect x="68" y="${Math.max(4, topY)}" width="10" height="8" rx="2.5" fill="#ffe680" stroke="#111" stroke-width="1"/>
+      <rect x="22" y="${hY}" width="14" height="9" rx="2" fill="#ffd84d" stroke="#111" stroke-width="1.2"/>
+      <line x1="36" y1="${hY + 4.5}" x2="52" y2="${hY + 4.5}" stroke="#ffd166" stroke-width="1.5" stroke-dasharray="2 2"/>
+      ${s.stun ? `<text x="29" y="14" text-anchor="middle" font-size="10">💫</text>` : ''}
+    </svg>`;
+  }
+
+  if (t === 'hat') {
+    const hats = [0, 1, 2, 3, 4]
+      .map((i) => {
+        const x = 14 + i * 23;
+        const lift = pct < 50 ? Math.sin(performance.now() * 0.015 + i) * 4 : 0;
+        return `<rect x="${x - 7}" y="${24 + lift}" width="14" height="14" rx="3" fill="#3d405b" stroke="#111" stroke-width="1.3"/>
+                <line x1="${x - 10}" y1="${38 + lift}" x2="${x + 10}" y2="${38 + lift}" stroke="#111" stroke-width="2"/>`;
+      })
+      .join('');
+    return `<svg viewBox="0 0 120 62" style="width:100%;height:100%;display:block;background:#f8f9fa;">
+      ${hats}
+      <text x="60" y="55" text-anchor="middle" font-size="9" font-weight="800" fill="#495057">${pct < 60 ? '셔플 추적 중…' : '모자 선택 중!'}</text>
+    </svg>`;
+  }
+
+  if (t === 'fish') {
+    const total = data.count || 4;
+    const left = s.left !== undefined ? s.left : Math.max(0, Math.ceil(total * (1 - pct / 100)));
+    const items = Array.from({ length: left }, (_, i) => {
+      const cx = 26 + ((i * 27) % 68);
+      const cy = 20 + ((i * 19) % 24);
+      return `<rect x="${cx - 7}" y="${cy - 7}" width="14" height="14" rx="4" fill="#ffe680" stroke="#2b2d42" stroke-width="1.4"/>
+              <circle cx="${cx - 2}" cy="${cy - 1}" r="1.2" fill="#2b2d42"/>
+              <circle cx="${cx + 2}" cy="${cy - 1}" r="1.2" fill="#2b2d42"/>`;
+    }).join('');
+    return `<svg viewBox="0 0 120 62" style="width:100%;height:100%;display:block;background:#caf0f8;">
+      <rect x="0" y="50" width="120" height="12" fill="#f4d58d"/>
+      ${items}
+      <text x="108" y="13" text-anchor="end" font-size="9" font-weight="900" fill="#1d3557">${left}마리</text>
+    </svg>`;
+  }
+
+  if (t === 'spatial') {
+    return `<svg viewBox="0 0 120 62" style="width:100%;height:100%;display:block;background:#fff9eb;">
+      <polygon points="60,12 78,22 60,32 42,22" fill="#ffe680" stroke="#2b2d42" stroke-width="1.5"/>
+      <polygon points="42,22 60,32 60,46 42,36" fill="#ffd23f" stroke="#2b2d42" stroke-width="1.5"/>
+      <polygon points="78,22 60,32 60,46 78,36" fill="#ebb417" stroke="#2b2d42" stroke-width="1.5"/>
+      <text x="60" y="58" text-anchor="middle" font-size="9" font-weight="800" fill="#2b2d42">입체 블록 추리 중</text>
+    </svg>`;
+  }
+
+  if (t === 'lid') {
+    const ratio = s.ratio !== undefined ? s.ratio : (Math.sin(performance.now() * 0.007) + 1) / 2;
+    const r = 6 + ratio * 16;
+    const hot = ratio >= 0.85;
+    return `<svg viewBox="0 0 120 62" style="width:100%;height:100%;display:block;background:#f8f9fa;">
+      <circle cx="60" cy="31" r="23" fill="none" stroke="#2b2d42" stroke-width="1.6" stroke-dasharray="3 2"/>
+      <circle cx="60" cy="31" r="${r}" fill="${hot ? '#ff7a59' : '#ffd84d'}" stroke="#2b2d42" stroke-width="1.5"/>
+      ${hot ? `<text x="60" y="34" text-anchor="middle" font-size="9" font-weight="900" fill="#fff">열어!</text>` : ''}
+    </svg>`;
+  }
+
+  if (t === 'ladder') {
+    const col = s.col !== undefined ? s.col : 2;
+    const prog = Math.min(1, Math.max(0, pct / 100));
+    const py = 48 - prog * 34;
+    const px = 22 + col * 19;
+    const rails = [0, 1, 2, 3, 4]
+      .map((c) => `<line x1="${22 + c * 19}" y1="10" x2="${22 + c * 19}" y2="54" stroke="#bc6c25" stroke-width="2"/>`)
+      .join('');
+    return `<svg viewBox="0 0 120 62" style="width:100%;height:100%;display:block;background:#fefae0;">
+      ${rails}
+      <text x="60" y="12" text-anchor="middle" font-size="10">👑</text>
+      <rect x="${px - 6}" y="${py - 5}" width="12" height="10" rx="3" fill="#ffd84d" stroke="#2b2d42" stroke-width="1.4"/>
+    </svg>`;
+  }
+
+  if (t === 'warm') {
+    const bg = pct >= 70 ? '#fed7aa' : pct >= 35 ? '#fef08a' : '#dbeafe';
+    const face = pct >= 70 ? '🥵' : pct >= 35 ? '😊' : '🥶';
+    return `<svg viewBox="0 0 120 62" style="width:100%;height:100%;display:block;background:${bg};">
+      <text x="60" y="33" text-anchor="middle" font-size="20">${face}</text>
+      <text x="60" y="53" text-anchor="middle" font-size="10" font-weight="900" fill="#1e293b">${pct}°C / 100°C</text>
+    </svg>`;
+  }
+
+  if (t === 'flag') {
+    const oY = s.oUp ? 12 : 34;
+    const bY = s.bUp ? 12 : 34;
+    return `<svg viewBox="0 0 120 62" style="width:100%;height:100%;display:block;background:#fff3b0;">
+      <line x1="32" y1="${oY}" x2="32" y2="${oY + 18}" stroke="#2b2d42" stroke-width="2"/>
+      <polygon points="32,${oY} 16,${oY + 5} 32,${oY + 10}" fill="#ff7a59" stroke="#2b2d42" stroke-width="1.2"/>
+      <line x1="88" y1="${bY}" x2="88" y2="${bY + 18}" stroke="#2b2d42" stroke-width="2"/>
+      <polygon points="88,${bY} 104,${bY + 5} 88,${bY + 10}" fill="#3a86ff" stroke="#2b2d42" stroke-width="1.2"/>
+      <rect x="46" y="16" width="28" height="28" rx="8" fill="#ffe680" stroke="#2b2d42" stroke-width="1.8"/>
+      <circle cx="56" cy="28" r="1.8" fill="#2b2d42"/>
+      <circle cx="64" cy="28" r="1.8" fill="#2b2d42"/>
+    </svg>`;
+  }
+
+  if (t === 'order') {
+    const sz = data.size || 3;
+    const doneCnt = s.done !== undefined ? s.done : Math.round(((data.maxNum || 9) * pct) / 100);
+    const cellW = sz === 4 ? 11 : 14;
+    const startX = 60 - (sz * (cellW + 2)) / 2;
+    const startY = 31 - (sz * (cellW + 2)) / 2;
+    const cells = [];
+    for (let i = 0; i < sz * sz; i++) {
+      const r = Math.floor(i / sz);
+      const c = i % sz;
+      const lit = i < doneCnt;
+      cells.push(
+        `<rect x="${startX + c * (cellW + 2)}" y="${startY + r * (cellW + 2)}" width="${cellW}" height="${cellW}" rx="2" fill="${
+          lit ? '#6fd6b3' : '#fff'
+        }" stroke="#2b2d42" stroke-width="1"/>`
+      );
+    }
+    return `<svg viewBox="0 0 120 62" style="width:100%;height:100%;display:block;background:#f8f9fa;">${cells.join('')}</svg>`;
+  }
+
+  if (t === 'arrows') {
+    const SYM = ['⬆', '⬇', '⬅', '➡'];
+    const curDir = s.dir !== undefined ? SYM[s.dir] : SYM[Math.floor((pct / 12) % 4)];
+    return `<svg viewBox="0 0 120 62" style="width:100%;height:100%;display:block;background:#f8f9fa;">
+      <rect x="44" y="10" width="32" height="30" rx="6" fill="#ffd84d" stroke="#2b2d42" stroke-width="1.8"/>
+      <text x="60" y="31" text-anchor="middle" font-size="17">${curDir}</text>
+      <text x="60" y="54" text-anchor="middle" font-size="9" font-weight="800" fill="#495057">진행 ${pct}%</text>
+    </svg>`;
+  }
+
+  if (t === 'memory') {
+    const rows = data.pairs === 8 ? 4 : 3;
+    const totalCards = rows * 4;
+    const litCards = Math.round((totalCards * pct) / 100);
+    const cw = 13;
+    const ch = 10;
+    const sx = 60 - (4 * (cw + 2)) / 2;
+    const sy = 31 - (rows * (ch + 2)) / 2;
+    const cards = [];
+    for (let i = 0; i < totalCards; i++) {
+      const r = Math.floor(i / 4);
+      const c = i % 4;
+      const lit = i < litCards;
+      cards.push(
+        `<rect x="${sx + c * (cw + 2)}" y="${sy + r * (ch + 2)}" width="${cw}" height="${ch}" rx="2" fill="${
+          lit ? '#6fd6b3' : '#5b7cff'
+        }" stroke="#2b2d42" stroke-width="1"/>`
+      );
+    }
+    return `<svg viewBox="0 0 120 62" style="width:100%;height:100%;display:block;background:#f8f9fa;">${cards.join('')}</svg>`;
+  }
+
+  return `<svg viewBox="0 0 120 62" style="width:100%;height:100%;display:block;background:#f8f9fa;">
+    <rect x="16" y="14" width="38" height="34" rx="6" fill="#fff" stroke="#2b2d42" stroke-width="1.6"/>
+    <rect x="66" y="14" width="38" height="34" rx="6" fill="#ffd84d" stroke="#2b2d42" stroke-width="1.6"/>
+    <text x="35" y="35" text-anchor="middle" font-size="11" font-weight="900" fill="#2b2d42">A</text>
+    <text x="85" y="35" text-anchor="middle" font-size="11" font-weight="900" fill="#2b2d42">B</text>
   </svg>`;
 }
 
@@ -438,14 +647,14 @@ function makeRoundData(type, roundIdx, rng, startLv = 1) {
 export default {
   id: 'sand-party',
   name: '두근두근 미니파티',
-  desc: '방장이 난이도와 라운드 수를 정하고 13종의 데구리 미니게임으로 속도 경쟁을 펼쳐요',
+  desc: '경쟁자 화면을 실시간으로 보며 13종의 데구리 미니게임으로 속도 경쟁을 펼쳐요',
   author: '민욱',
   minutes: '4분',
   players: { min: 2, max: 4 },
   rules: [
     '방장(1번 플레이어)이 시작 난이도(Lv.1~Lv.7)와 총 라운드 수(3~13라운드)를 먼저 설정해요.',
-    '매 라운드 시작 전 5초 동안 게임 설명이 표시된 뒤 3.. 2.. 1.. 시작! 신호와 함께 경기가 열려요.',
-    '제한 시간(18초) 안에 먼저 클리어할수록 순위 점수와 속도 보너스를 받아 최종 우승해요.',
+    '매 라운드 시작 전 15초 동안 게임 설명이 표시되며, 참가자 전원이 SKIP을 누르면 즉시 시작해요.',
+    '하단 실시간 모니터에서 경쟁자들의 플레이 화면을 지켜보며 제한 시간(18초) 안에 먼저 클리어하세요!',
   ],
   score: {
     label: '누적 파티 점수',
@@ -476,6 +685,7 @@ export default {
     return {
       n,
       phase: 'lobby',
+      subPhase: 'guide',
       seed,
       startLv: 1,
       totalRounds: 7,
@@ -483,6 +693,7 @@ export default {
       rounds: [],
       scores: Array(n).fill(0),
       roundDone: Array(n).fill(null),
+      guideSkips: Array(n).fill(false),
       lastSummary: null,
     };
   },
@@ -490,6 +701,13 @@ export default {
   actors(state) {
     if (state.phase === 'lobby') return [0];
     if (state.round >= state.totalRounds) return [];
+    if (state.subPhase === 'guide') {
+      const waiting = [];
+      for (let i = 0; i < state.n; i++) {
+        if (!state.guideSkips[i]) waiting.push(i);
+      }
+      return waiting;
+    }
     const active = [];
     for (let i = 0; i < state.n; i++) {
       if (state.roundDone[i] === null) active.push(i);
@@ -500,6 +718,9 @@ export default {
   current(state) {
     if (state.phase === 'lobby') return 0;
     if (state.round >= state.totalRounds) return -1;
+    if (state.subPhase === 'guide') {
+      return state.guideSkips.findIndex((x) => !x);
+    }
     return state.roundDone.findIndex((x) => x === null);
   },
 
@@ -509,15 +730,20 @@ export default {
 
   botKey(state, p) {
     if (state.phase === 'lobby') return `lobby-${p}`;
-    return `${state.round}-${state.roundDone[p] ? 1 : 0}`;
+    if (state.subPhase === 'guide') return `guide-${state.round}-${state.guideSkips[p] ? 1 : 0}`;
+    return `play-${state.round}-${state.roundDone[p] ? 1 : 0}`;
   },
 
   botDelay(state, p, rng) {
     if (state.phase === 'lobby') return 400;
-    const introMs = state.round === 0 ? 8700 : 10200;
+    if (state.subPhase === 'guide') {
+      const introOffset = state.round === 0 ? 750 : 2250;
+      return introOffset + 1200 + Math.floor(rng() * 1400);
+    }
+    const countdownMs = 3100;
     const lv = state.rounds[state.round]?.lv || state.startLv || 1;
-    const solveMs = Math.max(2600, 5200 - lv * 180 + Math.floor(rng() * 4200));
-    return introMs + solveMs;
+    const solveMs = Math.max(2800, 5400 - lv * 170 + Math.floor(rng() * 4400));
+    return countdownMs + solveMs;
   },
 
   bot(state, p, rng) {
@@ -525,10 +751,15 @@ export default {
       if (p !== 0) return null;
       return { t: 'start', startLv: state.startLv, totalRounds: state.totalRounds };
     }
-    if (state.round >= state.totalRounds || state.roundDone[p] !== null) return null;
+    if (state.round >= state.totalRounds) return null;
+    if (state.subPhase === 'guide') {
+      if (state.guideSkips[p]) return null;
+      return { t: 'skip-guide', round: state.round };
+    }
+    if (state.roundDone[p] !== null) return null;
     const lv = state.rounds[state.round]?.lv || 1;
     if (rng() < 0.06 + lv * 0.015) return { t: 'timeout' };
-    const ms = Math.max(2400, 3400 + lv * 260 + Math.floor(rng() * 4200));
+    const ms = Math.max(2600, 3600 + lv * 250 + Math.floor(rng() * 4400));
     return { t: 'clear', ms };
   },
 
@@ -557,14 +788,37 @@ export default {
         const order = shuffle(GAME_META.map((g) => g.type), prng);
         s.rounds = order.slice(0, totalRounds).map((t, idx) => makeRoundData(t, idx, prng, startLv));
         s.phase = 'play';
+        s.subPhase = 'guide';
         s.round = 0;
         s.roundDone = Array(s.n).fill(null);
+        s.guideSkips = Array(s.n).fill(false);
         return s;
       }
       return null;
     }
 
-    if (state.round >= state.totalRounds || state.roundDone[p] !== null) return null;
+    if (state.round >= state.totalRounds) return null;
+
+    if (state.subPhase === 'guide') {
+      if (Number(action.round) !== state.round) return null;
+      if (action.t === 'skip-guide') {
+        if (state.guideSkips[p]) return null;
+        const s = structuredClone(state);
+        s.guideSkips[p] = true;
+        if (s.guideSkips.every(Boolean)) {
+          s.subPhase = 'play';
+        }
+        return s;
+      }
+      if (action.t === 'guide-timeout') {
+        const s = structuredClone(state);
+        s.subPhase = 'play';
+        return s;
+      }
+      return null;
+    }
+
+    if (state.roundDone[p] !== null) return null;
     if (action.t !== 'clear' && action.t !== 'timeout') return null;
 
     const s = structuredClone(state);
@@ -590,6 +844,8 @@ export default {
       };
       s.round += 1;
       s.roundDone = Array(s.n).fill(null);
+      s.subPhase = 'guide';
+      s.guideSkips = Array(s.n).fill(false);
     }
     return s;
   },
@@ -611,7 +867,7 @@ export default {
       height: '100%',
       display: 'flex',
       flexDirection: 'column',
-      gap: '7px',
+      gap: '6px',
       boxSizing: 'border-box',
       userSelect: 'none',
       overflow: 'hidden',
@@ -621,12 +877,13 @@ export default {
     css(topBox, {
       background: 'var(--card)',
       border: '2px solid var(--ink)',
-      borderRadius: '12px',
-      padding: '8px 10px',
+      borderRadius: '11px',
+      padding: '6px 9px',
       display: 'flex',
       flexDirection: 'column',
-      gap: '5px',
+      gap: '4px',
       flexShrink: '0',
+      boxSizing: 'border-box',
     });
 
     const headRow = document.createElement('div');
@@ -634,16 +891,23 @@ export default {
       display: 'flex',
       justifyContent: 'space-between',
       alignItems: 'center',
+      gap: '6px',
       fontSize: '13px',
       fontWeight: '800',
       color: 'var(--ink)',
     });
 
     const titleEl = document.createElement('span');
+    css(titleEl, {
+      minWidth: '0',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+    });
     titleEl.textContent = '방장 게임 설정';
 
     const badgeWrap = document.createElement('div');
-    css(badgeWrap, { display: 'flex', gap: '4px', alignItems: 'center' });
+    css(badgeWrap, { display: 'flex', gap: '4px', alignItems: 'center', flexShrink: '0' });
 
     const timeTextEl = document.createElement('span');
     css(timeTextEl, { fontSize: '11px', fontWeight: '700', color: 'var(--soft)' });
@@ -665,20 +929,18 @@ export default {
     const barBg = document.createElement('div');
     css(barBg, {
       width: '100%',
-      height: '8px',
+      height: '7px',
       background: 'var(--bg)',
       border: '1.5px solid var(--ink)',
       borderRadius: '999px',
       overflow: 'hidden',
+      boxSizing: 'border-box',
     });
     const barEl = document.createElement('div');
     css(barEl, { height: '100%', width: '100%', background: 'var(--accent)' });
     barBg.appendChild(barEl);
 
-    const peersEl = document.createElement('div');
-    css(peersEl, { display: 'flex', flexWrap: 'wrap', gap: '4px' });
-
-    topBox.append(headRow, barBg, peersEl);
+    topBox.append(headRow, barBg);
 
     const stageEl = document.createElement('div');
     css(stageEl, {
@@ -687,7 +949,8 @@ export default {
       background: 'var(--card)',
       border: '2px solid var(--ink)',
       borderRadius: '14px',
-      padding: '10px',
+      padding: '8px',
+      boxSizing: 'border-box',
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
@@ -696,22 +959,39 @@ export default {
       overflow: 'hidden',
     });
 
-    wrap.append(topBox, stageEl);
+    // 하단 경쟁자 실시간 화면 모니터 영역
+    const rivalsDock = document.createElement('div');
+    css(rivalsDock, {
+      display: 'none',
+      gap: '6px',
+      flexShrink: '0',
+      height: '104px',
+    });
+
+    wrap.append(topBox, stageEl, rivalsDock);
     ctx.board.appendChild(wrap);
 
     let latestState = null;
     let renderedPhase = '';
+    let renderedSubPhase = '';
     let renderedRound = -1;
+    let guideReadyRound = -1;
+    let guideShownAt = 0;
+    let guideTimeoutSentForRound = -1;
+    let guideTimerRaf = 0;
     let roundActive = false;
     let roundStartAt = 0;
     let penaltyMs = 0;
     let submittedThisRound = false;
     let rafId = 0;
-    let livePcts = {};
+    let rivalRafId = 0;
+    let livePeers = {};
     let cleanupGame = null;
     let seqToken = 0;
+    let lastPeekSentAt = 0;
 
     function clearStage() {
+      cancelAnimationFrame(guideTimerRaf);
       if (cleanupGame) {
         try { cleanupGame(); } catch {}
         cleanupGame = null;
@@ -719,58 +999,161 @@ export default {
       stageEl.innerHTML = '';
     }
 
+    function reportProgress(pct, snap = null, force = false, flash = '') {
+      if (ctx.me < 0) return;
+      const now = performance.now();
+      if (!force && now - lastPeekSentAt < 220) return;
+      lastPeekSentAt = now;
+      livePeers[ctx.me] = { pct, snap, at: now, flash };
+      ctx.peek({ r: renderedRound, pct, snap, flash });
+    }
+
     function applyTimePenalty(ms, label) {
       if (!roundActive) return;
       penaltyMs += ms;
       ctx.sound('bad');
       ctx.toast(`${label} (-${(ms / 1000).toFixed(1)}초)`);
+      const curPct = livePeers[ctx.me]?.pct || 0;
+      const curSnap = livePeers[ctx.me]?.snap || null;
+      reportProgress(curPct, curSnap, true, `-${(ms / 1000).toFixed(1)}s`);
     }
 
-    function renderPeers(state) {
-      peersEl.innerHTML = '';
-      ctx.names.forEach((nm, i) => {
-        const chip = document.createElement('span');
-        if (state.phase === 'lobby') {
-          css(chip, {
-            fontSize: '11px',
-            padding: '2px 7px',
-            borderRadius: '6px',
-            border: '1px solid var(--line)',
-            background: i === 0 ? '#fef08a' : 'var(--chip)',
-            fontWeight: i === 0 ? '800' : '500',
-            color: 'var(--ink)',
-          });
-          chip.textContent = i === 0 ? `👑 ${nm} (방장)` : `${nm} (대기 중)`;
-          peersEl.appendChild(chip);
-          return;
+    function renderRivalsDock(state) {
+      if (!state || state.phase !== 'play' || state.round >= state.totalRounds) {
+        rivalsDock.style.display = 'none';
+        return;
+      }
+      const rivalIndices = [];
+      for (let i = 0; i < state.n; i++) {
+        if (i !== ctx.me) rivalIndices.push(i);
+      }
+      if (rivalIndices.length === 0) {
+        rivalsDock.style.display = 'none';
+        return;
+      }
+
+      rivalsDock.style.display = 'grid';
+      rivalsDock.style.gridTemplateColumns = `repeat(${rivalIndices.length}, minmax(0, 1fr))`;
+      const roundData = state.rounds[state.round];
+      const now = performance.now();
+
+      rivalsDock.innerHTML = '';
+      rivalIndices.forEach((p) => {
+        const d = state.roundDone[p];
+        const peer = livePeers[p];
+        let pct = 0;
+        let snap = null;
+        let flash = '';
+
+        if (d) {
+          pct = d.ok ? 100 : 0;
+        } else if (peer && now - peer.at < 4500) {
+          pct = peer.pct || 0;
+          snap = peer.snap;
+          if (peer.flash && now - peer.at < 900) flash = peer.flash;
+        } else if (roundActive) {
+          const elapsed = Math.max(0, now - roundStartAt);
+          const botPace = 6200 + ((state.seed + p * 131 + state.round * 47) % 4200);
+          pct = Math.min(95, Math.round((elapsed / botPace) * 100));
+          snap = { col: (p + Math.floor(elapsed / 420)) % 5 };
         }
 
-        const d = state.roundDone[i];
-        css(chip, {
-          fontSize: '11px',
-          padding: '2px 7px',
-          borderRadius: '6px',
-          border: '1px solid var(--line)',
-          background: d ? '#d1fae5' : 'var(--chip)',
-          borderColor: d ? '#10b981' : 'var(--line)',
-          fontWeight: d ? '700' : '500',
-          color: 'var(--ink)',
+        const card = document.createElement('div');
+        css(card, {
+          background: 'var(--card)',
+          border: d?.ok ? '2px solid #10b981' : '2px solid var(--ink)',
+          borderRadius: '10px',
+          padding: '4px 5px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '3px',
+          minWidth: '0',
+          boxSizing: 'border-box',
+          boxShadow: '0 2px 0 var(--shade)',
         });
-        if (d) {
-          chip.textContent = `${nm}: ${d.ok ? `${d.rank}등 (${(d.ms / 1000).toFixed(1)}초)` : '시간초과'}`;
-        } else {
-          chip.textContent = `${nm}: ${livePcts[i] || 0}%`;
-        }
-        peersEl.appendChild(chip);
+
+        const hdr = document.createElement('div');
+        css(hdr, {
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          fontSize: '10px',
+          fontWeight: '800',
+          color: 'var(--ink)',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+        });
+
+        const dotColor = RIVAL_COLORS[p % RIVAL_COLORS.length];
+        const nameSpan = document.createElement('span');
+        css(nameSpan, { minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: '3px' });
+        nameSpan.innerHTML = `<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${dotColor};border:1px solid #111;flex-shrink:0;"></i>${ctx.names[p]}`;
+
+        const statSpan = document.createElement('span');
+        css(statSpan, {
+          fontWeight: '900',
+          color: flash ? '#ef4444' : d?.ok ? '#059669' : 'var(--soft)',
+          flexShrink: '0',
+        });
+        statSpan.textContent =
+          flash ||
+          (state.subPhase === 'guide'
+            ? state.guideSkips[p]
+              ? 'SKIP✓'
+              : '설명중'
+            : d
+            ? d.ok
+              ? `${d.rank}등`
+              : '실패'
+            : `${pct}%`);
+        hdr.append(nameSpan, statSpan);
+
+        const miniScreen = document.createElement('div');
+        css(miniScreen, {
+          flex: '1',
+          minHeight: '0',
+          border: '1.5px solid var(--ink)',
+          borderRadius: '6px',
+          overflow: 'hidden',
+          background: '#f8f9fa',
+        });
+        miniScreen.innerHTML = renderRivalMiniViewport(roundData, pct, snap, d);
+
+        const pBarBg = document.createElement('div');
+        css(pBarBg, {
+          width: '100%',
+          height: '5px',
+          background: 'var(--bg)',
+          borderRadius: '999px',
+          overflow: 'hidden',
+          border: '1px solid var(--line)',
+        });
+        const pBarFill = document.createElement('div');
+        css(pBarFill, {
+          height: '100%',
+          width: `${pct}%`,
+          background: d?.ok ? '#10b981' : d && !d.ok ? '#ef4444' : 'var(--accent)',
+          transition: 'width 0.18s ease',
+        });
+        pBarBg.appendChild(pBarFill);
+
+        card.append(hdr, miniScreen, pBarBg);
+        rivalsDock.appendChild(card);
       });
     }
 
-    function reportProgress(pct) {
-      if (ctx.me >= 0) {
-        livePcts[ctx.me] = pct;
-        if (latestState) renderPeers(latestState);
-        ctx.peek({ r: renderedRound, pct });
-      }
+    function startRivalLoop() {
+      cancelAnimationFrame(rivalRafId);
+      let lastDraw = 0;
+      const loop = (now) => {
+        if (!latestState || latestState.phase !== 'play' || latestState.round >= latestState.totalRounds) return;
+        if (now - lastDraw >= 180) {
+          lastDraw = now;
+          renderRivalsDock(latestState);
+        }
+        rivalRafId = requestAnimationFrame(loop);
+      };
+      rivalRafId = requestAnimationFrame(loop);
     }
 
     function showBanner(iconHtml, heading, sub) {
@@ -783,20 +1166,22 @@ export default {
         alignItems: 'center',
         gap: '8px',
         padding: '8px',
+        boxSizing: 'border-box',
+        maxWidth: '100%',
       });
       if (iconHtml) {
         const ic = document.createElement('div');
-        css(ic, { width: '52px', height: '52px' });
+        css(ic, { width: '50px', height: '50px' });
         ic.innerHTML = iconHtml;
         box.appendChild(ic);
       }
       const h = document.createElement('h3');
-      css(h, { margin: '0', fontSize: '19px', color: 'var(--ink)' });
+      css(h, { margin: '0', fontSize: '18px', color: 'var(--ink)', wordBreak: 'keep-all' });
       h.textContent = heading;
       box.appendChild(h);
       if (sub) {
         const p = document.createElement('p');
-        css(p, { margin: '0', fontSize: '13px', color: 'var(--soft)' });
+        css(p, { margin: '0', fontSize: '12px', color: 'var(--soft)', wordBreak: 'keep-all' });
         p.textContent = sub;
         box.appendChild(p);
       }
@@ -806,52 +1191,70 @@ export default {
 
     function renderLobby(state) {
       clearStage();
+      rivalsDock.style.display = 'none';
       titleEl.textContent = '두근두근 미니파티 · 대기실';
       timeTextEl.textContent = '시작 전';
       rnumEl.textContent = `${state.totalRounds}R`;
       barEl.style.width = '100%';
-      renderPeers(state);
 
       const isHost = ctx.me === 0;
       const box = document.createElement('div');
       css(box, {
         width: '100%',
-        maxWidth: '320px',
+        maxWidth: '330px',
+        maxHeight: '100%',
+        overflowY: 'auto',
         display: 'flex',
         flexDirection: 'column',
-        gap: '10px',
+        gap: '7px',
+        padding: '2px',
+        boxSizing: 'border-box',
       });
 
       const header = document.createElement('div');
       css(header, {
+        width: '100%',
+        boxSizing: 'border-box',
         display: 'flex',
         alignItems: 'center',
         gap: '8px',
         background: 'var(--bg)',
-        padding: '8px 10px',
+        padding: '6px 9px',
         borderRadius: '10px',
         border: '1.5px solid var(--ink)',
       });
       const mascot = document.createElement('div');
-      css(mascot, { width: '38px', height: '38px', flexShrink: '0' });
+      css(mascot, { width: '34px', height: '34px', flexShrink: '0' });
       mascot.innerHTML = ctx.kit.mascot(5, 'smile');
       const desc = document.createElement('div');
-      css(desc, { fontSize: '12px', fontWeight: '700', lineHeight: '1.4' });
+      css(desc, {
+        minWidth: '0',
+        fontSize: '11.5px',
+        fontWeight: '700',
+        lineHeight: '1.35',
+        wordBreak: 'keep-all',
+      });
       desc.textContent = isHost
-        ? '방장님, 시작 난이도와 라운드 수를 선택한 뒤 게임을 시작해 주세요!'
+        ? '방장님, 시작 난이도와 라운드 수를 정한 뒤 시작해 주세요!'
         : `방장(${ctx.names[0] || '1P'})이 난이도와 라운드 수를 정하고 있어요…`;
       header.append(mascot, desc);
       box.appendChild(header);
 
-      // 1. 시작 난이도 선택
+      // 1. 시작 난이도 선택 (글씨 넘침 방지 처리)
       const lvSection = document.createElement('div');
-      css(lvSection, { display: 'flex', flexDirection: 'column', gap: '5px' });
+      css(lvSection, { width: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '4px' });
       const lvLabel = document.createElement('div');
       css(lvLabel, { fontSize: '12px', fontWeight: '800', color: 'var(--ink)' });
       lvLabel.textContent = '1. 시작 난이도';
 
       const lvGrid = document.createElement('div');
-      css(lvGrid, { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' });
+      css(lvGrid, {
+        width: '100%',
+        boxSizing: 'border-box',
+        display: 'grid',
+        gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+        gap: '5px',
+      });
 
       DIFFICULTY_OPTIONS.forEach((opt) => {
         const selected = state.startLv === opt.lv;
@@ -859,7 +1262,10 @@ export default {
         btn.type = 'button';
         btn.disabled = !isHost;
         css(btn, {
-          padding: '7px 6px',
+          width: '100%',
+          minWidth: '0',
+          boxSizing: 'border-box',
+          padding: '6px 4px',
           borderRadius: '9px',
           border: '2px solid var(--ink)',
           background: selected ? '#ffd84d' : 'var(--cell)',
@@ -867,12 +1273,42 @@ export default {
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          gap: '2px',
+          justifyContent: 'center',
+          gap: '1px',
+          overflow: 'hidden',
           boxShadow: selected ? '0 2px 0 var(--ink)' : 'none',
           opacity: isHost || selected ? '1' : '0.65',
         });
-        btn.innerHTML = `<span style="font-size:13px;font-weight:900;color:var(--ink);">${opt.label}</span>
-                         <span style="font-size:10px;font-weight:700;color:var(--soft);">${opt.sub}</span>`;
+
+        const mainLbl = document.createElement('span');
+        css(mainLbl, {
+          display: 'block',
+          maxWidth: '100%',
+          fontSize: '12.5px',
+          fontWeight: '900',
+          lineHeight: '1.2',
+          color: 'var(--ink)',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        });
+        mainLbl.textContent = opt.label;
+
+        const subLbl = document.createElement('span');
+        css(subLbl, {
+          display: 'block',
+          maxWidth: '100%',
+          fontSize: '10px',
+          fontWeight: '700',
+          lineHeight: '1.2',
+          color: 'var(--soft)',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        });
+        subLbl.textContent = opt.sub;
+
+        btn.append(mainLbl, subLbl);
         if (isHost) {
           btn.onclick = () => {
             ctx.sound('tap');
@@ -884,15 +1320,21 @@ export default {
       lvSection.append(lvLabel, lvGrid);
       box.appendChild(lvSection);
 
-      // 2. 라운드 수 선택
+      // 2. 총 라운드 수 선택
       const rSection = document.createElement('div');
-      css(rSection, { display: 'flex', flexDirection: 'column', gap: '5px' });
+      css(rSection, { width: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '4px' });
       const rLabel = document.createElement('div');
       css(rLabel, { fontSize: '12px', fontWeight: '800', color: 'var(--ink)' });
       rLabel.textContent = '2. 총 라운드 수';
 
       const rRow = document.createElement('div');
-      css(rRow, { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '5px' });
+      css(rRow, {
+        width: '100%',
+        boxSizing: 'border-box',
+        display: 'grid',
+        gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
+        gap: '4px',
+      });
 
       ALLOWED_ROUNDS.forEach((rc) => {
         const selected = state.totalRounds === rc;
@@ -900,13 +1342,18 @@ export default {
         btn.type = 'button';
         btn.disabled = !isHost;
         css(btn, {
-          padding: '8px 2px',
+          width: '100%',
+          minWidth: '0',
+          boxSizing: 'border-box',
+          padding: '6px 0',
           borderRadius: '8px',
           border: '2px solid var(--ink)',
           background: selected ? '#6fd6b3' : 'var(--cell)',
-          fontSize: '12px',
+          fontSize: '11.5px',
           fontWeight: '900',
           color: 'var(--ink)',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
           cursor: isHost ? 'pointer' : 'default',
           boxShadow: selected ? '0 2px 0 var(--ink)' : 'none',
           opacity: isHost || selected ? '1' : '0.65',
@@ -928,14 +1375,20 @@ export default {
         const startBtn = document.createElement('button');
         startBtn.type = 'button';
         css(startBtn, {
+          width: '100%',
+          minWidth: '0',
+          boxSizing: 'border-box',
           marginTop: '2px',
-          padding: '11px',
-          borderRadius: '11px',
+          padding: '9px 8px',
+          borderRadius: '10px',
           border: '2.5px solid var(--ink)',
           background: 'var(--accent)',
           color: '#fff',
-          fontSize: '15px',
+          fontSize: '13px',
           fontWeight: '900',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
           cursor: 'pointer',
           boxShadow: '0 3px 0 var(--ink)',
         });
@@ -962,7 +1415,7 @@ export default {
         showBanner(
           ctx.kit.icon('star'),
           `클리어! (${(elapsed / 1000).toFixed(2)}초)`,
-          '다른 친구들이 끝낼 때까지 잠깐 기다려 줘!'
+          '아래 모니터에서 친구들의 경기를 지켜봐!'
         );
         ctx.send({ t: 'clear', ms: elapsed }, { quiet: true });
       } else {
@@ -1028,32 +1481,33 @@ export default {
       roundStartAt = performance.now();
       barEl.style.width = '100%';
       startTimerLoop();
+      reportProgress(0, null, true);
 
-      // 1. 간식 먹이통 찾기 (표 없이 6개 먹이통 SVG + 3회 시식 반응 애니메이션)
+      // 1. 간식 먹이통 찾기
       if (data.type === 'feed') {
         const BOWL_COLORS = ['#ff8fab', '#ffd166', '#6fd6b3', '#6f9bff', '#c77dff', '#ff9e6d'];
         const arena = document.createElement('div');
         css(arena, {
           position: 'relative',
           width: '100%',
-          maxWidth: '310px',
-          height: '245px',
+          maxWidth: '300px',
+          height: '205px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           background: '#fff3e0',
           border: '2px solid var(--ink)',
-          borderRadius: '18px',
+          borderRadius: '16px',
         });
 
         const statusBadge = document.createElement('div');
         css(statusBadge, {
-          fontSize: '12px',
+          fontSize: '11px',
           fontWeight: '800',
           color: 'var(--ink)',
-          marginBottom: '6px',
+          marginBottom: '5px',
           background: '#ffd166',
-          padding: '4px 12px',
+          padding: '3px 10px',
           borderRadius: '999px',
           border: '1.5px solid var(--ink)',
         });
@@ -1061,8 +1515,8 @@ export default {
 
         const centerMascot = document.createElement('div');
         css(centerMascot, {
-          width: '74px',
-          height: '74px',
+          width: '66px',
+          height: '66px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -1100,12 +1554,13 @@ export default {
           b.onclick = () => {
             if (!roundActive || !readyToPick) return;
             if (i === data.answerBowl) {
-              reportProgress(100);
+              reportProgress(100, { mood: 'happy' }, true);
               finishLocalRound(true);
             } else {
               b.style.opacity = '0.32';
               b.disabled = true;
               centerMascot.innerHTML = ctx.kit.mascot(5, 'sad');
+              reportProgress(50, { mood: 'sad' }, true);
               applyTimePenalty(2500, '시큼한 먹이통이야!');
             }
           };
@@ -1135,12 +1590,14 @@ export default {
               centerMascot.style.transform = 'scale(1.18) translateY(-5px)';
               statusBadge.style.background = '#80ed99';
               statusBadge.textContent = `${tIdx + 1}번째 결과: 좋아한다! 😍`;
+              reportProgress((tIdx + 1) * 15, { mood: 'happy' }, true);
             } else {
               ctx.sound('bad');
               centerMascot.innerHTML = ctx.kit.mascot(5, 'sad');
               centerMascot.style.transform = 'scale(0.92)';
               statusBadge.style.background = '#ffccd5';
               statusBadge.textContent = `${tIdx + 1}번째 결과: 시큼해한다! 😖`;
+              reportProgress((tIdx + 1) * 15, { mood: 'sad' }, true);
             }
           });
           ctx.later(startAt + 1080, () => {
@@ -1157,7 +1614,7 @@ export default {
             if (tIdx === data.trials.length - 1) {
               readyToPick = true;
               statusBadge.textContent = '좋아한 먹이통 1개를 눌러 줘!';
-              reportProgress(50);
+              reportProgress(50, { mood: 'think' }, true);
             }
           });
         });
@@ -1186,14 +1643,15 @@ export default {
           background: '#1d3557',
           border: '2px solid var(--ink)',
           borderRadius: '14px',
-          padding: '8px',
+          padding: '6px',
           boxSizing: 'border-box',
         });
 
         const hammerTrack = document.createElement('div');
         css(hammerTrack, {
-          width: '86px',
-          height: '245px',
+          width: '84px',
+          height: '100%',
+          maxHeight: '220px',
           position: 'relative',
           flexShrink: '0',
         });
@@ -1203,8 +1661,8 @@ export default {
           position: 'absolute',
           left: '0px',
           top: '0px',
-          width: '86px',
-          height: '46px',
+          width: '84px',
+          height: '44px',
           display: 'flex',
           alignItems: 'center',
           transformOrigin: 'left center',
@@ -1212,7 +1670,7 @@ export default {
         });
 
         const hammerPx = document.createElement('div');
-        css(hammerPx, { width: '62px', height: '46px', flexShrink: '0' });
+        css(hammerPx, { width: '58px', height: '44px', flexShrink: '0' });
         hammerPx.innerHTML = ctx.kit.px(
           [
             '....kkkkkk..',
@@ -1243,26 +1701,26 @@ export default {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'flex-end',
-          width: '154px',
+          width: '150px',
         });
 
         const roofEl = document.createElement('div');
-        css(roofEl, { width: '40px', height: '40px', marginBottom: '2px' });
+        css(roofEl, { width: '36px', height: '36px', marginBottom: '2px' });
         roofEl.innerHTML = ctx.kit.mascot(3, 'wow');
 
         const floorsBox = document.createElement('div');
         css(floorsBox, {
           display: 'flex',
           flexDirection: 'column',
-          gap: '4px',
+          gap: '3px',
           width: '100%',
         });
 
         const matEl = document.createElement('div');
         css(matEl, {
-          width: '164px',
-          height: '16px',
-          marginTop: '4px',
+          width: '160px',
+          height: '15px',
+          marginTop: '3px',
           background: 'repeating-linear-gradient(90deg, #ff595e 0 14px, #ffca3a 14px 28px)',
           border: '2px solid #111827',
           borderRadius: '6px',
@@ -1270,7 +1728,7 @@ export default {
           fontWeight: '900',
           color: '#111827',
           textAlign: 'center',
-          lineHeight: '13px',
+          lineHeight: '12px',
         });
         matEl.textContent = '에어매트';
 
@@ -1280,7 +1738,7 @@ export default {
 
         function drawFloors() {
           floorsBox.innerHTML = '';
-          const hPerFloor = Math.max(20, Math.min(35, Math.floor(175 / totalFloors)));
+          const hPerFloor = Math.max(18, Math.min(30, Math.floor(148 / totalFloors)));
           floors.forEach((fNum) => {
             const row = document.createElement('div');
             css(row, {
@@ -1292,13 +1750,13 @@ export default {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              padding: '0 10px',
+              padding: '0 8px',
               boxSizing: 'border-box',
-              fontSize: '12px',
+              fontSize: '11px',
               fontWeight: '900',
               color: '#fff',
             });
-            row.innerHTML = `<span>${fNum}층</span><span style="background:#ffd166;color:#111;padding:1px 6px;border-radius:3px;border:1.5px solid #111;">🔥</span>`;
+            row.innerHTML = `<span>${fNum}층</span><span style="background:#ffd166;color:#111;padding:0px 5px;border-radius:3px;border:1.5px solid #111;">🔥</span>`;
             floorsBox.appendChild(row);
           });
         }
@@ -1306,12 +1764,20 @@ export default {
 
         const moveHammer = () => {
           if (!roundActive) return;
-          if (performance.now() >= stunnedUntil) {
+          const now = performance.now();
+          if (now >= stunnedUntil) {
             hammerPhase += 0.032 * data.speed;
           }
-          const trackH = hammerTrack.clientHeight || 245;
-          const y = ((Math.sin(hammerPhase) + 1) / 2) * (trackH - 46);
+          const trackH = hammerTrack.clientHeight || 200;
+          const ratio = (Math.sin(hammerPhase) + 1) / 2;
+          const y = ratio * Math.max(20, trackH - 44);
           hammerEl.style.top = `${y}px`;
+          const pct = Math.round(((totalFloors - floors.length) / totalFloors) * 100);
+          reportProgress(pct, {
+            left: floors.length,
+            hY: Math.round(10 + ratio * 36),
+            stun: now < stunnedUntil,
+          });
           hammerRaf = requestAnimationFrame(moveHammer);
         };
         hammerRaf = requestAnimationFrame(moveHammer);
@@ -1351,12 +1817,15 @@ export default {
             floors.splice(hitIdx, 1);
             drawFloors();
             const cleared = totalFloors - floors.length;
-            reportProgress(Math.round((cleared / totalFloors) * 100));
+            const pct = Math.round((cleared / totalFloors) * 100);
+            reportProgress(pct, { left: floors.length, hY: 26, stun: false }, true);
             if (floors.length === 0) finishLocalRound(true);
           } else {
             ctx.sound('bad');
             stunnedUntil = performance.now() + 500;
             ctx.toast(`${seamMsg || '허공 헛스윙!'} 0.5초 스턴! 💫`);
+            const pct = Math.round(((totalFloors - floors.length) / totalFloors) * 100);
+            reportProgress(pct, { left: floors.length, hY: 26, stun: true }, true, '스턴💫');
           }
         };
 
@@ -1378,7 +1847,7 @@ export default {
       // 3. 모자 속 데구리 찾기
       if (data.type === 'hat') {
         const info = document.createElement('div');
-        css(info, { fontSize: '12px', fontWeight: '800', color: 'var(--ink)', marginBottom: '12px' });
+        css(info, { fontSize: '12px', fontWeight: '800', color: 'var(--ink)', marginBottom: '10px' });
         info.textContent = `Lv.${data.lv} · 데구리 위치를 끝까지 추적해!`;
 
         const row = document.createElement('div');
@@ -1386,7 +1855,7 @@ export default {
           position: 'relative',
           width: '100%',
           maxWidth: '320px',
-          height: '135px',
+          height: '125px',
         });
 
         const slots = [0, 1, 2, 3, 4];
@@ -1399,9 +1868,9 @@ export default {
           css(holder, {
             position: 'absolute',
             left: `${id * 20}%`,
-            top: '38px',
+            top: '34px',
             width: '20%',
-            height: '66px',
+            height: '64px',
             background: 'transparent',
             border: 'none',
             padding: '0',
@@ -1415,8 +1884,8 @@ export default {
           css(deguriEl, {
             position: 'absolute',
             bottom: '4px',
-            width: '38px',
-            height: '38px',
+            width: '36px',
+            height: '36px',
             display: 'none',
             visibility: 'hidden',
           });
@@ -1437,12 +1906,12 @@ export default {
             if (id === data.targetSlot) {
               deguriEl.style.display = 'block';
               deguriEl.style.visibility = 'visible';
-              capEl.style.transform = 'translateY(-34px)';
-              reportProgress(100);
+              capEl.style.transform = 'translateY(-32px)';
+              reportProgress(100, null, true);
               finishLocalRound(true);
             } else {
               canPick = false;
-              capEl.style.transform = 'translateY(-30px)';
+              capEl.style.transform = 'translateY(-28px)';
               applyTimePenalty(2000, '빈 모자야!');
               ctx.later(420, () => {
                 capEl.style.transform = 'none';
@@ -1460,7 +1929,7 @@ export default {
         const targetHat = hats[data.targetSlot];
         targetHat.deguriEl.style.display = 'block';
         targetHat.deguriEl.style.visibility = 'visible';
-        targetHat.capEl.style.transform = 'translateY(-34px)';
+        targetHat.capEl.style.transform = 'translateY(-32px)';
 
         ctx.later(1100, () => {
           if (!roundActive) return;
@@ -1484,15 +1953,15 @@ export default {
               if (!roundActive) return resolve();
               const t = Math.min(1, (now - t0) / dur);
               const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-              const arc = Math.sin(t * Math.PI) * 32 * arcDir;
+              const arc = Math.sin(t * Math.PI) * 30 * arcDir;
               hatA.holder.style.left = `${startX_A + (startX_B - startX_A) * ease}%`;
-              hatA.holder.style.top = `${38 - arc}px`;
+              hatA.holder.style.top = `${34 - arc}px`;
               hatB.holder.style.left = `${startX_B + (startX_A - startX_B) * ease}%`;
-              hatB.holder.style.top = `${38 + arc}px`;
+              hatB.holder.style.top = `${34 + arc}px`;
               if (t < 1) requestAnimationFrame(step);
               else {
-                hatA.holder.style.top = '38px';
-                hatB.holder.style.top = '38px';
+                hatA.holder.style.top = '34px';
+                hatB.holder.style.top = '34px';
                 resolve();
               }
             };
@@ -1505,10 +1974,11 @@ export default {
           if (idx >= data.ops.length) {
             info.textContent = '데구리가 들어있는 모자를 골라!';
             canPick = true;
-            reportProgress(60);
+            reportProgress(65, null, true);
             return;
           }
           info.textContent = `셔플 중… (${idx + 1} / ${data.ops.length}회)`;
+          reportProgress(Math.round((idx / data.ops.length) * 60));
           const op = data.ops[idx];
           const dur = 265;
           if (op.kind === 'triple') {
@@ -1543,7 +2013,7 @@ export default {
           position: 'relative',
           width: '100%',
           maxWidth: '320px',
-          height: '240px',
+          height: '215px',
           background: 'linear-gradient(180deg, #e0fbfc 0%, #98f5e1 85%, #f4d58d 85%, #e6ccb2 100%)',
           border: '2.5px solid var(--ink)',
           borderRadius: '14px',
@@ -1578,7 +2048,7 @@ export default {
               f.cleared = true;
               btn.style.display = 'none';
               const done = stateFishes.filter((x) => x.cleared).length;
-              reportProgress(Math.round((done / data.count) * 100));
+              reportProgress(Math.round((done / data.count) * 100), { left: data.count - done }, true);
               if (done >= data.count) finishLocalRound(true);
             } else {
               applyTimePenalty(2500, '더 앞에 있는 데구리가 있어!');
@@ -1621,40 +2091,40 @@ export default {
         const sideView = [2, 1, 0].map((r) => Math.max(data.target[r][0], data.target[r][1], data.target[r][2]));
 
         const viewsRow = document.createElement('div');
-        css(viewsRow, { display: 'flex', gap: '10px', marginBottom: '10px', alignItems: 'flex-end' });
+        css(viewsRow, { display: 'flex', gap: '8px', marginBottom: '6px', alignItems: 'flex-end' });
 
         function woodBox(label, grid2d, showHeightNum) {
           const box = document.createElement('div');
-          css(box, { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' });
+          css(box, { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' });
           const g = document.createElement('div');
           css(g, {
             display: 'grid',
-            gridTemplateColumns: 'repeat(3, 18px)',
+            gridTemplateColumns: 'repeat(3, 15px)',
             gap: '2px',
             background: '#f8f9fa',
-            padding: '4px',
+            padding: '3px',
             border: '1.5px solid var(--ink)',
-            borderRadius: '6px',
+            borderRadius: '5px',
           });
           grid2d.flat().forEach((val) => {
             const cell = document.createElement('div');
             css(cell, {
-              width: '18px',
-              height: '18px',
-              borderRadius: '3px',
+              width: '15px',
+              height: '15px',
+              borderRadius: '2px',
               border: '1px solid #8d6e63',
               background: val > 0 ? 'linear-gradient(135deg, #e0a96d 0%, #c68642 100%)' : '#ffffff',
-              fontSize: '10px',
+              fontSize: '9px',
               fontWeight: '900',
               color: '#2b2d42',
               textAlign: 'center',
-              lineHeight: '16px',
+              lineHeight: '14px',
             });
             cell.textContent = showHeightNum && val > 0 ? String(val) : '';
             g.appendChild(cell);
           });
           const cap = document.createElement('span');
-          css(cap, { fontSize: '11px', fontWeight: '800' });
+          css(cap, { fontSize: '10px', fontWeight: '800' });
           cap.textContent = label;
           box.append(g, cap);
           return box;
@@ -1669,20 +2139,20 @@ export default {
         );
 
         const optsGrid = document.createElement('div');
-        css(optsGrid, { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', width: '100%', maxWidth: '310px' });
+        css(optsGrid, { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', width: '100%', maxWidth: '310px' });
 
         data.options.forEach((grid, idx) => {
-          const btn = makeTileBtn('', { height: '114px', flexDirection: 'column', gap: '1px', padding: '2px' });
+          const btn = makeTileBtn('', { height: '102px', flexDirection: 'column', gap: '1px', padding: '2px' });
           const isoWrap = document.createElement('div');
           isoWrap.innerHTML = renderIsoDeguriBlocksSvg(grid);
           const lbl = document.createElement('span');
-          css(lbl, { fontSize: '11px', fontWeight: '800' });
+          css(lbl, { fontSize: '10px', fontWeight: '800' });
           lbl.textContent = `${idx + 1}번 데구리 블록`;
           btn.append(isoWrap, lbl);
           btn.onclick = () => {
             if (!roundActive) return;
             if (idx === data.answerIdx) {
-              reportProgress(100);
+              reportProgress(100, null, true);
               finishLocalRound(true);
             } else {
               applyTimePenalty(2500, '투영도와 다른 모양이야!');
@@ -1703,8 +2173,8 @@ export default {
 
         const ring = document.createElement('div');
         css(ring, {
-          width: '136px',
-          height: '136px',
+          width: '124px',
+          height: '124px',
           borderRadius: '50%',
           border: '3px dashed var(--ink)',
           display: 'flex',
@@ -1717,8 +2187,8 @@ export default {
 
         const fillCircle = document.createElement('div');
         css(fillCircle, {
-          width: '30px',
-          height: '30px',
+          width: '28px',
+          height: '28px',
           borderRadius: '50%',
           background: '#ffd84d',
           border: '2.5px solid var(--ink)',
@@ -1726,13 +2196,13 @@ export default {
           alignItems: 'center',
           justifyContent: 'center',
           fontWeight: '900',
-          fontSize: '22px',
+          fontSize: '20px',
           color: 'var(--ink)',
         });
         ring.appendChild(fillCircle);
 
         const cheer = document.createElement('div');
-        css(cheer, { marginTop: '10px', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: '700' });
+        css(cheer, { marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: '700' });
         cheer.innerHTML = `${ctx.kit.mascot(3, 'wow')}<span>"열어!"가 뜰 때 눌러!</span>`;
 
         stageEl.append(ring, cheer);
@@ -1741,7 +2211,7 @@ export default {
           if (!roundActive) return;
           phase += 0.045 * data.speed;
           const ratio = (Math.sin(phase) + 1) / 2;
-          const size = 28 + ratio * 102;
+          const size = 26 + ratio * 94;
           fillCircle.style.width = `${size}px`;
           fillCircle.style.height = `${size}px`;
           if (ratio >= 0.86) {
@@ -1752,6 +2222,7 @@ export default {
             fillCircle.style.background = '#ffd84d';
             fillCircle.textContent = '';
           }
+          reportProgress(Math.round(ratio * 90), { ratio });
           lidRaf = requestAnimationFrame(updateGauge);
         };
         lidRaf = requestAnimationFrame(updateGauge);
@@ -1760,7 +2231,7 @@ export default {
           if (!roundActive || performance.now() < cooldown) return;
           const ratio = (Math.sin(phase) + 1) / 2;
           if (ratio >= 0.84) {
-            reportProgress(100);
+            reportProgress(100, { ratio: 1 }, true);
             finishLocalRound(true);
           } else {
             cooldown = performance.now() + 350;
@@ -1784,17 +2255,17 @@ export default {
         let curCol = 2;
 
         const info = document.createElement('div');
-        css(info, { fontSize: '12px', fontWeight: '800', marginBottom: '6px' });
+        css(info, { fontSize: '12px', fontWeight: '800', marginBottom: '4px' });
 
         const viewport = document.createElement('div');
         css(viewport, {
           width: '100%',
           maxWidth: '295px',
-          height: '175px',
+          height: '150px',
           border: '2px solid var(--ink)',
           borderRadius: '10px',
           background: '#fefae0',
-          padding: '6px',
+          padding: '5px',
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
@@ -1802,7 +2273,7 @@ export default {
         });
 
         const ctrl = document.createElement('div');
-        css(ctrl, { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', width: '100%', maxWidth: '295px', marginTop: '8px' });
+        css(ctrl, { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', width: '100%', maxWidth: '295px', marginTop: '6px' });
 
         function renderLadder() {
           info.textContent = `높이: ${curRow} / ${data.height - 1}층 👑`;
@@ -1810,17 +2281,17 @@ export default {
           const startR = Math.min(data.height - 5, Math.max(0, curRow - 1));
           for (let r = startR + 4; r >= startR; r--) {
             const line = document.createElement('div');
-            css(line, { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '4px', height: '28px' });
+            css(line, { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '4px', height: '24px' });
             for (let c = 0; c < 5; c++) {
               const cell = document.createElement('div');
               css(cell, {
                 border: '1.5px solid #bc6c25',
-                borderRadius: '6px',
+                borderRadius: '5px',
                 background: '#fff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontSize: '14px',
+                fontSize: '13px',
               });
               if (r === curRow && c === curCol) {
                 cell.style.background = '#ffd84d';
@@ -1846,6 +2317,8 @@ export default {
           const nextRow = Math.min(data.height - 1, curRow + 1);
           if (data.rows[nextRow][nextCol] === 1) {
             curRow = Math.max(0, curRow - 2);
+            const pct = Math.round((curRow / (data.height - 1)) * 100);
+            reportProgress(pct, { col: curCol }, true);
             applyTimePenalty(1500, '불꽃에 닿았어!');
             renderLadder();
             return;
@@ -1853,7 +2326,8 @@ export default {
           ctx.sound('step');
           curCol = nextCol;
           curRow = nextRow;
-          reportProgress(Math.round((curRow / (data.height - 1)) * 100));
+          const pct = Math.round((curRow / (data.height - 1)) * 100);
+          reportProgress(pct, { col: curCol }, true);
           if (curRow >= data.height - 1) {
             finishLocalRound(true);
             return;
@@ -1861,9 +2335,9 @@ export default {
           renderLadder();
         }
 
-        const btnL = makeTileBtn('↖ 왼쪽 위', { fontSize: '13px', padding: '8px' });
-        const btnU = makeTileBtn('⬆ 바로 위', { fontSize: '13px', padding: '8px' });
-        const btnR = makeTileBtn('↗ 오른쪽 위', { fontSize: '13px', padding: '8px' });
+        const btnL = makeTileBtn('↖ 왼쪽 위', { fontSize: '12px', padding: '7px' });
+        const btnU = makeTileBtn('⬆ 바로 위', { fontSize: '12px', padding: '7px' });
+        const btnR = makeTileBtn('↗ 오른쪽 위', { fontSize: '12px', padding: '7px' });
         btnL.onclick = () => moveStep(-1);
         btnU.onclick = () => moveStep(0);
         btnR.onclick = () => moveStep(1);
@@ -1888,28 +2362,28 @@ export default {
         let lastSide = '';
 
         const status = document.createElement('div');
-        css(status, { fontSize: '15px', fontWeight: '800', marginBottom: '6px' });
+        css(status, { fontSize: '14px', fontWeight: '800', marginBottom: '5px' });
 
         const mascotBox = document.createElement('div');
         css(mascotBox, {
-          width: '96px',
-          height: '96px',
-          borderRadius: '18px',
+          width: '84px',
+          height: '84px',
+          borderRadius: '16px',
           border: '2.5px solid var(--ink)',
           background: '#dbeafe',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          marginBottom: '12px',
+          marginBottom: '10px',
           transition: 'background 0.2s',
         });
         mascotBox.innerHTML = ctx.kit.mascot(6, 'sad');
 
         const btnRow = document.createElement('div');
-        css(btnRow, { display: 'flex', gap: '12px', width: '100%', maxWidth: '300px' });
+        css(btnRow, { display: 'flex', gap: '10px', width: '100%', maxWidth: '300px' });
 
-        const leftBtn = makeTileBtn('🧤 왼손 (A / ←)', { flex: '1', height: '64px', fontSize: '15px' });
-        const rightBtn = makeTileBtn('🧤 오른손 (D / →)', { flex: '1', height: '64px', fontSize: '15px' });
+        const leftBtn = makeTileBtn('🧤 왼손 (A / ←)', { flex: '1', height: '56px', fontSize: '14px' });
+        const rightBtn = makeTileBtn('🧤 오른손 (D / →)', { flex: '1', height: '56px', fontSize: '14px' });
 
         function updateWarmUI() {
           const pct = Math.min(100, Math.round((heat / data.targetTaps) * 100));
@@ -1932,7 +2406,7 @@ export default {
           ctx.sound('step');
           heat += 1;
           const pct = Math.min(100, Math.round((heat / data.targetTaps) * 100));
-          reportProgress(pct);
+          reportProgress(pct, null, heat >= data.targetTaps);
           updateWarmUI();
           if (heat >= data.targetTaps) finishLocalRound(true);
         }
@@ -1971,41 +2445,41 @@ export default {
 
         const promptBox = document.createElement('div');
         css(promptBox, {
-          fontSize: '14px',
+          fontSize: '13px',
           fontWeight: '800',
           textAlign: 'center',
-          padding: '7px 10px',
+          padding: '6px 9px',
           background: '#fff3b0',
           border: '2px solid var(--ink)',
           borderRadius: '10px',
-          marginBottom: '8px',
+          marginBottom: '6px',
           width: '100%',
           maxWidth: '310px',
           boxSizing: 'border-box',
         });
 
         const flagStage = document.createElement('div');
-        css(flagStage, { marginBottom: '8px' });
+        css(flagStage, { marginBottom: '6px' });
 
         const flagsRow = document.createElement('div');
-        css(flagsRow, { display: 'flex', gap: '10px', width: '100%', maxWidth: '300px', marginBottom: '8px' });
+        css(flagsRow, { display: 'flex', gap: '8px', width: '100%', maxWidth: '300px', marginBottom: '6px' });
 
-        const oBtn = makeTileBtn('', { flex: '1', height: '48px', fontSize: '13px' });
-        const bBtn = makeTileBtn('', { flex: '1', height: '48px', fontSize: '13px' });
-        const okBtn = makeTileBtn('결정 완료!', { width: '100%', maxWidth: '300px', padding: '9px', background: 'var(--accent)', color: '#fff', fontSize: '15px' });
+        const oBtn = makeTileBtn('', { flex: '1', height: '42px', fontSize: '13px' });
+        const bBtn = makeTileBtn('', { flex: '1', height: '42px', fontSize: '13px' });
+        const okBtn = makeTileBtn('결정 완료!', { width: '100%', maxWidth: '300px', padding: '8px', background: 'var(--accent)', color: '#fff', fontSize: '14px' });
 
         function renderFlagMascot() {
           const oY = orangeUp ? 8 : 42;
           const bY = blueUp ? 8 : 42;
-          flagStage.innerHTML = `<svg viewBox="0 0 140 76" width="130" height="70" style="display:block;">
-            <line x1="28" y1="${oY}" x2="28" y2="${oY + 26}" stroke="#2b2d42" stroke-width="2.5"/>
-            <polygon points="28,${oY} 6,${oY + 6} 28,${oY + 13}" fill="#ff7a59" stroke="#2b2d42" stroke-width="1.6"/>
-            <line x1="112" y1="${bY}" x2="112" y2="${bY + 26}" stroke="#2b2d42" stroke-width="2.5"/>
-            <polygon points="112,${bY} 134,${bY + 6} 112,${bY + 13}" fill="#3a86ff" stroke="#2b2d42" stroke-width="1.6"/>
-            <rect x="46" y="14" width="48" height="48" rx="14" fill="#ffe680" stroke="#2b2d42" stroke-width="2.2"/>
-            <circle cx="62" cy="34" r="2.8" fill="#2b2d42"/>
-            <circle cx="78" cy="34" r="2.8" fill="#2b2d42"/>
-            <path d="M65,45 Q70,50 75,45" fill="none" stroke="#2b2d42" stroke-width="2.2" stroke-linecap="round"/>
+          flagStage.innerHTML = `<svg viewBox="0 0 140 72" width="120" height="62" style="display:block;">
+            <line x1="28" y1="${oY}" x2="28" y2="${oY + 24}" stroke="#2b2d42" stroke-width="2.5"/>
+            <polygon points="28,${oY} 6,${oY + 6} 28,${oY + 12}" fill="#ff7a59" stroke="#2b2d42" stroke-width="1.6"/>
+            <line x1="112" y1="${bY}" x2="112" y2="${bY + 24}" stroke="#2b2d42" stroke-width="2.5"/>
+            <polygon points="112,${bY} 134,${bY + 6} 112,${bY + 12}" fill="#3a86ff" stroke="#2b2d42" stroke-width="1.6"/>
+            <rect x="46" y="12" width="48" height="46" rx="14" fill="#ffe680" stroke="#2b2d42" stroke-width="2.2"/>
+            <circle cx="62" cy="32" r="2.8" fill="#2b2d42"/>
+            <circle cx="78" cy="32" r="2.8" fill="#2b2d42"/>
+            <path d="M65,43 Q70,48 75,43" fill="none" stroke="#2b2d42" stroke-width="2.2" stroke-linecap="round"/>
           </svg>`;
         }
 
@@ -2016,6 +2490,7 @@ export default {
           bBtn.style.background = blueUp ? '#6f9bff' : 'var(--cell)';
           bBtn.textContent = blueUp ? '🚩 파랑: 올림' : '🏳️ 파랑: 내림';
           renderFlagMascot();
+          reportProgress(Math.round((stepIdx / data.prompts.length) * 100), { oUp: orangeUp, bUp: blueUp }, true);
         }
 
         oBtn.onclick = () => { ctx.sound('tap'); orangeUp = !orangeUp; syncFlags(); };
@@ -2026,7 +2501,7 @@ export default {
           if (orangeUp === cur.wantO && blueUp === cur.wantB) {
             ctx.sound('good');
             stepIdx++;
-            reportProgress(Math.round((stepIdx / data.prompts.length) * 100));
+            reportProgress(Math.round((stepIdx / data.prompts.length) * 100), { oUp: orangeUp, bUp: blueUp }, true);
             if (stepIdx >= data.prompts.length) finishLocalRound(true);
             else syncFlags();
           } else {
@@ -2047,13 +2522,13 @@ export default {
         css(grid, {
           display: 'grid',
           gridTemplateColumns: `repeat(${data.size}, 1fr)`,
-          gap: '6px',
+          gap: '5px',
           width: '100%',
-          maxWidth: '280px',
+          maxWidth: '235px',
           aspectRatio: '1',
         });
         data.nums.forEach((n) => {
-          const btn = makeTileBtn(String(n), { fontSize: data.size === 4 ? '18px' : '22px' });
+          const btn = makeTileBtn(String(n), { fontSize: data.size === 4 ? '17px' : '21px' });
           btn.onclick = () => {
             if (!roundActive) return;
             if (n === nextNum) {
@@ -2061,7 +2536,7 @@ export default {
               btn.style.background = '#6fd6b3';
               btn.style.color = '#fff';
               btn.disabled = true;
-              reportProgress(Math.round((nextNum / data.maxNum) * 100));
+              reportProgress(Math.round((nextNum / data.maxNum) * 100), { done: nextNum }, true);
               nextNum++;
               if (nextNum > data.maxNum) finishLocalRound(true);
             } else {
@@ -2085,13 +2560,13 @@ export default {
         const strip = document.createElement('div');
         css(strip, {
           display: 'flex',
-          gap: '6px',
+          gap: '5px',
           justifyContent: 'center',
-          marginBottom: '16px',
+          marginBottom: '12px',
         });
 
         const dpad = document.createElement('div');
-        css(dpad, { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', width: '100%', maxWidth: '300px' });
+        css(dpad, { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '7px', width: '100%', maxWidth: '300px' });
 
         function renderStrip() {
           progText.textContent = `남은 화살표: ${data.seq.length - cursor}개`;
@@ -2100,14 +2575,14 @@ export default {
           slice.forEach((dir, idx) => {
             const box = document.createElement('div');
             css(box, {
-              width: '40px',
-              height: '40px',
+              width: '38px',
+              height: '38px',
               border: '2px solid var(--ink)',
               borderRadius: '8px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: '20px',
+              fontSize: '19px',
               background: idx === 0 ? '#ffd84d' : 'var(--bg)',
               transform: idx === 0 ? 'scale(1.08)' : 'none',
             });
@@ -2121,7 +2596,7 @@ export default {
           if (dir === data.seq[cursor]) {
             ctx.sound('step');
             cursor++;
-            reportProgress(Math.round((cursor / data.seq.length) * 100));
+            reportProgress(Math.round((cursor / data.seq.length) * 100), { dir }, true);
             if (cursor >= data.seq.length) {
               finishLocalRound(true);
             } else {
@@ -2133,7 +2608,7 @@ export default {
         }
 
         [2, 0, 1, 3].forEach((dir) => {
-          const btn = makeTileBtn(SYM[dir], { height: '54px' });
+          const btn = makeTileBtn(SYM[dir], { height: '50px' });
           btn.onclick = () => pressDir(dir);
           dpad.appendChild(btn);
         });
@@ -2156,13 +2631,13 @@ export default {
       // 12. 짝 맞추기 기억력
       if (data.type === 'memory') {
         const renderCard = (kind) => {
-          if (kind === 'stone') return ctx.kit.stone('pink', 28);
-          if (kind === 'die') return ctx.kit.die(5, 28);
-          if (kind === 'pawn') return ctx.kit.pawn('mint', 28);
-          return ctx.kit.icon(kind, 28);
+          if (kind === 'stone') return ctx.kit.stone('pink', 24);
+          if (kind === 'die') return ctx.kit.die(5, 24);
+          if (kind === 'pawn') return ctx.kit.pawn('mint', 24);
+          return ctx.kit.icon(kind, 24);
         };
         const grid = document.createElement('div');
-        css(grid, { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px', width: '100%', maxWidth: '300px' });
+        css(grid, { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '5px', width: '100%', maxWidth: '290px' });
 
         const cards = [];
         let memorizing = true;
@@ -2171,7 +2646,7 @@ export default {
         let matched = 0;
 
         data.deck.forEach((kind, idx) => {
-          const btn = makeTileBtn(renderCard(kind), { height: '48px' });
+          const btn = makeTileBtn(renderCard(kind), { height: '42px' });
           btn.dataset.back = '0';
           btn.onclick = () => {
             if (!roundActive || memorizing || busy) return;
@@ -2193,7 +2668,7 @@ export default {
               cards[prevIdx].style.background = '#6fd6b3';
               btn.style.background = '#6fd6b3';
               matched++;
-              reportProgress(Math.round((matched / data.pairs) * 100));
+              reportProgress(Math.round((matched / data.pairs) * 100), null, true);
               if (matched >= data.pairs) finishLocalRound(true);
             } else {
               busy = true;
@@ -2233,20 +2708,20 @@ export default {
           stageEl.innerHTML = '';
           const p = data.pairs[step];
           const lbl = document.createElement('div');
-          css(lbl, { fontSize: '13px', fontWeight: '700', marginBottom: '10px', color: 'var(--soft)' });
+          css(lbl, { fontSize: '13px', fontWeight: '700', marginBottom: '8px', color: 'var(--soft)' });
           lbl.textContent = `문제 ${step + 1} / ${data.pairs.length}`;
 
           const row = document.createElement('div');
           css(row, { display: 'flex', gap: '10px', width: '100%', maxWidth: '310px' });
 
           [p.leftText, p.rightText].forEach((txt, side) => {
-            const btn = makeTileBtn(txt, { flex: '1', minHeight: '105px', fontSize: '20px' });
+            const btn = makeTileBtn(txt, { flex: '1', minHeight: '95px', fontSize: '19px' });
             btn.onclick = () => {
               if (!roundActive) return;
               if (side === p.answer) {
                 ctx.sound('step');
                 step++;
-                reportProgress(Math.round((step / data.pairs.length) * 100));
+                reportProgress(Math.round((step / data.pairs.length) * 100), null, true);
                 if (step >= data.pairs.length) finishLocalRound(true);
                 else drawPair();
               } else {
@@ -2261,110 +2736,202 @@ export default {
       }
     }
 
-    function showGameGuideAndCountdown(data, meta, token) {
-      if (token !== seqToken) return;
+    function renderGuideCard(state) {
+      const rIdx = state.round;
+      const data = state.rounds[rIdx];
+      const meta = GAME_META.find((g) => g.type === data.type) || {};
       clearStage();
 
       const guideBox = document.createElement('div');
       css(guideBox, {
         width: '100%',
-        maxWidth: '310px',
+        maxWidth: '320px',
+        maxHeight: '100%',
+        overflowY: 'auto',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         textAlign: 'center',
-        gap: '10px',
+        gap: '6px',
+        padding: '2px',
+        boxSizing: 'border-box',
       });
+
+      const badgeRow = document.createElement('div');
+      css(badgeRow, { display: 'flex', alignItems: 'center', gap: '6px' });
 
       const badge = document.createElement('span');
       css(badge, {
         background: '#ffd84d',
         border: '2px solid var(--ink)',
         borderRadius: '999px',
-        padding: '3px 12px',
-        fontSize: '12px',
+        padding: '2px 10px',
+        fontSize: '11px',
         fontWeight: '900',
         color: 'var(--ink)',
       });
       badge.textContent = `게임 설명 · Lv.${data.lv}`;
 
+      const remainBadge = document.createElement('span');
+      css(remainBadge, {
+        background: 'var(--bg)',
+        border: '1.5px solid var(--ink)',
+        borderRadius: '999px',
+        padding: '2px 8px',
+        fontSize: '11px',
+        fontWeight: '900',
+        color: 'var(--accent)',
+      });
+      remainBadge.textContent = '15초';
+
+      badgeRow.append(badge, remainBadge);
+
       const h = document.createElement('h3');
-      css(h, { margin: '0', fontSize: '20px', fontWeight: '900', color: 'var(--ink)' });
+      css(h, { margin: '0', fontSize: '17px', fontWeight: '900', color: 'var(--ink)', wordBreak: 'keep-all' });
       h.textContent = meta.title || '';
 
       const detailCard = document.createElement('div');
       css(detailCard, {
         width: '100%',
+        boxSizing: 'border-box',
         background: 'var(--bg)',
         border: '2px solid var(--ink)',
-        borderRadius: '12px',
-        padding: '12px 10px',
-        boxSizing: 'border-box',
-        fontSize: '13px',
+        borderRadius: '10px',
+        padding: '8px 9px',
+        fontSize: '11.5px',
         fontWeight: '700',
-        lineHeight: '1.55',
+        lineHeight: '1.45',
         color: 'var(--ink)',
         whiteSpace: 'pre-line',
+        wordBreak: 'keep-all',
       });
       detailCard.textContent = meta.detail || meta.hint || '';
 
-      const guideTimerTxt = document.createElement('div');
-      css(guideTimerTxt, { fontSize: '12px', fontWeight: '800', color: 'var(--soft)' });
-      guideTimerTxt.textContent = '5초 뒤 카운트다운이 시작됩니다…';
+      const skipBtn = document.createElement('button');
+      skipBtn.type = 'button';
+      skipBtn.id = 'party-skip-btn';
+      css(skipBtn, {
+        width: '100%',
+        boxSizing: 'border-box',
+        padding: '8px 10px',
+        borderRadius: '10px',
+        border: '2px solid var(--ink)',
+        fontSize: '13px',
+        fontWeight: '900',
+        cursor: 'pointer',
+        boxShadow: '0 2px 0 var(--ink)',
+      });
 
-      guideBox.append(badge, h, detailCard, guideTimerTxt);
+      const skipStatusRow = document.createElement('div');
+      skipStatusRow.id = 'party-skip-peers';
+      css(skipStatusRow, {
+        display: 'flex',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        gap: '4px',
+        width: '100%',
+      });
+
+      guideBox.append(badgeRow, h, detailCard, skipBtn, skipStatusRow);
       stageEl.appendChild(guideBox);
 
-      // 5초 동안 설명 표시 후 3.. 2.. 1.. 시작! 카운트다운
-      ctx.later(5000, () => {
-        if (token !== seqToken) return;
-        const steps = [
-          { label: '3', delay: 850, snd: 'tap' },
-          { label: '2', delay: 850, snd: 'tap' },
-          { label: '1', delay: 850, snd: 'tap' },
-          { label: '시작!', delay: 450, snd: 'good' },
-        ];
+      updateGuideSkipUI(state);
 
-        const runCountdown = (idx) => {
-          if (token !== seqToken) return;
-          if (idx >= steps.length) {
-            mountMiniGame(data);
+      // 15초 설명 타이머 및 자동 시작 트리거
+      const tickGuide = () => {
+        if (!latestState || latestState.phase !== 'play' || latestState.subPhase !== 'guide' || latestState.round !== rIdx) {
+          return;
+        }
+        const elapsed = performance.now() - guideShownAt;
+        const leftMs = Math.max(0, GUIDE_DURATION_MS - elapsed);
+        barEl.style.width = `${(leftMs / GUIDE_DURATION_MS) * 100}%`;
+        const secStr = `${Math.ceil(leftMs / 1000)}초`;
+        timeTextEl.textContent = `설명 ${secStr}`;
+        remainBadge.textContent = secStr;
+
+        if (leftMs <= 0 && guideTimeoutSentForRound !== rIdx) {
+          const fallbackDelay = ctx.me === 0 ? 0 : 1200 + Math.max(0, ctx.me) * 400;
+          if (elapsed >= GUIDE_DURATION_MS + fallbackDelay && ctx.me >= 0) {
+            guideTimeoutSentForRound = rIdx;
+            ctx.send({ t: 'guide-timeout', round: rIdx }, { quiet: true });
             return;
           }
-          const st = steps[idx];
-          ctx.sound(st.snd);
-          clearStage();
-          const numEl = document.createElement('div');
-          css(numEl, {
-            fontSize: st.label === '시작!' ? '44px' : '58px',
-            fontWeight: '900',
-            color: st.label === '시작!' ? 'var(--accent)' : 'var(--ink)',
-            textShadow: '0 3px 0 rgba(0,0,0,0.12)',
-          });
-          numEl.textContent = st.label;
-          stageEl.appendChild(numEl);
-          ctx.later(st.delay, () => runCountdown(idx + 1));
-        };
-
-        runCountdown(0);
-      });
+        }
+        guideTimerRaf = requestAnimationFrame(tickGuide);
+      };
+      guideTimerRaf = requestAnimationFrame(tickGuide);
     }
 
-    function beginRoundSequence(state) {
+    function updateGuideSkipUI(state) {
+      const skipBtn = stageEl.querySelector('#party-skip-btn');
+      const skipPeersEl = stageEl.querySelector('#party-skip-peers');
+      if (!skipBtn || !skipPeersEl) return;
+
+      const skipCount = state.guideSkips.filter(Boolean).length;
+      const total = state.n;
+      const iSkipped = ctx.me >= 0 && Boolean(state.guideSkips[ctx.me]);
+
+      if (ctx.me < 0) {
+        skipBtn.disabled = true;
+        skipBtn.style.background = 'var(--chip)';
+        skipBtn.style.color = 'var(--soft)';
+        skipBtn.textContent = `SKIP 대기 중 (${skipCount}/${total}명)`;
+      } else if (iSkipped) {
+        skipBtn.disabled = true;
+        skipBtn.style.background = '#d1fae5';
+        skipBtn.style.borderColor = '#10b981';
+        skipBtn.style.color = '#065f46';
+        skipBtn.style.cursor = 'default';
+        skipBtn.textContent = `✓ SKIP 완료! 전원 동의 시 즉시 시작 (${skipCount}/${total})`;
+      } else {
+        skipBtn.disabled = false;
+        skipBtn.style.background = '#6fd6b3';
+        skipBtn.style.borderColor = 'var(--ink)';
+        skipBtn.style.color = 'var(--ink)';
+        skipBtn.style.cursor = 'pointer';
+        skipBtn.textContent = `SKIP (${skipCount}/${total}명)`;
+        skipBtn.onclick = () => {
+          if (!latestState || latestState.subPhase !== 'guide' || latestState.guideSkips[ctx.me]) return;
+          ctx.sound('tap');
+          ctx.send({ t: 'skip-guide', round: latestState.round }, { quiet: true });
+        };
+      }
+
+      skipPeersEl.innerHTML = '';
+      for (let i = 0; i < total; i++) {
+        const done = Boolean(state.guideSkips[i]);
+        const chip = document.createElement('span');
+        css(chip, {
+          fontSize: '10px',
+          padding: '1px 6px',
+          borderRadius: '999px',
+          border: '1px solid var(--line)',
+          background: done ? '#d1fae5' : 'var(--chip)',
+          color: done ? '#065f46' : 'var(--soft)',
+          fontWeight: done ? '800' : '600',
+        });
+        chip.textContent = `${done ? '✓' : '·'} ${ctx.names[i]}`;
+        skipPeersEl.appendChild(chip);
+      }
+    }
+
+    function beginGuideIntro(state) {
       const token = ++seqToken;
       const rIdx = state.round;
       const data = state.rounds[rIdx];
       const meta = GAME_META.find((g) => g.type === data.type) || {};
-      livePcts = {};
+      livePeers = {};
       roundActive = false;
       submittedThisRound = false;
+      guideReadyRound = -1;
       cancelAnimationFrame(rafId);
 
       rnumEl.textContent = `${rIdx + 1} / ${state.totalRounds}`;
       titleEl.textContent = '종목 추첨 중…';
       barEl.style.width = '100%';
-      timeTextEl.textContent = '18.0초';
-      renderPeers(state);
+      timeTextEl.textContent = '설명 15초';
+      renderRivalsDock(state);
+      startRivalLoop();
 
       const startRoulette = () => {
         if (token !== seqToken) return;
@@ -2372,14 +2939,16 @@ export default {
         let spin = 0;
         const spinStep = () => {
           if (token !== seqToken) return;
-          if (spin < 7) {
+          if (spin < 6) {
             const sample = GAME_META[spin % GAME_META.length];
             showBanner(null, `🎰 ${sample.title}`, `라운드 ${rIdx + 1}`);
             spin++;
-            ctx.later(100, spinStep);
+            ctx.later(95, spinStep);
           } else {
             titleEl.textContent = `${meta.title} (Lv.${data.lv})`;
-            showGameGuideAndCountdown(data, meta, token);
+            guideReadyRound = rIdx;
+            guideShownAt = performance.now();
+            renderGuideCard(latestState || state);
           }
         };
         spinStep();
@@ -2418,10 +2987,54 @@ export default {
             ul.appendChild(li);
           });
         box.appendChild(ul);
-        ctx.later(1500, startRoulette);
+        ctx.later(1400, startRoulette);
       } else {
         startRoulette();
       }
+    }
+
+    function beginCountdownAndPlay(state) {
+      const token = ++seqToken;
+      const rIdx = state.round;
+      const data = state.rounds[rIdx];
+      const meta = GAME_META.find((g) => g.type === data.type) || {};
+
+      rnumEl.textContent = `${rIdx + 1} / ${state.totalRounds}`;
+      titleEl.textContent = `${meta.title} (Lv.${data.lv})`;
+      barEl.style.width = '100%';
+      timeTextEl.textContent = '18.0초';
+      renderRivalsDock(state);
+      startRivalLoop();
+
+      const steps = [
+        { label: '3', delay: 850, snd: 'tap' },
+        { label: '2', delay: 850, snd: 'tap' },
+        { label: '1', delay: 850, snd: 'tap' },
+        { label: '시작!', delay: 450, snd: 'good' },
+      ];
+
+      const runCountdown = (idx) => {
+        if (token !== seqToken) return;
+        if (idx >= steps.length) {
+          mountMiniGame(data);
+          return;
+        }
+        const st = steps[idx];
+        ctx.sound(st.snd);
+        clearStage();
+        const numEl = document.createElement('div');
+        css(numEl, {
+          fontSize: st.label === '시작!' ? '40px' : '54px',
+          fontWeight: '900',
+          color: st.label === '시작!' ? 'var(--accent)' : 'var(--ink)',
+          textShadow: '0 3px 0 rgba(0,0,0,0.12)',
+        });
+        numEl.textContent = st.label;
+        stageEl.appendChild(numEl);
+        ctx.later(st.delay, () => runCountdown(idx + 1));
+      };
+
+      runCountdown(0);
     }
 
     return {
@@ -2429,38 +3042,67 @@ export default {
         latestState = state;
         if (state.phase === 'lobby') {
           renderedPhase = 'lobby';
+          renderedSubPhase = '';
           renderedRound = -1;
+          cancelAnimationFrame(rivalRafId);
           renderLobby(state);
           return;
         }
         if (state.round >= state.totalRounds) {
           seqToken++;
           renderedPhase = 'end';
+          renderedSubPhase = '';
           renderedRound = state.round;
           roundActive = false;
           cancelAnimationFrame(rafId);
+          cancelAnimationFrame(rivalRafId);
+          rivalsDock.style.display = 'none';
           titleEl.textContent = '최종 집계 완료!';
           rnumEl.textContent = `${state.totalRounds} / ${state.totalRounds}`;
           showBanner(ctx.kit.mascot(5, 'wow'), '모든 라운드 종료!', '최종 순위표를 확인해 봐!');
           return;
         }
-        if (renderedPhase !== 'play' || state.round !== renderedRound) {
-          renderedPhase = 'play';
-          renderedRound = state.round;
-          beginRoundSequence(state);
+
+        const isNewRound = renderedPhase !== 'play' || state.round !== renderedRound;
+        renderedPhase = 'play';
+        renderedRound = state.round;
+
+        if (state.subPhase === 'guide') {
+          if (isNewRound || renderedSubPhase !== 'guide') {
+            renderedSubPhase = 'guide';
+            beginGuideIntro(state);
+          } else {
+            if (guideReadyRound === state.round) {
+              updateGuideSkipUI(state);
+            }
+            renderRivalsDock(state);
+          }
+          return;
+        }
+
+        if (isNewRound || renderedSubPhase !== 'play') {
+          renderedSubPhase = 'play';
+          beginCountdownAndPlay(state);
         } else {
-          renderPeers(state);
+          renderRivalsDock(state);
         }
       },
       peek(p, data) {
         if (!data || data.r !== renderedRound) return;
-        livePcts[p] = data.pct;
-        if (latestState) renderPeers(latestState);
+        livePeers[p] = {
+          pct: data.pct || 0,
+          snap: data.snap || null,
+          at: performance.now(),
+          flash: data.flash || '',
+        };
+        if (latestState) renderRivalsDock(latestState);
       },
       dispose() {
         seqToken++;
         roundActive = false;
         cancelAnimationFrame(rafId);
+        cancelAnimationFrame(rivalRafId);
+        cancelAnimationFrame(guideTimerRaf);
         if (cleanupGame) {
           try { cleanupGame(); } catch {}
         }
