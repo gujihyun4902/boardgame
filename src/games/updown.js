@@ -50,10 +50,10 @@ const face = (n, cls = '', style = '', attr = '') =>
   `<div class="uk-cf ${cls}" style="--h:${heat(n)};${style}"${attr}><i class="tl">${n}</i><b>${n}</b><i class="br">${n}</i></div>`;
 // 스티커 이모티콘: ❌ 건드리지 마 · ⭕ 써도 돼 · ✋ 멈춰 · 🙏 부탁해 · 😱 헉 · 😭 눈물 · 💀 망했다 · 👍 좋아
 // 번호는 친구 폰과 주고받는 값이라 새 이모티콘은 뒤에 붙이고, 쟁반 순서는 TRAY로 정해요
-const EMO = ['❌', '⭕', '🙏', '😱', '👍', '✋', '😭', '💀', '제발', '멈춰', '그만해'];
+const EMO = ['❌', '⭕', '🙏', '😱', '👍', '✋', '😭', '💀', '제발', '멈춰', '그만해', '진정해', '알겠어', '에바', '이거', '망쳐', '?'];
 const TRAY = [0, 1, 5, 2, 3, 6, 7, 4];   // 윗줄 이모티콘
-const WORDS = [8, 9, 10];                // 아랫줄 한글 스티커
-const INK = { 8: '#d81b60', 9: '#c62828', 10: '#5e2a84' }; // 한글 스티커 글자색
+const WORDS = [[8, 9, 10, 11, 12], [13, 14, 15, 16]]; // 아랫줄 한글 스티커 (두 줄)
+const INK = { 8: '#d81b60', 9: '#c62828', 10: '#5e2a84', 11: '#1e7a4c', 12: '#1565c0', 13: '#e65100', 14: '#2f3e66', 15: '#212121', 16: '#6a1b9a' }; // 한글 스티커 글자색
 const grade = (left) => (left === 0 ? '완벽해!' : left <= 10 ? '대단해!' : left <= 20 ? '잘했어!' : left <= 35 ? '괜찮았어' : '다음엔 더 잘할 수 있어');
 
 // 바깥 화면 색 (게임 화면에 있는 동안만, 나가면 엔진이 되돌려요)
@@ -101,7 +101,7 @@ const CSS = `
 .uk-tray[hidden]{display:none}
 .uk-desk .uk-tray button{flex:1;min-width:0;height:44px;border:0;border-radius:22px;background:transparent;padding:0;font-size:24px;line-height:1;
   font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;transition:transform .08s}
-.uk-desk .uk-tray .words button{height:34px;border-radius:17px;font:900 16px/1 -apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+.uk-desk .uk-tray .words button{height:30px;border-radius:15px;font:900 15px/1 -apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
   color:var(--ink);background:rgba(255,243,223,.9);margin:0 3px;letter-spacing:-.3px}
 .uk-desk .uk-tray button.on{background:rgba(255,243,223,.92);transform:translateY(-3px);box-shadow:0 0 0 3px #c0392b,0 6px 12px rgba(0,0,0,.4)}
 .uk-tray.hint{animation:ukhint .7s}
@@ -156,7 +156,7 @@ export default {
     '▲ 오름 더미 두 개(1부터)에는 더 큰 수만, ▼ 내림 더미 두 개(100부터)에는 더 작은 수만 낼 수 있어요.',
     '딱 10 차이 나는 카드는 거꾸로 낼 수 있어요(되돌리기). 오름 더미 44 위에 34, 내림 더미 52 위에 62처럼요.',
     '내 차례에는 2장 이상 내요(덱이 다 떨어지면 1장 이상). 다 냈으면 "차례 끝"을 눌러 손패를 다시 채워요.',
-    '숫자는 말하면 안 돼요! 대신 스티커(❌ 건드리지 마 · ⭕ 써도 돼 · ✋ 멈춰 · 🙏 · 😱 · 😭 · 💀 · 👍 · 제발 · 멈춰 · 그만해)를 골라 더미나 빈 곳을 막 눌러요. 누를 때마다 찍히고 1초 뒤에 사라져요.',
+    '숫자는 말하면 안 돼요! 대신 스티커(❌ 건드리지 마 · ⭕ 써도 돼 · ✋ 멈춰 · 🙏 · 😱 · 😭 · 💀 · 👍 · 제발 · 멈춰 · 그만해 · 진정해 · 알겠어 · 에바 · 이거 · 망쳐 · ?)를 골라 더미나 빈 곳을 막 눌러요. 누를 때마다 찍히고 1초 뒤에 사라져요.',
     '98장을 다 내면 다 같이 이겨요. 차례인 사람이 낼 카드가 없으면 거기서 져요. 남은 카드(덱+손패)가 적을수록 아깝게 진 거예요.',
   ],
   score: { label: '남은 카드', order: 'low', format: (v) => '남은 ' + v + '장' },
@@ -232,7 +232,7 @@ export default {
       <div class="uk-msg"><div class="m"></div><div><b></b><span></span></div></div>
       <div class="uk-piles"></div><div class="uk-space"></div>
       <div class="uk-tray"${ctx.me < 0 ? ' hidden' : ''}><div class="row">${TRAY.map((k) => `<button data-a="emo" data-e="${k}">${EMO[k]}</button>`).join('')}</div>
-        <div class="row words">${WORDS.map((k) => `<button data-a="emo" data-e="${k}" style="--ink:${INK[k]}">${EMO[k]}</button>`).join('')}</div></div>
+        ${WORDS.map((row) => `<div class="row words">${row.map((k) => `<button data-a="emo" data-e="${k}" style="--ink:${INK[k]}">${EMO[k]}</button>`).join('')}</div>`).join('')}</div>
       <div class="uk-mid"></div><div class="uk-fan"></div><div class="uk-stk"></div></div>`;
     const desk = ctx.board.querySelector('.uk-desk');
     const $ = (sel) => desk.querySelector(sel);
