@@ -114,19 +114,24 @@ async function showLobby(g, room) {
   $('botMinus').onclick = () => setBots(-1);
   $('botPlus').onclick = () => setBots(1);
   $('roomStart').onclick = async () => {
+    // 누르는 순간 자리를 다시 읽어요 (들어온 친구 알림을 놓쳤어도 시작할 수 있게)
+    try { L.seats = await net.getSeats(room.code); draw(); } catch {}
     const n = L.seats.length + L.room.bots;
     if (n < g.players.min) return ui.toast(`${g.players.min}명이 모여야 시작할 수 있어요`);
     $('roomStart').disabled = true;
     try { await net.updateRoom(room.code, { status: 'play' }); } catch (e) { ui.toast(e.message); $('roomStart').disabled = false; return; }
     checkStart();   // 실시간 알림이 늦거나 빠져도 방장은 바로 시작해요
   };
-  // 방이 시작됐는지 직접 물어봐요. 실시간 알림을 놓친 폰도 몇 초 안에 따라 들어가요
+  // 방이 시작됐는지, 누가 들어왔는지 직접 물어봐요. 실시간 알림을 놓친 폰도 몇 초 안에 맞춰져요
   async function checkStart() {
     if (lobby !== L) return;
     const r = await net.getRoom(room.code).catch(() => null);
-    if (r && r.status === 'play' && lobby === L) { closeLobby(); playRoom(g, r); }
+    if (lobby !== L) return;
+    if (r && r.status === 'play') { closeLobby(); playRoom(g, r); return; }
+    if (r && !host) L.room = r;
+    loadSeats();
   }
-  L.poll = setInterval(checkStart, 4000);
+  L.poll = setInterval(checkStart, 3000);
   async function setBots(d) {
     if (!host) return;
     const v = Math.max(0, Math.min(g.players.max - L.seats.length, L.room.bots + d));
