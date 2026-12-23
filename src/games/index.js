@@ -11,6 +11,7 @@ export const GAME_FILES = [
   './deguri-team.js',
   './yacht.js',
   './multtae.js',
+  './jar-moon.js',
   './deguri-code.js',
 ];
 
