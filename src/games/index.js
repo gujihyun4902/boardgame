@@ -8,6 +8,7 @@ export const GAME_FILES = [
   './sand-party.js',
   './deguri-yut.js',
   './nunchi.js',
+  './deguri-team.js',
   './yacht.js',
   './multtae.js',
 ];

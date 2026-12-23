@@ -224,11 +224,12 @@ async function startMatch(g, opt) {
     // 게임을 나가면 저절로 취소되는 타이머
     later: (ms, fn) => later(M, ms, fn),
     // 서버에 저장하지 않고 방의 다른 폰들에 잠깐 보여 줄 것(만드는 중인 모습 등). 받는 쪽은 view가 돌려준 peek(p, data)
-    peek: (data) => {
+    // ms: 최대 몇 ms마다 보낼지 (기본 250, 가장 짧게 100). 그사이 여러 번 부르면 마지막 것만 가요
+    peek: (data, ms = 250) => {
       if (!M.alive || !M.net || !M.stop || !M.stop.broadcast) return;
       M.peekData = data;
       if (M.peekTimer) return;
-      M.peekTimer = later(M, 250, () => { M.peekTimer = 0; M.stop.broadcast({ p: M.me, d: M.peekData }); });
+      M.peekTimer = later(M, Math.max(100, +ms || 250), () => { M.peekTimer = 0; M.stop.broadcast({ p: M.me, d: M.peekData }); });
     },
     // 게임 화면에 있는 동안만 테마 색 바꾸기: { '--bg': '#123', '--felt': '#456' } 처럼 CSS 변수만. 나가면 엔진이 되돌려요
     theme: (vars) => M.alive && ui.theme(vars),
