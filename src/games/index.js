@@ -9,6 +9,7 @@ export const GAME_FILES = [
   './deguri-yut.js',
   './nunchi.js',
   './deguri-team.js',
+  './dangle.js',
   './yacht.js',
   './multtae.js',
   './jar-moon.js',
