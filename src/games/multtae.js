@@ -4,8 +4,8 @@
 const R = {};
 /* 물때 - 내용물(직업, 카드, 몬스터, 물건, 시나리오). 규칙은 engine.js
    행동 문법: 단계는 ';' 로 나눔. 첫 낱말이 행동, 뒤가 옵션
-   m이동 a공격 h회복 hall모두회복 sh방어 ret반격 st상태주기 d직접피해 wall소금벽 trap덫 loot줍기 rec카드되찾기 tide물높이 sum부르기 xp경험 X소멸
-   옵션: r사거리 t대상수 all전부 p관통 push밀기 pull당기기 jump도약 wet/self/hi/lo 조건 추가 피해, 상태이름 */
+   m이동 a공격 h회복 hall모두회복 sh방어 ret반격 st상태주기 d직접피해 wall소금벽 trap덫 loot줍기 rec카드되찾기 tide물높이 hold물높이붙잡기 sum부르기 pet갈매기바로움직이기 xp경험 X소멸
+   옵션: r사거리 t대상수 all전부 p관통 push밀기 pull당기기 jump도약 wet/self/hi/lo/coin/pair 조건 추가 피해, 상태이름 */
 (function (root) {
   const D = {};
 
@@ -14,6 +14,11 @@ const R = {};
     diver: { name: '잠수부', who: '모래', color: '#4fc3a1', hp: 9, grow: 2, hand: 10, swim: 1, desc: '깊은 물도 자유롭게 다녀요. 물속에서 공격하면 더 아파요.' },
     angler: { name: '전기 낚시꾼', who: '도롱', color: '#6fb1ff', hp: 7, grow: 1, hand: 9, desc: '멀리서 낚아채고 감전시켜요. 젖은 적에게 특히 강해요.' },
     salter: { name: '소금 약사', who: '백설기', color: '#e58fb1', hp: 8, grow: 1, hand: 10, desc: '동료를 치료하고 소금벽으로 길을 막아요. 독도 잘 써요.' },
+    // need: 단계를 이만큼 깨면 열려요
+    smug: { name: '밀수꾼', who: '까치', color: '#b58cff', hp: 8, grow: 1, hand: 10, need: 2, desc: '빠르게 치고 숨어요. 덫을 놓고 동전을 줍고, 동료와 함께 노리면 더 아파요.' },
+    ringer: { name: '종 수리공', who: '두리', color: '#d98a4b', hp: 10, grow: 2, hand: 9, need: 3, desc: '종을 울려 주변 적을 밀치고 기절시켜요. 느리지만 한 방이 커요.' },
+    tamer: { name: '갈매기 조련사', who: '나루', color: '#f2efe4', hp: 7, grow: 1, hand: 10, need: 5, desc: '갈매기를 두 마리까지 불러 같이 싸워요. 갈매기가 적의 눈길도 끌어 줘요.' },
+    seer: { name: '물때 점쟁이', who: '보름', color: '#7f9cf5', hp: 7, grow: 1, hand: 10, need: 7, desc: '물높이를 바꾸고 붙잡아 둬요. 적을 물에 빠뜨리고 동료의 길을 열어요.' },
   };
 
   // [id, 이름, 순서값, 위, 아래, 레벨]
@@ -105,6 +110,93 @@ const R = {};
       ['오래된 소금', 18, 'hall6 r4; xp2; X', 'm4; h4 r2', 6],
       ['하얀 재', 57, 'a4 r3 t3 poison; xp2; X', 'rec2; m3; X', 6],
     ],
+    smug: [
+      ['슬쩍 긋기', 11, 'a2 pair1', 'm4'],
+      ['뒷주머니', 23, 'a2; loot1', 'm3; loot1'],
+      ['낚싯줄 덫', 48, 'trap3 r2; xp1', 'm4; trap2 r1'],
+      ['연막', 6, 'a1 disarm', 'm4; st hide; X'],
+      ['등 뒤의 칼', 34, 'a3 pair2; xp1', 'm3'],
+      ['던지는 갈고리', 27, 'a2 r3 pull1', 'm5'],
+      ['뱃삯 흥정', 57, 'a2 coin2; xp1', 'loot2; m2'],
+      ['지붕 넘기', 14, 'a2 bleed', 'm5 jump'],
+      ['야반도주', 9, 'a4 bleed; m2; xp2; X', 'm3; rec1; X'],
+      ['가짜 상자', 66, 'a3 push1', 'm2; h2'],
+      ['두 번 긋기', 19, 'a2 t2 pair1; xp1', 'm4; loot1', 2],
+      ['녹슨 압정', 43, 'trap4 r3; xp1', 'm4; d1 r1', 2],
+      ['망보기', 8, 'd0 r3 t2 mark; xp1', 'm3; st strong', 3],
+      ['무거운 자루', 62, 'a4 coin2; xp1', 'loot3; m3', 3],
+      ['어둠 속으로', 5, 'a3 pair2; st hide; X', 'm6', 4],
+      ['목덜미', 31, 'a4 p2 pair2; xp1', 'm3; d0 r1 disarm', 4],
+      ['폭죽 상자', 52, 'd2 r3 all; xp2; X', 'm4 jump; trap3 r1', 5],
+      ['칼 세 자루', 25, 'a3 r3 t3; xp1', 'm5; loot1', 5],
+      ['마지막 거래', 38, 'a6 coin3 pair2; xp2; X', 'm4; h4', 6],
+      ['그림자 셋', 7, 'a4 t2 pair2 bleed', 'm5 jump; st strong', 6],
+    ],
+    ringer: [
+      ['망치질', 63, 'a4', 'm2; sh1'],
+      ['낮은 울림', 72, 'a2 all push1; xp1', 'm3'],
+      ['금 간 종', 54, 'a3 push2', 'm3'],
+      ['귀 막아', 39, 'a2 stun; xp1; X', 'm3; st strong'],
+      ['받침대 세우기', 28, 'sh2; ret1', 'm2; h2'],
+      ['먼 종소리', 81, 'a2 r2 all; xp1', 'm2; d0 r2 mark'],
+      ['쇳물 붓기', 68, 'a3 p3 bleed', 'wall r1; m2'],
+      ['종줄 당기기', 45, 'a2 r3 pull2', 'm4'],
+      ['열두 번 울림', 88, 'a4 all push2; xp2; X', 'rec1; m2; X'],
+      ['달군 망치', 59, 'a5 push1', 'm3; sh1', 2],
+      ['맑은 소리', 33, 'hall2 r3; xp1', 'm3; st strong r2', 2],
+      ['울리는 바닥', 76, 'a3 all push1; xp1', 'm3; d1 r1', 3],
+      ['무거운 발걸음', 41, 'a4 root', 'm4; sh1', 3],
+      ['깨진 음', 49, 'a3 all disarm; xp2; X', 'm3; ret2', 4],
+      ['종틀 방패', 21, 'sh3; ret2; xp1', 'm3; sh1 r2', 4],
+      ['큰 종', 84, 'a7 push2; xp1', 'm3; h2', 5],
+      ['메아리', 56, 'a3 r3 t3 push1; xp1', 'rec2; m2; X', 5],
+      ['온 마을에 울리는', 90, 'a5 r2 all stun; xp3; X', 'm3; hall2 r2', 6],
+      ['수리 끝', 37, 'a5 p2; sh2', 'h4; m3', 6],
+    ],
+    tamer: [
+      ['휘파람', 26, 'sum pet; xp1', 'm3; pet'],
+      ['물어 와', 32, 'pet1', 'm3; loot2'],
+      ['장갑 낀 손', 41, 'a3', 'm4'],
+      ['새총', 24, 'a2 r3', 'm4'],
+      ['둥지 틀기', 58, 'sum pet; hall1 r3', 'm3; h2 r3'],
+      ['쪼아라', 17, 'pet1; a1 r3', 'm3; sh1 r3'],
+      ['빵 부스러기', 64, 'a2 r3 pull2', 'm2; h3 r3'],
+      ['깃털 바람', 46, 'a2 all push1; xp1', 'm5 jump'],
+      ['떼 부르기', 35, 'sum pet; sum pet; xp2; X', 'rec1; m3; X'],
+      ['눈 가리기', 13, 'a1 r3 disarm; xp1', 'm3; st strong r3'],
+      ['높이 날아', 20, 'pet2; xp1', 'm4; pet', 2],
+      ['날카로운 돌', 29, 'a3 r3 bleed', 'm4; loot1', 2],
+      ['새끼 돌보기', 52, 'sum pet; h3 r3; xp1', 'm3; hall1 r3', 3],
+      ['같이 노려', 38, 'a3 r3 pair2; xp1', 'm4; d0 r3 mark', 3],
+      ['두 번 휘파람', 15, 'pet1; pet1; xp2; X', 'm4; pet', 4],
+      ['폭풍 앞의 새', 10, 'a3 r3 t2 push1; xp1', 'm6 jump', 4],
+      ['대장 갈매기', 44, 'sum pet; pet2; xp1', 'm4; sh1 r4', 5],
+      ['하늘 가득', 61, 'd2 r4 all; xp2; X', 'rec2; m2; X', 5],
+      ['오랜 친구', 22, 'pet3; a3 r3; xp1', 'm4; hall2 r4', 6],
+      ['돌아온 떼', 48, 'sum pet; sum pet; pet2; xp2; X', 'm5; h3 r3', 6],
+    ],
+    seer: [
+      ['물그릇', 30, 'a2 r3', 'm4'],
+      ['밀물 점', 16, 'tide+1; a2 r3 hi1; xp1', 'm3; tide+1'],
+      ['썰물 점', 18, 'tide-1; a2 r3 lo1; xp1', 'm3; tide-1'],
+      ['멈춘 물', 53, 'hold; a2 r3; xp1', 'm3; hold'],
+      ['떠밀기', 42, 'a2 r3 push2', 'm4'],
+      ['젖은 손', 37, 'a2 r3 wet2', 'm3; h2'],
+      ['물의 끈', 24, 'd0 r3 t2 root; xp1', 'm3; st strong r2'],
+      ['잔잔한 말', 55, 'h3 r3', 'm3; sh1 r3'],
+      ['보름사리', 12, 'tide+2; a4 r3 hi1; xp2; X', 'rec1; m3; X'],
+      ['거꾸로 흐르기', 69, 'a3 r3 pull3', 'm4 jump'],
+      ['큰 물결', 47, 'a2 r3 t2 push2; xp1', 'm4; tide+1', 2],
+      ['마른 길', 21, 'tide-1; hall2 r3; xp1', 'm5; tide-1', 2],
+      ['깊은 눈', 33, 'a3 r4 wet2 mark; xp1', 'm3; hold', 3],
+      ['물거울', 14, 'sh2 r3; st hide r3; X', 'm4; h2 r3', 3],
+      ['달의 손짓', 40, 'a3 r4 hi2 lo2; xp1', 'm4; st strong', 4],
+      ['가라앉히기', 60, 'd2 r3 t2 root; xp1', 'm3; tide+1; h1', 4],
+      ['그믐', 11, 'tide-2; a4 r4 t2 lo2; xp2; X', 'm5; sh1', 5],
+      ['해일', 71, 'a3 r3 all push3; xp2; X', 'm4; tide+1', 5],
+      ['모든 물때', 28, 'a5 r4 wet3; xp1', 'rec2; m4; X', 6],
+      ['고요한 바다', 9, 'hold; hall4 r4; xp1', 'm5; tide-1', 6],
+    ],
   };
   D.cards = {};
   for (const c in C) C[c].forEach((x, i) => {
@@ -121,6 +213,7 @@ const R = {};
 
   // 행동의 m, a 숫자는 기본값에 더하는 값
   D.monsters = {
+    pet: { name: '길들인 갈매기', pet: 1, hp: 3, m: 4, a: 1, r: 1, fly: 1, coin: 0, acts: [[0, 'm0; a0']] },
     crab: { name: '녹슨 게', hp: 6, m: 2, a: 2, r: 1, shield: 1, coin: 1, acts: [[50, 'm0; a0'], [72, 'm-1; a1'], [30, 'sh1; a-1'], [55, 'm0; a0 push1'], [38, 'm1; a-1'], [80, 'a1 all']] },
     eel: { name: '전깃장어', hp: 5, m: 4, a: 2, r: 1, swim: 1, coin: 1, acts: [[24, 'm0; a0 wet1'], [18, 'm1; a-1'], [40, 'm0; a0 wet2'], [62, 'm-1; a1'], [33, 'a0 all wet1'], [12, 'm0; st hide']] },
     rat: { name: '부두 쥐떼', hp: 4, m: 4, a: 1, r: 1, coin: 1, acts: [[10, 'm0; a0'], [17, 'm1; a0'], [28, 'm0; a0 poison'], [35, 'm-1; a1'], [22, 'm0; a0 bleed'], [45, 'a0; h2']] },
@@ -268,7 +361,7 @@ const R = {};
     const st = o.st.map(s => D.status[s].n).join('·'), rg = o.r ? ` · 거리 ${o.r}` : '', tg = o.all ? (o.r ? ' · 범위 안 전부' : ' · 맞닿은 적 전부') : o.t > 1 ? ` · 대상 ${o.t}` : '';
     const val = (b) => base ? Math.max(0, base[b] + o.n) : o.n;
     const extra = [o.p && `관통 ${o.p}`, o.push && `밀기 ${o.push}`, o.pull && `당기기 ${o.pull}`, st, o.adv && '패 두 장 중 좋은 쪽',
-      o.wet && `적이 물속이면 +${o.wet}`, o.self && `내가 물속이면 +${o.self}`, o.hi && `만조면 +${o.hi}`, o.lo && `썰물이면 +${o.lo}`].filter(Boolean).join(', ');
+      o.wet && `적이 물속이면 +${o.wet}`, o.self && `내가 물속이면 +${o.self}`, o.hi && `만조면 +${o.hi}`, o.lo && `썰물이면 +${o.lo}`, o.coin && `이번에 동전을 주웠으면 +${o.coin}`, o.pair && `적 옆에 동료가 있으면 +${o.pair}`].filter(Boolean).join(', ');
     const ex = extra ? ` (${extra})` : '';
     switch (o.v) {
       case 'm': return `이동 ${val('m')}${o.jump ? ' (도약)' : ''}`;
@@ -283,7 +376,9 @@ const R = {};
       case 'trap': return `덫 놓기 ${o.n}${rg}`;
       case 'loot': return `줍기 ${o.n}`;
       case 'rec': return `버린 카드 ${o.n}장 되찾기`;
-      case 'tide': return o.n > 0 ? '물높이 올리기' : '물높이 내리기';
+      case 'hold': return '다음 라운드까지 물높이 그대로';
+      case 'pet': return `내 갈매기 바로 움직이고 공격${o.n ? ` (+${o.n})` : ''}`;
+      case 'tide': return o.n > 1 ? '물높이를 만조로' : o.n < -1 ? '물높이를 썰물로' : o.n > 0 ? '물높이 올리기' : '물높이 내리기';
       case 'sum': return `${D.monsters[o.what].name} 부르기`;
       case 'xp': return `경험 ${o.n}`;
       case 'X': return '쓰면 소멸';
@@ -294,8 +389,17 @@ const R = {};
   // ---------- 캠페인
   G.newGame = (seed, classes, diff) => ({
     v: 1, screen: 'town', seed: seed | 0, rolls: 0, diff: diff || 0, done: [], open: [1], seq: 0, fx: [], battle: null, last: null,
-    party: classes.map(c => ({ cls: c, lv: 1, xp: 0, gold: 10, pool: Object.values(D.cards).filter(x => x.cls === c && x.lv === 1).map(x => x.id), deck: Object.values(D.cards).filter(x => x.cls === c && x.lv === 1).map(x => x.id), perks: [], items: [] })),
+    party: classes.map(newHero), bench: {},
   });
+  const newHero = c => { const l = Object.values(D.cards).filter(x => x.cls === c && x.lv === 1).map(x => x.id); return { cls: c, lv: 1, xp: 0, gold: 10, pool: l, deck: l.slice(), perks: [], items: [] }; };
+  // 새로 온 인물도 같은 레벨에서 시작. 레벨마다 카드 한 장과 패 다듬기 하나
+  G.heroAt = (c, lv) => {
+    const h = newHero(c); h.lv = lv; h.xp = XP[lv - 1];
+    for (let l = 2; l <= lv; l++) { const two = Object.values(D.cards).filter(x => x.cls === c && x.lv === l); h.pool.push((two[l % 2] || two[0]).id); h.perks.push(['calm', 'push', 'body'][l % 3]); }
+    h.deck = h.pool.slice(-D.classes[c].hand); return h;
+  };
+  // 이번 라운드에서 i 라운드 뒤의 물높이
+  G.tideAt = (B, i) => i < 1 || (i === 1 && B.hold) ? B.tide : D.scenarios.find(s => s.id === B.scn).tide[(B.round - 1 + i) % D.scenarios.find(s => s.id === B.scn).tide.length];
   G.canLevel = h => h.lv < 6 && h.xp >= XP[h.lv];
   G.maxHp = h => { const c = D.classes[h.cls]; return c.hp + c.grow * (h.lv - 1) + 2 * h.perks.filter(p => p === 'body').length + (h.items.includes('vest') ? 3 : 0); };
   G.level = S => Math.max(0, Math.min(5, Math.round(S.party.reduce((a, h) => a + h.lv, 0) / S.party.length) - 1 + S.diff));
@@ -339,7 +443,7 @@ const R = {};
   function spawn(S, t, k, e) {
     const B = S.battle, m = D.monsters[t], L = B.L; B.num[t] = (B.num[t] || 0) + 1;
     const hp = m.boss ? Math.round(m.hp * (.4 + .8 * S.party.length) * (1 + .16 * L)) : Math.round(m.hp * (1 + .2 * L) * (e ? 1.5 : 1));
-    const u = { id: t + B.num[t], side: 'm', t, num: B.num[t], e: e ? 1 : 0, k, hp, max: hp, st: {}, sh: 0, ret: 0, swim: m.swim || 0, fly: m.fly || 0 };
+    const u = { id: t + B.num[t], side: m.pet ? 'a' : 'm', t, num: B.num[t], e: e ? 1 : 0, k, hp, max: hp, st: {}, sh: 0, ret: 0, swim: m.swim || 0, fly: m.fly || 0 };
     B.units.push(u); return u;
   }
   G.stats = (B, u) => { const m = D.monsters[u.t]; return { m: m.m, a: m.a + Math.floor(B.L / 2) + (u.e || 0), r: m.r, shield: (m.shield || 0) }; };
@@ -353,13 +457,15 @@ const R = {};
   const fx = (S, o) => S.fx.push(o);
 
   // ---------- 지도 계산
+  // 편: 인물(h)과 갈매기(a)는 같은 편
+  const team = u => u.side === 'm' ? 'm' : 'h';
   const alive = u => !u.out && u.hp > 0;
-  const live = B => B.units.filter(u => alive(u) && (u.side === 'h' || B.seen[u.k]));
+  const live = B => B.units.filter(u => alive(u) && (u.side !== 'm' || B.seen[u.k]));
   const unit = (B, id) => B.units.find(u => u.id === id);
   const at = (B, k) => B.units.find(u => alive(u) && u.k === k);
   const depth = (B, k) => B.cells[k] ? Math.max(0, B.tide - B.cells[k].h) : 0;
   Object.assign(G, { live, unit, at, depth, alive });
-  const canStand = (B, u, k) => { const c = B.cells[k]; return !!c && !c.ob && !at(B, k) && (u.swim || u.fly || depth(B, k) < 2) && !(c.door && u.side === 'm') && (u.side === 'h' || B.seen[k]); };
+  const canStand = (B, u, k) => { const c = B.cells[k]; return !!c && !c.ob && !at(B, k) && (u.swim || u.fly || depth(B, k) < 2) && !(c.door && u.side !== 'h') && (u.side === 'h' || B.seen[k]); };
 
   G.reach = (B, u, n, o = {}) => {
     const free = o.jump || u.fly, out = { [u.k]: { c: 0, w: 0, p: null } }, open = [u.k], done = {};
@@ -369,12 +475,12 @@ const R = {};
       if (B.cells[k].door && k !== u.k) continue;
       for (const x of near(k)) {
         const c = B.cells[x]; if (!c || done[x]) continue;
-        if (c.door && u.side === 'm') continue;
-        if (u.side === 'm' && !B.seen[x]) continue;
+        if (c.door && u.side !== 'h') continue;
+        if (u.side !== 'h' && !B.seen[x]) continue;
         const d = depth(B, x);
         if (!free) {
           if (c.ob || (d > 1 && !u.swim)) continue;
-          const v = at(B, x); if (v && v.side !== u.side && !o.ghost) continue;
+          const v = at(B, x); if (v && team(v) !== team(u) && !o.ghost) continue;
           if (c.trap && u.side === 'm') continue;
         }
         const cost = out[k].c + (d && !free && !u.swim ? 2 : 1); if (cost > n) continue;
@@ -403,8 +509,8 @@ const R = {};
     });
   };
   const inRange = (B, a, b, r) => dist(a.k, b.k) <= r && G.los(B, a.k, b.k);
-  const foes = (B, u) => live(B).filter(v => v.side !== u.side && !v.st.hide);
-  const mates = (B, u) => live(B).filter(v => v.side === u.side);
+  const foes = (B, u) => live(B).filter(v => team(v) !== team(u) && !v.st.hide);
+  const mates = (B, u) => live(B).filter(v => team(v) === team(u));
 
   // ---------- 피해와 상태
   function setSt(S, tg, s) {
@@ -470,11 +576,13 @@ const R = {};
     if (st.self && depth(B, u.k)) v += st.self;
     if (st.hi && B.tide === 2) v += st.hi;
     if (st.lo && B.tide === 0) v += st.lo;
-    const who = u.side === 'h' ? u.id : 'm'; let c = drawMod(S, who);
+    if (st.coin && u.coin) v += st.coin;
+    if (st.pair && live(B).some(x => x !== u && team(x) === team(u) && dist(x.k, tg.k) < 2)) v += st.pair;
+    const who = u.side === 'h' ? u.id : u.own || 'm'; let c = drawMod(S, who);
     if (u.st.strong || tg.st.mark || st.adv) { const c2 = drawMod(S, who); if (rank(c2) > rank(c)) c = c2; }
     delete tg.st.mark;
     v = c === 'x' ? 0 : c === 'c' ? v * 2 : Math.max(0, v + c);
-    const sh = Math.max(0, tg.sh + (tg.side === 'm' ? G.stats(B, tg).shield : 0) - (st.p || 0)), n = Math.max(0, v - sh);
+    const sh = Math.max(0, tg.sh + (tg.side !== 'h' ? G.stats(B, tg).shield : 0) - (st.p || 0)), n = Math.max(0, v - sh);
     fx(S, { k: 'hit', u: u.id, tg: tg.id, c, n, far: dist(u.k, tg.k) > 1 });
     log(S, `${G.nameOf(u)} → ${G.nameOf(tg)} ${c === 'x' ? '빗나감' : n + ' 피해'}`);
     const T = [{ k: 'dmg', tg: tg.id, n, guard: 1 }, { k: 'after', u: u.id, tg: tg.id, st }];
@@ -514,6 +622,8 @@ const R = {};
       case 'ret': u.ret += step.n; return fx(S, { k: 'txt', u: u.id, t: `반격 ${u.ret}`, c: 'good' });
       case 'xp': u.xp += step.n; return;
       case 'tide': return setTide(S, B.tide + step.n);
+      case 'hold': B.hold = 1; fx(S, { k: 'txt', u: u.id, t: '물높이 붙잡기', c: 'good' }); return;
+      case 'pet': { const mine = B.units.filter(x => x.own === u.id && alive(x)); if (!mine.length) fx(S, { k: 'txt', u: u.id, t: '갈매기 없음' }); mine.reverse().forEach(x => B.queue.unshift({ k: 'pet', u: x.id, n: step.n })); return; }
       case 'loot': for (const k in B.cells) if (B.seen[k] && dist(u.k, k) <= step.n) pickUp(S, u, k); return;
       case 'rec': { const d = u.disc; if (!d.length) return; if (d.length <= step.n) { u.hand.push(...d); u.disc = []; return; } B.pending = { type: 'rec', u: u.id, n: step.n }; return; }
       case 'wall': case 'trap': {
@@ -521,9 +631,11 @@ const R = {};
         if (v.length) B.pending = { type: 'hex', u: u.id, step, valid: v }; return;
       }
       case 'sum': {
-        if (B.units.filter(x => x.side === 'm').length > 7 + S.party.length) return;
-        const k = Object.keys(B.cells).filter(k => dist(k, u.k) <= 2 && canStand(B, { side: 'm', swim: D.monsters[step.what].swim, fly: D.monsters[step.what].fly }, k)).sort((a, b) => dist(a, u.k) - dist(b, u.k))[0];
-        if (k) { const m = spawn(S, step.what, k); m.summoned = 1; fx(S, { k: 'spawn', u: clone(m) }); log(S, `${G.nameOf(m)} 나타남`); } return;
+        const pet = D.monsters[step.what].pet;
+        if (pet && B.units.filter(x => x.own === u.id).length > 1) { B.units.filter(x => x.own === u.id).forEach(x => heal(S, x, 2)); return; }
+        if (!pet && B.units.filter(x => x.side === 'm').length > 7 + S.party.length) return;
+        const k = Object.keys(B.cells).filter(k => dist(k, u.k) <= 2 && B.seen[k] && canStand(B, { side: pet ? 'a' : 'm', swim: D.monsters[step.what].swim, fly: D.monsters[step.what].fly }, k)).sort((a, b) => dist(a, u.k) - dist(b, u.k))[0];
+        if (k) { const m = spawn(S, step.what, k); m.summoned = 1; if (pet) m.own = u.id; fx(S, { k: 'spawn', u: clone(m) }); log(S, `${G.nameOf(m)} 나타남`); } return;
       }
     }
   }
@@ -564,11 +676,11 @@ const R = {};
     }
     if (dest !== u.k) walk(S, u, pathTo(M, dest), u.fly);
   }
-  function monsterTurn(S, u) {
-    const B = S.battle, m = D.monsters[u.t], s = G.stats(B, u), act = m.acts[B.acts[u.t].i];
-    const steps = parse(act[1]).map(o => { const c = { ...o }; if (o.v === 'm') c.n = s.m + o.n; if (o.v === 'a') { c.n = Math.max(0, s.a + o.n); if (!c.r && !c.all) c.r = s.r; } return c; });
+  function monsterTurn(S, u, extra) {
+    const B = S.battle, m = D.monsters[u.t], s = G.stats(B, u), act = m.acts[(B.acts[u.t] || { i: 0 }).i];
+    const steps = parse(act[1]).map(o => { const c = { ...o }; if (o.v === 'm') c.n = s.m + o.n; if (o.v === 'a') { c.n = Math.max(0, s.a + o.n + (extra || 0)); if (!c.r && !c.all) c.r = s.r; } return c; });
     const a = steps.find(o => o.v === 'a' || o.v === 'd'); B.reachR = a ? a.r || 1 : s.r; B.focus = null;
-    B.queue.unshift(...steps.map(st => ({ k: 'step', u: u.id, st })), { k: 'end', u: u.id });
+    B.queue.unshift(...steps.map(st => ({ k: 'step', u: u.id, st })), ...(extra === undefined ? [{ k: 'end', u: u.id }] : []));
   }
 
   // ---------- 흐름
@@ -578,6 +690,8 @@ const R = {};
       if (!u.rest) u.hand = u.hand.filter(c => !u.pick.includes(c));
       B.order.push({ u: u.id, init: u.rest ? 99 : D.cards[u.pick[0]].init, h: 1 });
     });
+    // 갈매기는 주인 바로 앞에 움직여요
+    live(B).filter(u => u.own).forEach(u => { B.acts[u.t] = { i: 0 }; const o = B.order.find(x => x.u === u.own); B.order.push({ u: u.id, init: o ? o.init : 50, h: 2 }); });
     live(B).filter(u => u.side === 'm').sort((a, b) => b.e - a.e || a.num - b.num).forEach(u => {
       if (!B.acts[u.t]) {
         const dk = B.decks['a' + u.t] || (B.decks['a' + u.t] = { draw: [] }); if (!dk.draw.length) dk.draw = shuffle(S, D.monsters[u.t].acts.map((_, i) => i));
@@ -603,7 +717,7 @@ const R = {};
       heal(S, u, 2); log(S, `${G.nameOf(u)} 길게 쉼`); return B.queue.unshift({ k: 'end', u: u.id });
     }
     if (u.st.stun) { fx(S, { k: 'txt', u: u.id, t: '기절' }); return B.queue.unshift({ k: 'end', u: u.id }); }
-    if (u.side === 'm') monsterTurn(S, u); else B.pending = { type: 'turn', u: u.id };
+    if (u.side !== 'h') monsterTurn(S, u); else B.pending = { type: 'turn', u: u.id };
   }
   function endTurn(S, u) {
     const B = S.battle;
@@ -624,7 +738,7 @@ const R = {};
       if (canStand(B, { side: 'm', fly: 1 }, k)) { const m = spawn(S, t, k); fx(S, { k: 'spawn', u: clone(m) }); }
     }
     B.round++; B.phase = 'pick'; B.order = []; B.acts = {}; B.cur = null; B.ti = -1; B.breath = {};
-    setTide(S, sc.tide[(B.round - 1) % sc.tide.length]);
+    if (B.hold) delete B.hold; else setTide(S, sc.tide[(B.round - 1) % sc.tide.length]);
     B.units.filter(u => u.side === 'h' && alive(u)).forEach(u => { if (u.hand.length < 2 && u.disc.length < 2) faint(S, u); });
   }
   function checkOver(S) {
@@ -660,6 +774,7 @@ const R = {};
         else hurt(S, tg, t.n);
       } else if (t.k === 'after') { if (u && tg && alive(tg)) { t.st.st.forEach(s => setSt(S, tg, s)); if (t.st.push) shove(S, u, tg, t.st.push); if (t.st.pull) shove(S, u, tg, t.st.pull, 1); } }
       else if (t.k === 'ret') { if (u && alive(u) && tg && alive(tg)) hurt(S, u, t.n, '반격'); }
+      else if (t.k === 'pet') { if (u && alive(u) && !u.st.stun) monsterTurn(S, u, t.n); }
       else if (t.k === 'turn') { if (u && alive(u)) B.pending = { type: 'turn', u: u.id }; else B.queue.unshift({ k: 'next' }); }
       else if (t.k === 'end') { if (u) endTurn(S, u); else B.queue.unshift({ k: 'next' }); }
       else if (t.k === 'next') nextTurn(S);
@@ -752,6 +867,10 @@ const R = {};
       need(G.canLevel(h), '경험이 모자라요'); const c = D.cards[A.card]; need(c && c.cls === h.cls && c.lv <= h.lv + 1 && !h.pool.includes(A.card), '고를 수 없는 카드예요'); need(D.perks[A.perk], '패 다듬기를 골라요');
       h.lv++; h.pool.push(A.card); h.perks.push(A.perk);
     } else if (A.a === 'deck') { const n = D.classes[h.cls].hand; need(A.cards.length === n && new Set(A.cards).size === n && A.cards.every(c => h.pool.includes(c)), `카드 ${n}장을 골라요`); h.deck = A.cards.slice(); }
+    else if (A.a === 'swap') {
+      need(h && Object.hasOwn(D.classes, A.cls) && !S.party.some(x => x.cls === A.cls), '지금은 못 바꿔요');
+      S.bench = S.bench || {}; S.party[A.h] = S.bench[A.cls] || G.heroAt(A.cls, h.lv); delete S.bench[A.cls]; S.bench[h.cls] = h;
+    }
     else if (A.a === 'diff') S.diff = Math.max(-1, Math.min(1, A.n));
     else need(0, '지금은 못 해요');
     return S;
@@ -803,7 +922,7 @@ function makeBoard(SND, later) {
     exit: '<path d="M-13 9L0 -7L13 9M-13 -1L0 -17L13 -1" stroke="#9be7c4" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
   };
   function tiles(S) {
-    const B = S.battle; cells = B.cells; const sc = D.scenarios.find(s => s.id === B.scn), nt = sc.tide[B.round % sc.tide.length];
+    const B = S.battle; cells = B.cells; const nt = G.tideAt(B, 1);
     let t = '', h = '';
     Object.keys(cells).sort((a, b) => cells[a].y - cells[b].y).forEach(k => {
       const c = cells[k], [x, y] = xy(k), seen = B.seen[k];
@@ -821,10 +940,10 @@ function makeBoard(SND, later) {
   function setTide(n) { tideNow = n; L.tiles.querySelectorAll('.water,.wave').forEach(e => { const c = e.classList.contains('water') ? 'water' : 'wave'; e.setAttribute('class', `${c} d${Math.max(0, n - e.dataset.h)}`); }); }
 
   function makeUnit(u) {
-    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), boss = u.t && D.monsters[u.t].boss, col = u.side === 'h' ? D.classes[u.cls].color : boss ? '#ff5d4d' : u.e ? '#f0c75e' : '#c65b4c';
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), boss = u.t && D.monsters[u.t].boss, col = u.side === 'h' ? D.classes[u.cls].color : u.side === 'a' ? '#7fd6a6' : boss ? '#ff5d4d' : u.e ? '#f0c75e' : '#c65b4c';
     g.setAttribute('class', `unit ${u.side} ${boss ? 'boss' : ''}`);
     g.innerHTML = `<ellipse cy="25" rx="21" ry="7" fill="#0008"/><g class="body"><circle r="27" fill="#0b1a1c"/><image href="${IMG[u.cls || u.t]}" x="-25" y="-25" width="50" height="50" clip-path="url(#mt-face)"/><circle class="ring" r="25.5" fill="none" stroke="${col}" stroke-width="4"/>${u.num && !boss ? `<circle cx="19" cy="-19" r="9" fill="${col}"/><text class="num" x="19" y="-15">${u.num}</text>` : ''}</g>
-      <rect x="-23" y="22" width="46" height="13" rx="3" fill="#0b1a1c"/><rect class="bar" x="-21" y="24" width="42" height="9" rx="2" fill="${u.side === 'h' ? '#4fb87f' : '#d1503f'}"/><text class="hp" y="32"></text><text class="sts" y="-31"></text>`;
+      <rect x="-23" y="22" width="46" height="13" rx="3" fill="#0b1a1c"/><rect class="bar" x="-21" y="24" width="42" height="9" rx="2" fill="${u.side !== 'm' ? '#4fb87f' : '#d1503f'}"/><text class="hp" y="32"></text><text class="sts" y="-31"></text>`;
     L.units.appendChild(g); const o = units[u.id] = { g, k: u.k, max: u.max }; put(o, u.k, 0); setHp(o, u.hp); return o;
   }
   const put = (o, k, ms) => { const [x, y] = xy(k); o.k = k; o.g.style.transition = ms ? `transform ${ms}ms ease-in-out` : 'none'; o.g.style.transform = `translate(${x}px,${y - 3}px)`; };
@@ -832,7 +951,7 @@ function makeBoard(SND, later) {
   function sync(S) {
     const B = S.battle; tideNow = B.tide; tiles(S); const ids = {};
     G.live(B).forEach(u => { ids[u.id] = 1; const o = units[u.id] || makeUnit(u); put(o, u.k, 0); setHp(o, u.hp); o.g.classList.toggle('cur', B.cur === u.id); o.g.classList.toggle('hidden', !!u.st.hide);
-      const sh = u.sh + (u.side === 'm' ? G.stats(B, u).shield : 0); o.g.querySelector('.sts').textContent = (sh ? '🛡' + sh : '') + (u.ret ? '↩' + u.ret : '') + Object.keys(u.st).map(s => D.status[s].i).join(''); });
+      const sh = u.sh + (u.side !== 'h' ? G.stats(B, u).shield : 0); o.g.querySelector('.sts').textContent = (sh ? '🛡' + sh : '') + (u.ret ? '↩' + u.ret : '') + Object.keys(u.st).map(s => D.status[s].i).join(''); });
     for (const id in units) if (!ids[id]) { units[id].g.remove(); delete units[id]; }
     Object.values(units).sort((a, b) => cells[a.k].y - cells[b.k].y).forEach(o => L.units.appendChild(o.g));
     L.over.innerHTML = ''; L.path.innerHTML = '';
@@ -872,50 +991,116 @@ function makeBoard(SND, later) {
 }
 // ---------- 한 판 준비 (순수 함수) ----------
 const LV = [0, 1, 1, 2, 2, 2, 3, 4, 4, 5, 6];           // 시나리오마다 맞춰 주는 레벨
-const ORDER = ['keeper', 'angler', 'salter', 'diver'];
+const ORDER = ['keeper', 'angler', 'salter', 'diver', 'smug', 'ringer', 'tamer', 'seer'];
 const scOf = (id) => D.scenarios.find((s) => s.id === id);
 const GOAL = (s) => ({ kill: '모든 몬스터 쓰러뜨리기', exit: '모두 출구 칸에 서기', valve: '수문을 모두 돌리기', survive: `${s.goal.n || 0}라운드 버티기`, boss: '우두머리 쓰러뜨리기' }[s.goal.t]);
 
+const LONG = 550;   // 한 방에 쌓인 수가 이보다 많으면 단계가 끝날 때 방을 한 번 끊어요 (저장된 진행으로 이어 가요)
+const baseCards = (c) => Object.values(D.cards).filter((x) => x.cls === c && x.lv === 1).map((x) => x.id);
+const nth = (c, i) => c + i, no = (c, id) => +id.slice(c.length);
+const fromPack = (c, o) => ({ cls: c, lv: o.p.length + 1, xp: o.x, gold: o.g, perks: o.p.slice(), items: o.i.slice(), pool: [...baseCards(c), ...o.c.map((n) => nth(c, n))], deck: o.d.map((n) => nth(c, n)) });
 function startGame(st) {
-  let S = G.newGame(st.seed, st.cls, st.diff);
-  const lv = LV[st.scn];
-  S.party.forEach((h, i) => {
-    h.lv = lv;
-    for (let l = 2; l <= lv; l++) { h.pool.push(Object.values(D.cards).filter((c) => c.cls === h.cls && c.lv === l)[l % 2]?.id || Object.values(D.cards).find((c) => c.cls === h.cls && c.lv === l).id); h.perks.push(['calm', 'push', 'body'][l % 3]); }
-    h.deck = h.pool.slice(-D.classes[h.cls].hand);
-    h.items = st.items[i].slice();
-  });
-  S.open = [st.scn];
-  S = G.act(S, { a: 'go', scn: st.scn });
-  return S;
+  const S = G.newGame(st.seed, st.cls, st.diff), g = st.prog;
+  const lv = g ? Math.max(...g.cur.map((c) => g.h[c].p.length + 1)) : LV[st.scn];
+  S.party = st.cls.map((c, i) => { if (g && g.h[c]) return fromPack(c, g.h[c]); const h = G.heroAt(c, lv); h.items = st.items[i].slice(); return h; });
+  if (g) for (const c in g.h) if (!st.cls.includes(c)) S.bench[c] = fromPack(c, g.h[c]);
+  S.open = g ? g.open.slice() : [st.scn]; S.done = g ? g.done.slice() : [];
+  return G.act(S, { a: 'go', scn: st.scn });
+}
+// 이어 하기: 단계를 마칠 때마다 인물이 자란 만큼을 짧게 적어 둬요. 받은 것은 다시 검사해요
+function pack(st) {
+  const S = st.S, h = {};
+  [...S.party, ...Object.values(S.bench || {})].forEach((x) => { h[x.cls] = { x: x.xp, g: x.gold, p: x.perks, i: x.items, c: x.pool.slice(baseCards(x.cls).length).map((c) => no(x.cls, c)), d: x.deck.map((c) => no(x.cls, c)) }; });
+  return { scn: nextOf(S, st.scn), diff: S.diff, open: S.open, done: S.done, cur: S.party.map((x) => x.cls), h };
+}
+function unpack(g) {
+  try {
+    const ids = (a) => Array.isArray(a) && a.length <= 10 && new Set(a).size === a.length && a.every((i) => scOf(i)), int = (n) => Number.isInteger(n) && n >= 0 && n < 1e5;
+    if (!ids(g.open) || !ids(g.done) || !g.open.includes(g.scn) || ![-1, 0, 1].includes(g.diff)) return null;
+    const h = {}, ks = Object.keys(g.h); if (!ks.length) return null;
+    const cur = Array.isArray(g.cur) ? g.cur : ks.slice(0, 4);
+    if (!cur.length || cur.length > 4 || new Set(cur).size !== cur.length || !cur.every((c) => ks.includes(c))) return null;
+    for (const c of ks) {
+      const o = g.h[c]; if (!ORDER.includes(c) || !int(o.x) || !int(o.g)) return null;
+      if (![o.p, o.i, o.c, o.d].every(Array.isArray) || o.p.length > 5 || o.c.length !== o.p.length || !o.p.every((p) => Object.hasOwn(D.perks, p))) return null;
+      if (o.i.length > 4 || new Set(o.i).size !== o.i.length || !o.i.every((i) => Object.hasOwn(D.items, i))) return null;
+      const pool = [...baseCards(c), ...o.c.map((n) => nth(c, n))];
+      if (new Set(pool).size !== pool.length || !o.c.every((n) => { const k = D.cards[nth(c, n)]; return Number.isInteger(n) && k && k.lv <= o.p.length + 1; })) return null;
+      if (o.d.length !== D.classes[c].hand || new Set(o.d).size !== o.d.length || !o.d.every((n) => pool.includes(nth(c, n)))) return null;
+      h[c] = { x: o.x, g: o.g, p: o.p.slice(), i: o.i.slice(), c: o.c.slice(), d: o.d.slice() };
+    }
+    return { scn: g.scn, diff: g.diff, open: g.open.slice(), done: g.done.slice(), cur: cur.slice(), h };
+  } catch { return null; }
+}
+const nextOf = (S, now) => S.open.includes(now) && !S.done.includes(now) ? now : (S.open.filter((i) => !S.done.includes(i))[0] || now);
+// 단계 사이(정비 중)인지
+const inTown = (st) => !!st.S && !st.end && (st.S.screen === 'town' || !!st.S.battle.over);
+function afterMove(st) {
+  const o = st.S.battle && st.S.battle.over; if (!o) return st;
+  const B = st.S.battle, n = { ...st, undo: null, ready: st.ready.map(() => false) };
+  if (o.win) { n.best = Math.max(n.best, B.scn * 100 + Math.max(0, 25 - B.round) * 2 + B.units.filter((u) => u.side === 'h' && !u.out).length * 5 + (st.S.diff + 1) * 20); n.wins++; }
+  n.scn = nextOf(st.S, B.scn);
+  if ((o.win && B.scn === 10) || (n.mv > LONG && !n.solo)) n.end = true;
+  return n;
+}
+function townMove(st, p, a) {
+  let S = st.S; const ready = st.ready.slice(), act = (x) => { if (S.screen !== 'town') S = G.act(S, { a: 'leave' }); S = G.act(S, x); };
+  const n = { ...st, mv: st.mv + 1, undo: null };
+  try {
+    if (a.t === 'stop') { if (p) return null; return { ...n, end: true }; }
+    if (a.t === 'scn') { if (p || !S.open.includes(a.id) || a.id === st.scn) return null; return { ...n, scn: a.id, ready: ready.map(() => false) }; }
+    if (a.t === 'diff') { if (p || ![-1, 0, 1].includes(a.d)) return null; act({ a: 'diff', n: a.d }); return { ...n, S, diff: a.d, ready: ready.map(() => false) }; }
+    if (a.t === 'ready') {
+      ready[p] = !ready[p];
+      if (!ready.every(Boolean)) return { ...n, ready };
+      act({ a: 'go', scn: st.scn }); return { ...n, S, ready: ready.map(() => false), run: st.run + 1 };
+    }
+    if (a.t === 'lv') act({ a: 'level', h: p, card: a.card, perk: a.perk });
+    else if (a.t === 'deck' && Array.isArray(a.cards)) act({ a: 'deck', h: p, cards: a.cards });
+    else if ((a.t === 'buy' || a.t === 'sell') && Object.hasOwn(D.items, a.i)) act({ a: a.t, h: p, item: a.i });
+    else if (a.t === 'swap' && ORDER.includes(a.c)) { act({ a: 'swap', h: p, cls: a.c }); n.cls = S.party.map((h) => h.cls); }
+    else return null;
+    ready[p] = false; return { ...n, S, ready };
+  } catch { return null; }
 }
 const heroOf = (st, p) => st.S.battle.units.find((u) => u.id === 'h' + p);
 const ACTS = ['pick', 'unpick', 'rest', 'breath', 'play', 'item', 'end', 'guard', 'skip', 'move', 'target', 'hex', 'rec'];
 
 function playMove(st, p, a) {
   if (!a || typeof a !== 'object' || !(p >= 0 && p < st.n)) return null;
+  if (st.end) return null;
   if (!st.S) {
-    const s = structuredClone(st);
+    const s = structuredClone(st); s.mv++;
     if (a.t === 'cls' && ORDER.includes(a.c)) {
       const q = s.cls.indexOf(a.c); if (q === p) return null;
-      if (q >= 0) { s.cls[q] = s.cls[p]; s.ready[q] = false; }
-      s.cls[p] = a.c; s.ready[p] = false;
-    } else if (a.t === 'scn' && p === 0 && scOf(a.id)) { s.scn = a.id; s.ready = s.ready.map(() => false); }
+      // 다른 사람이 직접 고른 인물은 못 가져와요. 데구리나 이어 하기로 저절로 앉은 자리는 바꿔 앉아요
+      if (q >= 0) { if (!s.auto[q]) return null; s.cls[q] = s.cls[p]; s.ready[q] = false; }
+      s.cls[p] = a.c; s.ready[p] = false; s.auto[p] = !!a.b;
+    } else if (a.t === 'scn' && p === 0 && scOf(a.id) && (!s.prog || s.prog.open.includes(a.id))) { s.scn = a.id; s.ready = s.ready.map(() => false); }
     else if (a.t === 'diff' && p === 0 && [-1, 0, 1].includes(a.d)) s.diff = a.d;
+    else if (a.t === 'load' && p === 0) {
+      const g = unpack(a.g); if (!g) return null;
+      // 하던 인물들이 앉고, 사람이 더 많으면 남은 인물로 채워요
+      const cur = [...g.cur, ...ORDER.filter((c) => !g.cur.includes(c))].slice(0, s.n), pool = cur.filter((c) => !s.cls.includes(c));
+      s.cls = s.cls.map((c) => cur.includes(c) ? c : pool.shift()); s.auto = s.auto.map(() => true);
+      s.prog = g; s.scn = g.scn; s.diff = g.diff; s.ready = s.ready.map(() => false);
+    } else if (a.t === 'fresh' && p === 0 && s.prog) { s.prog = null; s.scn = 1; s.cls = s.cls.map(() => null); s.auto = s.auto.map(() => false); s.ready = s.ready.map(() => false); }
     else if (a.t === 'item' && Object.hasOwn(D.items, a.i)) { const l = s.items[p], i = l.indexOf(a.i); if (i >= 0) l.splice(i, 1); else if (l.length < 2) l.push(a.i); else return null; }
-    else if (a.t === 'ready') { s.ready[p] = !s.ready[p]; if (s.ready.every(Boolean)) s.S = startGame(s); }
+    else if (a.t === 'ready' && s.cls[p]) { s.ready[p] = !s.ready[p]; if (p === 0 && a.solo) s.solo = true; if (s.ready.every(Boolean)) s.S = startGame(s); }
     else return null;
     return s;
   }
+  if (inTown(st)) return townMove(st, p, a);
   const u = 'h' + p, S = st.S;
   if (S.battle.over || a.u !== u) return null;
-  if (a.a === 'undo') { if (!st.undo || !S.battle.pending || S.battle.pending.u !== u) return null; const o = st.undo; return { ...o, S: { ...o.S, seq: S.seq + 1, fx: [] } }; }
+  if (a.a === 'undo') { if (!st.undo || !S.battle.pending || S.battle.pending.u !== u) return null; const o = st.undo; return { ...o, mv: st.mv + 1, S: { ...o.S, seq: S.seq + 1, fx: [] } }; }
   if (!ACTS.includes(a.a)) return null;
-  try { const n = G.act(S, a); return { ...st, S: n, undo: G.canUndo(S, n) ? st : null }; } catch { return null; }
+  try { const n = G.act(S, a); return afterMove({ ...st, mv: st.mv + 1, S: n, undo: G.canUndo(S, n) ? st : null }); } catch { return null; }
 }
 function actorsOf(st) {
   const all = Array.from({ length: st.n }, (_, i) => i);
-  if (!st.S) return all.filter((i) => !st.ready[i]);
+  if (st.end) return [];
+  if (!st.S || inTown(st)) return all.filter((i) => !st.ready[i]);
   const B = st.S.battle; if (B.over) return [];
   if (B.phase === 'pick') return all.filter((i) => { const u = heroOf(st, i); return G.alive(u) && !u.rest && u.pick.length < 2; });
   return B.pending && B.pending.u ? [+B.pending.u[1]] : [];
@@ -929,22 +1114,34 @@ function field(B, from) {
   return d;
 }
 function botMove(st, p) {
+  if (!st.S && !st.cls[p]) return p && !st.cls[0] ? null : { t: 'cls', c: ORDER.find((c) => !st.cls.includes(c)), b: 1 };
   if (!st.S) return st.ready[p] ? null : !st.items[p].length ? { t: 'item', i: st.cls[p] === 'keeper' ? 'plank' : 'charm' } : { t: 'ready' };
+  if (st.end) return null;
+  if (inTown(st)) {
+    const h = st.S.party[p], n = D.classes[h.cls].hand, deck = h.pool.slice(-n), it = ['vest', 'plank', 'charm'].find((i) => !h.items.includes(i) && h.gold >= D.items[i].price && h.items.length < 4);
+    if (st.ready[p]) return null;
+    if (p === 0 && st.S.battle && !st.S.battle.over.win) return { t: 'stop' };
+    if (G.canLevel(h)) return { t: 'lv', card: Object.values(D.cards).filter((c) => c.cls === h.cls && c.lv <= h.lv + 1 && !h.pool.includes(c.id)).sort((a, b) => b.lv - a.lv)[0].id, perk: ['calm', 'push', 'body'][h.lv % 3] };
+    if (deck.some((c) => !h.deck.includes(c))) return { t: 'deck', cards: deck };
+    return it ? { t: 'buy', i: it } : { t: 'ready' };
+  }
   const B = st.S.battle, u = heroOf(st, p), id = u.id, P = B.pending;
   const has = (s, re) => re.test(s), num = (s, re) => +(re.exec(s) || [0, 0])[1];
   if (B.over || !G.alive(u)) return null;
   if (B.phase === 'pick') {
     if (u.rest || u.pick.length) return null;
     if (u.hand.length < 2) return u.hp < u.max - 2 && u.disc.length > 1 ? { a: 'rest', u: id, card: u.disc[0] } : { a: 'breath', u: id };
-    const val = (c) => (has(D.cards[c].top, /X/) && B.round < 4 ? -3 : 0) + num(D.cards[c].top, /a(\d)/), mv = (c) => (has(D.cards[c].bot, /X/) ? -4 : 0) + num(D.cards[c].bot, /m(\d)/);
+    const pets = B.units.filter((x) => x.own === id).length;
+    const val = (c) => (has(D.cards[c].top, /sum pet/) ? (pets < 2 ? 5 : 0) : 0) + (has(D.cards[c].top, /pet\d/) ? pets * 1.5 : 0) + (has(D.cards[c].top, /X/) && B.round < 4 ? -3 : 0) + num(D.cards[c].top, /a(\d)/), mv = (c) => (has(D.cards[c].bot, /X/) ? -4 : 0) + num(D.cards[c].bot, /m(\d)/);
     const top = u.hand.slice().sort((a, b) => val(b) - val(a))[0], bot = u.hand.filter((c) => c !== top).sort((a, b) => mv(b) - mv(a))[0];
     return { a: 'pick', u: id, cards: [top, bot] };
   }
   if (!P || P.u !== id) return null;
   if (P.type === 'guard') return P.n >= u.hp || P.n >= 4 ? (u.disc.length > 1 && (B.round > 5 || !u.hand.length) ? { a: 'guard', u: id, how: 'disc' } : { a: 'guard', u: id, how: 'hand', card: u.hand[0] }) : { a: 'guard', u: id, how: 'take' };
   if (P.type === 'turn') {
+    const tv = (c) => has(D.cards[c].top, /a\d|pet/) + 2 * has(D.cards[c].top, /sum pet/);
     const it = st.S.party[p].items.find((i) => i === 'plank' && !u.used[i]); if (it) return { a: 'item', u: id, item: it };
-    if (u.pick.length && !B.played.bot) { const c = u.pick.slice().sort((a, b) => has(D.cards[a].top, /a\d/) - has(D.cards[b].top, /a\d/))[0]; return { a: 'play', u: id, card: c, half: 'bot', basic: !has(D.cards[c].bot, /^m|; m/) || has(D.cards[c].bot, /X/) }; }
+    if (u.pick.length && !B.played.bot) { const c = u.pick.slice().sort((a, b) => tv(a) - tv(b))[0]; return { a: 'play', u: id, card: c, half: 'bot', basic: !has(D.cards[c].bot, /^m|; m/) || has(D.cards[c].bot, /X/) }; }
     if (u.pick.length && !B.played.top) return { a: 'play', u: id, card: u.pick[0], half: 'top', basic: has(D.cards[u.pick[0]].top, /tide\+/) };
     return { a: 'end', u: id };
   }
@@ -952,7 +1149,7 @@ function botMove(st, p) {
     const sc = scOf(B.scn), C = Object.entries(B.cells), foes = G.live(B).filter((x) => x.side === 'm'), doors = C.filter((c) => c[1].door).map((c) => c[0]);
     let g = sc.goal.t === 'valve' ? C.filter((c) => c[1].valve === 1 && B.seen[c[0]]).map((c) => c[0]) : sc.goal.t === 'exit' ? C.filter((c) => c[1].exit && B.seen[c[0]]).map((c) => c[0]) : foes.length ? null : doors;
     if (g && !g.length) g = doors.length ? doors : null;
-    const R = G.reach(B, u, P.n, { jump: P.jump }), F = g && field(B, g), E = field(B, foes.map((x) => x.k)), ideal = u.cls === 'keeper' || u.cls === 'diver' ? 1 : 3;
+    const R = G.reach(B, u, P.n, { jump: P.jump }), F = g && field(B, g), E = field(B, foes.map((x) => x.k)), ideal = ['keeper', 'diver', 'smug', 'ringer'].includes(u.cls) ? 1 : 3;
     let best = u.k, bs = -1e9;
     for (const k in R) if (R[k].ok) {
       const e = E[k] === undefined ? 30 : E[k];
@@ -969,7 +1166,7 @@ function botMove(st, p) {
 
 // ---------- 화면 ----------
 const itemText = (it) => it.text || G.describe(it.act).join(', ') + (it.once ? ' · 한 번만' : ' · 쉬면 다시 써요');
-function textOf(o) { return [o.v + (o.n || (o.v === 'd' ? 0 : '')) + (o.v === 'st' ? ' ' + o.st.join(' ') : ''), o.r && 'r' + o.r, o.p && 'p' + o.p, o.push && 'push' + o.push, o.pull && 'pull' + o.pull, ...(o.v === 'st' ? [] : o.st), ...['wet', 'self', 'hi', 'lo'].map((k) => o[k] && k + o[k])].filter(Boolean).join(' '); }
+function textOf(o) { return [o.v + (o.n || (o.v === 'd' ? 0 : '')) + (o.v === 'st' ? ' ' + o.st.join(' ') : ''), o.r && 'r' + o.r, o.p && 'p' + o.p, o.push && 'push' + o.push, o.pull && 'pull' + o.pull, ...(o.v === 'st' ? [] : o.st), ...['wet', 'self', 'hi', 'lo', 'coin', 'pair'].map((k) => o[k] && k + o[k])].filter(Boolean).join(' '); }
 function cardHtml(id, o = {}) {
   const c = D.cards[id], half = (h, nm) => { const ok = o.use && !o.use[h]; return `<div class="mt-half mt-h-${h}${o.use && !ok ? ' off' : ''}" ${ok ? `data-play="${h}" data-card="${id}"` : ''}><ul>${G.describe(c[h]).map((t) => `<li${t === '쓰면 소멸' ? ' class="lose"' : ''}>${t}</li>`).join('')}</ul>${ok ? `<button type="button" class="mt-basic" data-basic="${h}" data-card="${id}">기본 ${nm} 2</button>` : ''}</div>`; };
   return `<div class="mt-card ${o.cls || ''}" ${o.use ? '' : `data-id="${id}"`} style="--c:${D.classes[c.cls].color}"><header><b>${c.name}</b><em>${c.init}</em></header>${half('top', '공격')}${half('bot', '이동')}${o.tag ? `<strong>${o.tag}</strong>` : ''}</div>`;
@@ -982,45 +1179,114 @@ function view(ctx) {
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), $ = (q) => main.querySelector(q);
   const SOUND = { step: 'step', wet: 'step', hit: 'bad', miss: 'tap', shoot: 'flip', heal: 'good', tide: 'roll', die: 'bad', coin: 'good', door: 'roll' };
   const BOARD = makeBoard({ play: (n) => SOUND[n] && ctx.sound(SOUND[n]) }, ctx.later);
-  const me = ctx.me, mine = me >= 0, V = { st: null, q: [], playing: false, picks: [], rec: [], look: null, fast: false, dead: false, shown: false };
+  const me = ctx.me, mine = me >= 0, V = { st: null, q: [], playing: false, picks: [], rec: [], look: null, fresh: [], freshRun: -1, run: 0, seen: -1, d: null, fast: false, dead: false, shown: -1 };
   const send = (a) => { if (!V.playing && !V.dead) ctx.send(a); };
   const act = (a) => send({ ...a, u: 'h' + me });
-  const close = () => { ov.hidden = true; ov.innerHTML = ''; ov.dataset.k = ''; };
+  const close = () => { V.d = null; ov.hidden = true; ov.innerHTML = ''; ov.dataset.k = ''; };
   const sheet = (html, k = 'info') => { ov.innerHTML = `<div class="mt-sheet">${html}</div>`; ov.dataset.k = k; ov.hidden = false; };
 
+  // 이 기기에 저장해 둔 진행
+  const SAVE = 'bg_multtae';
+  const saved = () => { try { return unpack(JSON.parse(localStorage.getItem(SAVE))); } catch { return null; } };
+  function keep(st) {
+    if (!mine || !st.S || !(st.S.screen === 'town' || st.S.battle.over)) return;
+    const was = got(), now = [...new Set([...was, ...st.S.done])];
+    if (now.length > was.length) { V.fresh = ORDER.filter((c) => D.classes[c].need > was.length && D.classes[c].need <= now.length); V.freshRun = st.run; try { localStorage.setItem(GOT, JSON.stringify(now)); } catch { /* 저장이 막힌 브라우저 */ } }
+    try { if (st.S.done.includes(10)) localStorage.removeItem(SAVE); else localStorage.setItem(SAVE, JSON.stringify(pack(st))); } catch { /* 저장이 막힌 브라우저 */ }
+  }
+  // 이 기기에서 깬 단계를 모아 새 인물을 열어요
+  const GOT = 'bg_multtae_got';
+  const got = () => { try { const a = JSON.parse(localStorage.getItem(GOT)), s = saved(); return [...new Set([...(Array.isArray(a) ? a.filter((i) => scOf(i)) : []), ...(s ? s.done : [])])]; } catch { return []; } };
+  const isOpen = (c) => (D.classes[c].need || 0) <= got().length;
+  const crewText = (g) => g.cur.map((c) => `${D.classes[c].who} ${g.h[c].p.length + 1}레벨`).join(', ');
+
+  // 단계 사이: 레벨 올리기, 카드 바꾸기, 물건 사고팔기, 다음 갈 곳
+  function town(st) {
+    const S = st.S, s = scOf(st.scn), host = me === 0, open = S.open;
+    main.className = 'mt-main mt-prep mt-town';
+    main.innerHTML = `<section class="mt-maps"><h3>${host ? '다음은 어디로?' : '방장이 갈 곳을 골라요'}</h3><div>${D.scenarios.filter((x) => open.includes(x.id)).map((x) => `<button type="button" data-scn="${x.id}" class="${x.id === st.scn ? 'on' : ''}" ${host ? '' : 'disabled'}><b>${x.id}</b><span>${x.name}${S.done.includes(x.id) ? ' <small>깼어요</small>' : ''}</span></button>`).join('')}</div>${host ? '<button type="button" class="mt-stop" data-stop>여기서 마치기</button>' : ''}</section>
+      <section class="mt-brief"><h2>${s.name}</h2><p>${s.intro}</p><p><b>목표</b> ${GOAL(s)}</p><p><b>물때</b> ${s.tide.map((t) => G.TIDE[t]).join(' → ')}</p>
+        <div class="mt-seg">${[[-1, '쉬움'], [0, '보통'], [1, '어려움']].map(([d, t]) => `<button type="button" data-diff="${d}" class="${S.diff === d ? 'on' : ''}" ${host ? '' : 'disabled'}>${t}</button>`).join('')}</div></section>
+      <section class="mt-crew">${S.party.map((h, i) => { const k = D.classes[h.cls], nx = G.XP[h.lv], my = i === me; return `<div class="mt-hero ${my ? 'on' : ''}" style="--c:${k.color}"><img src="${IMG[h.cls]}" alt=""><span><b>${k.who}</b> <i>${esc(ctx.names[i])}</i><small>${h.lv}레벨 · 체력 ${G.maxHp(h)} · 금화 ${h.gold}</small><small>경험 ${h.xp}${nx ? ' / ' + nx : ''}</small><u>${st.ready[i] ? '준비 끝' : G.canLevel(h) ? '레벨을 올릴 수 있어요' : '준비 중'}</u></span></div>`; }).join('')}</section>
+      ${mine ? `<section class="mt-acts">${G.canLevel(S.party[me]) ? '<button type="button" class="mt-pri" data-open="lv">레벨 올리기</button>' : ''}<button type="button" data-open="deck">카드 바꾸기 <small>${S.party[me].deck.length}장 / 가진 카드 ${S.party[me].pool.length}장</small></button><button type="button" data-open="shop">잡화점 <small>금화 ${S.party[me].gold}</small></button><button type="button" data-open="swap">인물 바꾸기</button><button type="button" class="mt-pri mt-go" data-ready>${st.ready[me] ? '준비 취소' : '다음 단계로!'}</button></section>` : ''}`;
+    if (['lv', 'deck', 'shop', 'swap'].includes(ov.dataset.k)) panel(ov.dataset.k);
+  }
+  const jong = (w) => (w.charCodeAt(w.length - 1) - 44032) % 28, ro = (w) => w + (jong(w) && jong(w) !== 8 ? '으로' : '로'), un = (w) => w + (jong(w) ? '은' : '는');
+  // 새 인물이 열리면 바꿀지, 지금 인물로 계속할지 골라요
+  function askFresh(st) {
+    const S = st.S, cs = V.fresh.filter((c) => !S.party.some((h) => h.cls === c)); V.fresh = []; if (!cs.length || !mine) return;
+    const who = D.classes[S.party[me].cls].who;
+    sheet(`<h2>새 인물로 바꿀까요?</h2><p>지금은 ${ro(who)} 하고 있어요. 바꿔도 ${un(who)} 자란 그대로 남고, 새 인물은 같은 레벨로 시작해요. 다음에 '인물 바꾸기'에서 바꿔도 돼요.</p><div class="mt-shop mt-swap">${cs.map((x) => `<div><img src="${IMG[x]}" alt=""><b>${D.classes[x].who} · ${D.classes[x].name}</b><small>${D.classes[x].desc}</small><button type="button" data-swap="${x}">${ro(D.classes[x].who)} 바꾸기</button></div>`).join('')}</div><button type="button" class="mt-pri" data-x>${ro(who)} 계속하기</button>`, 'fresh');
+  }
+  function panel(k) {
+    const h = V.st.S.party && V.st.S.party[me], c = D.classes[h.cls], y = ov.firstChild ? ov.firstChild.scrollTop : 0;
+    if (k === 'lv') {
+      if (!G.canLevel(h)) return close();
+      const d = V.d || (V.d = { c: null, p: null }), cs = Object.values(D.cards).filter((x) => x.cls === h.cls && x.lv > 1 && x.lv <= h.lv + 1 && !h.pool.includes(x.id));
+      sheet(`<h2>${c.who}, ${h.lv + 1}레벨</h2><p>새 카드 한 장과 패 다듬기 하나를 골라요. 최대 체력도 ${c.grow} 늘어요.</p><div class="mt-grid">${cs.map((x) => cardHtml(x.id, { cls: x.id === d.c ? 'on' : '' })).join('')}</div><div class="mt-row">${Object.entries(D.perks).map(([i, t]) => `<button type="button" data-perk="${i}" class="${d.p === i ? 'on' : ''}">${t}</button>`).join('')}</div><div class="mt-row"><button type="button" data-x>나중에</button><button type="button" class="mt-pri" data-ok ${d.c && d.p ? '' : 'disabled'}>정했어요</button></div>`, k);
+    } else if (k === 'deck') {
+      const d = V.d || (V.d = { s: h.deck.slice() });
+      sheet(`<h2>${c.who}의 카드</h2><p>싸움에 가져갈 카드 ${c.hand}장을 골라요. 지금 <b>${d.s.length}장</b>${h.pool.length > c.hand ? '. 카드를 누르면 빼거나 넣어요.' : '. 레벨을 올리면 고를 카드가 늘어요.'}</p><div class="mt-grid">${h.pool.slice().reverse().map((x) => cardHtml(x, { cls: d.s.includes(x) ? 'on' : 'out' })).join('')}</div><div class="mt-row mt-stick"><button type="button" data-x>닫기</button><button type="button" class="mt-pri" data-ok ${d.s.length === c.hand ? '' : 'disabled'}>저장</button></div>`, k);
+    } else if (k === 'swap') {
+      const S = V.st.S, cs = ORDER.filter((x) => !S.party.some((z) => z.cls === x));
+      sheet(`<h2>${c.who} 대신 누가 갈까요?</h2><p>쉬는 인물도 자란 그대로 남아요. 새로 온 인물은 같은 레벨로 시작해요.</p><div class="mt-shop mt-swap">${cs.map((x) => { const z = D.classes[x], b = (S.bench || {})[x], o = b || isOpen(x); return `<div class="${o ? '' : 'lock'}"><img src="${IMG[x]}" alt=""><b>${z.who} · ${z.name}</b><small>${o ? z.desc : `단계 ${z.need}개를 깨면 열려요. 지금 ${got().length}개`}</small><button type="button" data-swap="${x}" ${o ? '' : 'disabled'}>${b ? `${b.lv}레벨 그대로 데려가기` : '데려가기'}</button></div>`; }).join('')}</div><button type="button" class="mt-pri" data-x>닫기</button>`, k);
+    } else sheet(`<h2>잡화점</h2><p>금화 <b>${h.gold}</b> · 물건은 4개까지예요. 팔면 반값을 돌려받아요.</p><div class="mt-shop">${Object.entries(D.items).map(([i, it]) => { const has = h.items.includes(i); return `<div class="${has ? 'on' : ''}"><b>${it.name}</b><small>${itemText(it)}</small><button type="button" data-${has ? 'sell' : 'buy'}="${i}" ${!has && (h.gold < it.price || h.items.length > 3) ? 'disabled' : ''}>${has ? `팔기 ${Math.floor(it.price / 2)}` : `사기 ${it.price}`}</button></div>`; }).join('')}</div><button type="button" class="mt-pri" data-x>닫기</button>`, k);
+    ov.firstChild.scrollTop = y;
+  }
+  function panelTap(k, d) {
+    const h = V.st.S.party[me];
+    if (k === 'lv') {
+      if (d.id) V.d.c = d.id; else if (d.perk) V.d.p = d.perk;
+      else if (d.ok !== undefined) { const x = V.d; close(); return ctx.send({ t: 'lv', card: x.c, perk: x.p }).then((ok) => { if (ok && !V.dead && V.st.S.screen === 'town') { const p = V.st.S.party[me]; if (!p.deck.includes(x.c)) { ctx.toast('새 카드를 넣으려면 한 장을 빼요'); panel('deck'); } } }); }
+      return panel(k);
+    }
+    if (k === 'deck') {
+      const n = D.classes[h.cls].hand;
+      if (d.id) { const i = V.d.s.indexOf(d.id); if (i >= 0) V.d.s.splice(i, 1); else if (V.d.s.length < n) V.d.s.push(d.id); else ctx.toast('먼저 한 장을 빼 주세요'); return panel(k); }
+      if (d.ok !== undefined) { const c = V.d.s; close(); send({ t: 'deck', cards: c }); }
+      return;
+    }
+    if (d.swap) { close(); return send({ t: 'swap', c: d.swap }); }
+    if (d.buy) send({ t: 'buy', i: d.buy }); else if (d.sell) send({ t: 'sell', i: d.sell });
+  }
+
   function prep(st) {
-    const s = scOf(st.scn), host = me === 0;
+    const s = scOf(st.scn), host = me === 0, g = st.prog, sv = host && !g && saved();
     main.className = 'mt-main mt-prep';
-    main.innerHTML = `<section class="mt-maps"><h3>${host ? '어디로 갈까요?' : '방장이 갈 곳을 골라요'}</h3><div>${D.scenarios.map((x) => `<button type="button" data-scn="${x.id}" class="${x.id === st.scn ? 'on' : ''}" ${host ? '' : 'disabled'}><b>${x.id}</b><span>${x.name}</span></button>`).join('')}</div></section>
-      <section class="mt-brief"><h2>${s.name}</h2><p>${s.intro}</p><p><b>목표</b> ${GOAL(s)} · <b>${LV[s.id]}레벨</b>로 시작해요</p><p><b>물때</b> ${s.tide.map((t) => G.TIDE[t]).join(' → ')}</p>
+    main.innerHTML = `${sv ? `<section class="mt-load"><span><b>하던 이야기가 있어요</b><small>다음은 ${sv.scn}번 ${scOf(sv.scn).name} · ${crewText(sv)}</small></span><button type="button" class="mt-pri" data-load>이어서 하기</button></section>` : g ? `<section class="mt-load"><span><b>이어서 하는 중이에요</b><small>${crewText(g)}</small></span>${host ? '<button type="button" data-fresh>처음부터 하기</button>' : ''}</section>` : ''}<section class="mt-maps"><h3>${host ? '어디로 갈까요?' : '방장이 갈 곳을 골라요'}</h3><div>${D.scenarios.filter((x) => !g || g.open.includes(x.id)).map((x) => `<button type="button" data-scn="${x.id}" class="${x.id === st.scn ? 'on' : ''}" ${host ? '' : 'disabled'}><b>${x.id}</b><span>${x.name}</span></button>`).join('')}</div></section>
+      <section class="mt-brief"><h2>${s.name}</h2><p>${s.intro}</p><p><b>목표</b> ${GOAL(s)}${g ? '' : ` · <b>${LV[s.id]}레벨</b>로 시작해요`}</p>${g ? '' : '<p>이기면 이 인물 그대로 다음 단계로 이어져요.</p>'}<p><b>물때</b> ${s.tide.map((t) => G.TIDE[t]).join(' → ')}</p>
         <div class="mt-seg">${[[-1, '쉬움'], [0, '보통'], [1, '어려움']].map(([d, t]) => `<button type="button" data-diff="${d}" class="${st.diff === d ? 'on' : ''}" ${host ? '' : 'disabled'}>${t}</button>`).join('')}</div></section>
-      <section class="mt-crew">${ORDER.map((c) => { const q = st.cls.indexOf(c), k = D.classes[c]; return `<button type="button" data-cls="${c}" class="${q === me && mine ? 'on' : ''}" style="--c:${k.color}" ${mine ? '' : 'disabled'}><img src="${IMG[c]}" alt=""><span><b>${k.who}</b> <i>${k.name}</i><small>${k.desc}</small><u>${q < 0 ? '비어 있어요' : esc(ctx.names[q]) + (st.ready[q] ? ' · 준비 끝' : '')}</u></span></button>`; }).join('')}</section>
-      ${mine ? `<section class="mt-items"><h3>챙길 물건 <small>${st.items[me].length} / 2</small></h3><div>${Object.entries(D.items).map(([i, it]) => `<button type="button" data-it="${i}" class="${st.items[me].includes(i) ? 'on' : ''}"><b>${it.name}</b><small>${itemText(it)}</small></button>`).join('')}</div></section><button type="button" class="mt-pri mt-go" data-ready>${st.ready[me] ? '준비 취소' : '준비 끝!'}</button>` : ''}`;
+      ${mine && !st.cls[me] ? '<h3 class="mt-who">누구로 할까요?</h3>' : ''}<section class="mt-crew">${ORDER.map((c) => { const q = st.cls.indexOf(c), k = D.classes[c], o = isOpen(c) || q >= 0 || !!(g && g.h[c]); return `<button type="button" data-cls="${c}" class="${q === me && mine ? 'on' : ''}${o ? '' : ' lock'}" style="--c:${k.color}" ${mine && o && (q < 0 || q === me || st.auto[q]) ? '' : 'disabled'}><img src="${IMG[c]}" alt=""><span><b>${k.who}</b> <i>${k.name}</i><small>${g && g.h[c] ? `${g.h[c].p.length + 1}레벨 · 금화 ${g.h[c].g} · 물건 ${g.h[c].i.length}개` : o ? k.desc : `단계 ${k.need}개를 깨면 열려요. 지금 ${got().length}개`}</small><u>${!o ? '' : q < 0 ? '비어 있어요' : esc(ctx.names[q]) + (st.ready[q] ? ' · 준비 끝' : '')}</u></span></button>`; }).join('')}</section>
+      ${mine && !(g && g.h[st.cls[me]]) ? `<section class="mt-items"><h3>챙길 물건 <small>${st.items[me].length} / 2</small></h3><div>${Object.entries(D.items).map(([i, it]) => `<button type="button" data-it="${i}" class="${st.items[me].includes(i) ? 'on' : ''}"><b>${it.name}</b><small>${itemText(it)}</small></button>`).join('')}</div></section>` : ''}${mine ? `<button type="button" class="mt-pri mt-go" data-ready ${st.cls[me] ? '' : 'disabled'}>${!st.cls[me] ? '인물을 먼저 골라요' : st.ready[me] ? '준비 취소' : '준비 끝!'}</button>` : ''}`;
   }
 
   function hint(t, btn = '') { const e = $('.mt-hint'); if (e) e.innerHTML = `<span>${t}</span>${btn}`; }
   function row(img, name, t, n, cls) { return `<div class="mt-ord ${cls}"><img src="${IMG[img]}" alt=""><div><b>${name}</b>${t ? `<span>${t}</span>` : ''}</div><em>${n}</em></div>`; }
   function battle(st) {
     const S = st.S, B = S.battle, s = scOf(B.scn), P = B.pending;
-    if (!$('.mt-field')) {
+    if (!$('.mt-field') || V.run !== st.run) {
+      V.run = st.run; V.picks = []; V.rec = []; V.look = null; if (ov.dataset.k !== 'over') close();
       main.className = 'mt-main mt-fight';
       main.innerHTML = '<div class="mt-top"></div><aside class="mt-order"></aside><div class="mt-field"></div><aside class="mt-info"></aside><footer class="mt-dock"><div class="mt-me"></div><div class="mt-work"><div class="mt-hint"></div><div class="mt-hand"></div></div></footer>';
       BOARD.mount($('.mt-field'), S, tap, hover);
     } else BOARD.sync(S);
     const left = Object.values(B.cells).filter((c) => c.valve === 1).length;
-    $('.mt-top').innerHTML = `<b>${s.name}</b><span>${GOAL(s)}${s.goal.t === 'valve' ? ` · 남은 수문 ${left}` : ''}</span><b>${B.round}라운드</b><div class="mt-tide">${[0, 1, 2, 3].map((i) => { const t = i ? s.tide[(B.round - 1 + i) % s.tide.length] : B.tide; return `<span class="t${t}${i ? '' : ' now'}"><small>${i ? (i === 1 ? '다음' : '+' + i) : '지금'}</small>${G.TIDE[t]}</span>`; }).join('')}</div><button type="button" data-b="help">자세한 규칙</button><button type="button" data-b="fast">${V.fast ? '빠르게' : '보통 속도'}</button>`;
+    $('.mt-top').innerHTML = `<b>${s.name}</b><span>${GOAL(s)}${s.goal.t === 'valve' ? ` · 남은 수문 ${left}` : ''}</span><b>${B.round}라운드</b><div class="mt-tide">${[0, 1, 2, 3].map((i) => { const t = G.tideAt(B, i); return `<span class="t${t}${i ? '' : ' now'}"><small>${i ? (i === 1 ? '다음' : '+' + i) : '지금'}</small>${G.TIDE[t]}</span>`; }).join('')}</div><button type="button" data-b="help">자세한 규칙</button><button type="button" data-b="fast">${V.fast ? '빠르게' : '보통 속도'}</button>`;
     const who = (u) => `${D.classes[u.cls].who} <i>${esc(ctx.names[+u.id[1]])}</i>`; let h = '';
     if (B.phase === 'pick') h = B.units.filter((u) => u.side === 'h').map((u) => row(u.cls, who(u), '', u.out ? '탈진' : u.rest ? '쉬기' : u.pick.length ? '골랐음' : '고르는 중', 'h sm')).join('');
-    else { const seen = {}; B.order.forEach((o, i) => { const u = G.unit(B, o.u); if (!u || !G.alive(u)) return; if (u.side === 'h') { h += row(u.cls, who(u), '', o.init, `h ${B.cur === u.id ? 'cur' : i < B.ti ? 'past' : ''}`); return; } if (seen[u.t]) return; seen[u.t] = 1; const all = G.live(B).filter((x) => x.t === u.t); h += row(u.t, D.monsters[u.t].name + (all.length > 1 ? ' ×' + all.length : ''), G.describe(D.monsters[u.t].acts[B.acts[u.t].i][1], G.stats(B, u)).join('<br>'), o.init, all.some((x) => x.id === B.cur) ? 'cur' : all.every((x) => B.order.findIndex((z) => z.u === x.id) < B.ti) ? 'past' : ''); }); }
+    else { const seen = {}; B.order.forEach((o, i) => { const u = G.unit(B, o.u); if (!u || !G.alive(u)) return; if (u.side === 'h') { h += row(u.cls, who(u), '', o.init, `h ${B.cur === u.id ? 'cur' : i < B.ti ? 'past' : ''}`); return; } if (seen[u.t]) return; seen[u.t] = 1; const all = G.live(B).filter((x) => x.t === u.t); h += row(u.t, D.monsters[u.t].name + (all.length > 1 ? ' ×' + all.length : ''), G.describe(D.monsters[u.t].acts[B.acts[u.t].i][1], G.stats(B, u)).join('<br>'), o.init, (u.side === 'a' ? 'h ' : '') + (all.some((x) => x.id === B.cur) ? 'cur' : all.every((x) => B.order.findIndex((z) => z.u === x.id) < B.ti) ? 'past' : '')); }); }
     $('.mt-order').innerHTML = h; info(V.look); dock();
     if (P && P.type === 'guard' && P.u === 'h' + me) guard(P); else if (ov.dataset.k === 'guard') close();
-    if (B.over && !V.shown) { V.shown = true; sheet(`<h2>${B.over.win ? s.name + ', 해냈어요' : '물러나요…'}</h2><p>${B.over.win ? s.outro : '물때를 잘 보고 다시 도전해 봐요. 어려우면 난이도를 쉬움으로 바꿔도 돼요.'}</p><button type="button" class="mt-pri" data-x>닫기</button>`); }
+    if (B.over && V.shown !== st.run) {
+      V.shown = st.run; const w = B.over.win, last = st.end && w && B.scn === 10;
+      sheet(`<h2>${w ? s.name + ', 해냈어요' : '물러나요…'}</h2><p>${w ? s.outro : '경험과 금화는 그대로 남아요. 카드와 물건을 손보고 다시 도전해 봐요.'}</p><p>${B.over.gain.map((x) => `<b>${D.classes[S.party[x.i].cls].who}</b> 경험 +${x.xp}, 금화 +${x.gold}`).join('<br>')}</p>${V.freshRun === st.run && V.fresh.length ? `<div class="mt-new">${V.fresh.map((c) => `<img src="${IMG[c]}" alt=""><p><b>새 인물이 열렸어요! ${D.classes[c].who} · ${D.classes[c].name}</b><br>${D.classes[c].desc}</p>`).join('')}</div>` : ''}${st.end && !last ? `<p>방이 길어져서 여기서 한 번 끊어요. 진행은 저장했어요. ${me === 0 ? "결과 창에서 '같은 멤버로 다시 하기'를 누르고, 새 방에서 '이어서 하기'를 눌러요." : '방장이 새 방을 열면 이어서 할 수 있어요.'}</p>` : ''}<button type="button" class="mt-pri" data-x>${st.end ? '닫기' : '다음으로'}</button>`, 'over');
+    }
   }
   function info(k) {
-    const e = $('.mt-info'); if (!e || !V.st.S) return; const B = V.st.S.battle, u = k && B.seen[k] && G.at(B, k), c = k && B.seen[k] && B.cells[k]; let h;
+    const e = $('.mt-info'); if (!e || !V.st.S || !V.st.S.battle) return; const B = V.st.S.battle, u = k && B.seen[k] && G.at(B, k), c = k && B.seen[k] && B.cells[k]; let h;
     if (u) {
-      const m = u.side === 'm', a = m && G.stats(B, u), d = m ? D.monsters[u.t] : D.classes[u.cls];
-      h = `<img src="${IMG[u.cls || u.t]}" alt=""><h3>${G.nameOf(u)}${u.e ? ' · 정예' : ''}</h3><p>체력 ${u.hp} / ${u.max}${(a ? a.shield : 0) + u.sh ? ' · 방어 ' + ((a ? a.shield : 0) + u.sh) : ''}</p>${m ? `<p>이동 ${a.m} · 공격 ${a.a} · 거리 ${a.r}</p><p>${[d.fly && '날아다녀요', d.swim && '헤엄쳐요', d.boss && '밀리거나 묶이지 않아요'].filter(Boolean).join(' · ')}</p>` : ''}${Object.keys(u.st).map((x) => `<p><b>${D.status[x].i} ${D.status[x].n}</b> ${D.status[x].d}</p>`).join('')}`;
+      const m = u.side !== 'h', a = m && G.stats(B, u), d = m ? D.monsters[u.t] : D.classes[u.cls];
+      h = `<img src="${IMG[u.cls || u.t]}" alt=""><h3>${G.nameOf(u)}${u.e ? ' · 정예' : ''}</h3><p>체력 ${u.hp} / ${u.max}${(a ? a.shield : 0) + u.sh ? ' · 방어 ' + ((a ? a.shield : 0) + u.sh) : ''}</p>${m ? `<p>이동 ${a.m} · 공격 ${a.a} · 거리 ${a.r}</p><p>${[u.own && `${G.nameOf(G.unit(B, u.own))}의 갈매기예요`, d.fly && '날아다녀요', d.swim && '헤엄쳐요', d.boss && '밀리거나 묶이지 않아요'].filter(Boolean).join(' · ')}</p>` : ''}${Object.keys(u.st).map((x) => `<p><b>${D.status[x].i} ${D.status[x].n}</b> ${D.status[x].d}</p>`).join('')}`;
     } else if (c) {
       const dp = G.depth(B, k);
       h = `<h3>${c.door ? '닫힌 문' : c.ob === 'rock' ? '돌무더기' : c.ob === 'salt' ? `소금벽 (${c.salt}라운드)` : c.trap ? `덫 (${c.trap} 피해)` : c.valve === 1 ? '수문' : c.valve ? '돌린 수문' : c.chest ? '상자' : c.exit ? '출구' : ['낮은 바닥', '중간 바닥', '높은 바닥'][c.h]}</h3><p>${['마른 땅', '얕은 물 · 이동 2', '깊은 물 · 헤엄쳐야 지나가요'][dp]}</p><p>${['반물부터 잠기고 만조에는 깊어져요.', '만조에만 얕게 잠겨요.', '물에 잠기지 않아요.'][c.h]}</p>`;
@@ -1028,9 +1294,9 @@ function view(ctx) {
     e.innerHTML = `<div>${h}</div><div class="mt-log">${B.log.slice(-7).reverse().map((t) => `<p>${esc(t)}</p>`).join('')}</div>`;
   }
   const myMove = () => { const B = V.st.S && V.st.S.battle, P = B && B.pending; return P && P.type === 'move' && P.u === 'h' + me ? { B, P, u: G.unit(B, P.u), R: G.reach(B, G.unit(B, P.u), P.n, { jump: P.jump }) } : null; };
-  function hover(k) { if (V.playing) return; V.look = k; info(k); const m = myMove(); if (m) BOARD.path(m.u.k, k && m.R[k] && m.R[k].ok ? G.pathTo(m.R, k) : null); }
+  function hover(k) { if (V.playing || !V.st.S.battle) return; V.look = k; info(k); const m = myMove(); if (m) BOARD.path(m.u.k, k && m.R[k] && m.R[k].ok ? G.pathTo(m.R, k) : null); }
   function tap(k) {
-    if (V.playing) return; V.look = k; info(k); const B = V.st.S.battle, P = B.pending; if (!P || P.u !== 'h' + me) return;
+    if (V.playing || !V.st.S.battle) return; V.look = k; info(k); const B = V.st.S.battle, P = B.pending; if (!P || P.u !== 'h' + me) return;
     const m = myMove(); if (m) { if (k !== m.u.k && m.R[k] && m.R[k].ok) act({ a: 'move', k }); }
     else if (P.type === 'target') { const v = G.at(B, k); if (v && P.valid.includes(v.id)) act({ a: 'target', id: v.id }); }
     else if (P.type === 'hex' && P.valid.includes(k)) act({ a: 'hex', k });
@@ -1066,26 +1332,40 @@ function view(ctx) {
     }
     $('.mt-me').innerHTML = `<img src="${IMG[u.cls]}" alt=""><b>${c.who}</b><small>체력 ${u.hp} / ${u.max}<br>손 ${u.hand.length} · 버림 ${u.disc.length} · 소멸 ${u.lost.length}</small><button type="button" data-b="piles" data-p="${u.id[1]}">카드 더미</button>`;
     hint(t, btn); const hd = $('.mt-hand'), x = hd.scrollLeft; hd.innerHTML = cards; hd.scrollLeft = x; BOARD.marks(marks);
+    // 창이 좁아서 손패가 잘리면 한눈에 펼쳐 볼 수 있게 해요
+    if (mine && B.phase === 'pick' && G.alive(u) && hd.scrollWidth > hd.clientWidth + 4) $('.mt-hint span').insertAdjacentHTML('afterend', `<button type="button" data-b="hand">손패 ${u.hand.length}장 펼치기</button>`);
+    if (ov.dataset.k === 'hand') { if (B.phase === 'pick' && !u.pick.length && !u.rest) spread(u); else close(); }
   }
+  function spread(u) { const y = ov.firstChild ? ov.firstChild.scrollTop : 0; sheet(`<h2>손패 ${u.hand.length}장</h2><p>${['순서를 정할 카드를 먼저 골라요.', '함께 쓸 카드를 한 장 더 골라요.', '두 장을 골랐어요.'][V.picks.length]}</p><div class="mt-grid">${u.hand.map((x) => cardHtml(x, { cls: V.picks.includes(x) ? 'on' : '', tag: V.picks[0] === x ? '순서' : V.picks[1] === x ? '함께' : '' })).join('')}</div><div class="mt-row mt-stick"><button type="button" data-x>닫기</button><button type="button" class="mt-pri" data-b="ready" ${V.picks.length === 2 ? '' : 'disabled'}>정했어요</button></div>`, 'hand'); ov.firstChild.scrollTop = y; }
   function guard(P) { const u = heroOf(V.st, me); sheet(`<h2>${P.n} 피해를 받아요</h2><p>지금 체력 ${u.hp}. 카드를 잃고 모두 막을 수 있어요.</p><div class="mt-row"><button type="button" data-g="take">${P.n >= u.hp ? '맞고 탈진하기' : `그냥 맞기 (체력 ${u.hp - P.n})`}</button>${u.disc.length > 1 ? '<button type="button" data-g="disc">버린 카드 2장으로 막기</button>' : ''}</div>${u.hand.length ? `<p>손에 든 카드를 누르면 그 한 장으로 막아요.</p><div class="mt-grid">${u.hand.map((x) => cardHtml(x)).join('')}</div>` : ''}`, 'guard'); }
-  const HELP = `<h2>자세한 규칙</h2>${[['내 차례', '두 장 중 한 장은 위쪽, 다른 한 장은 아래쪽을 써요. 위쪽은 기본 공격 2, 아래쪽은 기본 이동 2로 바꿔 쓸 수도 있어요.'], ['물때', '얕은 물은 들어갈 때 이동이 2 들어요. 서 있는 칸이 깊어지면 2 피해를 받고 휩쓸려요. 흰 점선 테두리는 다음 라운드에 깊어지는 칸이에요.'], ['쉬기', '숨 고르기는 버린 카드 중 아무거나 한 장을 잃고 나머지를 되찾아요. 길게 쉬기는 한 라운드를 쉬는 대신 잃을 카드를 고르고 체력 2를 회복해요.'], ['공격 패', '공격할 때마다 패를 뒤집어 피해가 바뀌어요. 빗나감도, 두 배인 큰 파도도 있어요.'], ['밀기', '벽에 부딪히면 1 피해, 깊은 물에 빠지면 3 피해예요. 덫도 밟게 할 수 있어요.'], ...Object.values(D.status).map((s) => [s.i + ' ' + s.n, s.d])].map(([a, b]) => `<p><b>${a}</b> ${b}</p>`).join('')}<button type="button" class="mt-pri" data-x>알겠어요</button>`;
+  const HELP = `<h2>자세한 규칙</h2>${[['이어지는 이야기', '이기면 같은 인물로 다음 단계에 가요. 사이사이 레벨을 올리고, 카드를 바꾸고, 물건을 사요. 져도 경험과 금화는 남아요. 진행은 이 기기에 저장돼요.'], ['내 차례', '두 장 중 한 장은 위쪽, 다른 한 장은 아래쪽을 써요. 위쪽은 기본 공격 2, 아래쪽은 기본 이동 2로 바꿔 쓸 수도 있어요.'], ['물때', '얕은 물은 들어갈 때 이동이 2 들어요. 서 있는 칸이 깊어지면 2 피해를 받고 휩쓸려요. 흰 점선 테두리는 다음 라운드에 깊어지는 칸이에요.'], ['쉬기', '숨 고르기는 버린 카드 중 아무거나 한 장을 잃고 나머지를 되찾아요. 길게 쉬기는 한 라운드를 쉬는 대신 잃을 카드를 고르고 체력 2를 회복해요.'], ['공격 패', '공격할 때마다 패를 뒤집어 피해가 바뀌어요. 빗나감도, 두 배인 큰 파도도 있어요.'], ['밀기', '벽에 부딪히면 1 피해, 깊은 물에 빠지면 3 피해예요. 덫도 밟게 할 수 있어요.'], ...Object.values(D.status).map((s) => [s.i + ' ' + s.n, s.d])].map(([a, b]) => `<p><b>${a}</b> ${b}</p>`).join('')}<button type="button" class="mt-pri" data-x>알겠어요</button>`;
 
   root.onclick = (e) => {
     const t = e.target.closest('button,[data-id],[data-play]'); if (!t || !root.contains(t) || t.disabled || !V.st) return; const d = t.dataset, st = V.st;
-    if (d.x !== undefined) return close();
+    if (d.x !== undefined) { const o = ov.dataset.k === 'over'; close(); if (o && inTown(st)) { if ($('.mt-field')) town(st); if (V.freshRun === st.run) askFresh(st); } return; }
     if (d.b === 'help') return sheet(HELP);
     if (d.b === 'fast') { V.fast = !V.fast; t.textContent = V.fast ? '빠르게' : '보통 속도'; return; }
     if (d.b === 'piles') { const u = heroOf(st, +d.p); return sheet(`<h2>${D.classes[u.cls].who}의 카드 더미</h2>${[['손', u.hand], ['버림', u.disc], ['소멸', u.lost]].map(([n, a]) => `<h3>${n} ${a.length}장</h3><div class="mt-grid">${a.map((x) => cardHtml(x)).join('')}</div>`).join('')}<button type="button" class="mt-pri" data-x>닫기</button>`); }
     if (!mine) return;
-    if (!st.S) { if (d.scn) send({ t: 'scn', id: +d.scn }); else if (d.diff) send({ t: 'diff', d: +d.diff }); else if (d.cls) { if (st.cls[me] !== d.cls) send({ t: 'cls', c: d.cls }); } else if (d.it) { if (st.items[me].length > 1 && !st.items[me].includes(d.it)) ctx.toast('물건은 두 개까지예요'); else send({ t: 'item', i: d.it }); } else if (d.ready !== undefined) send({ t: 'ready' }); return; }
+    if (inTown(st)) {
+      if (d.stopok !== undefined) { close(); return send({ t: 'stop' }); }
+      if (!ov.hidden) { if (!V.playing && ['lv', 'deck', 'shop', 'swap', 'fresh'].includes(ov.dataset.k)) panelTap(ov.dataset.k, d); return; }
+      if ($('.mt-field')) return;
+      if (d.open) { V.d = null; panel(d.open); } else if (d.scn) { if (+d.scn !== st.scn) send({ t: 'scn', id: +d.scn }); } else if (d.diff) send({ t: 'diff', d: +d.diff }); else if (d.ready !== undefined) send({ t: 'ready' });
+      else if (d.stop !== undefined) sheet('<h2>여기서 마칠까요?</h2><p>진행은 이 기기에 저장돼요. 다음에 방을 만들 때 이어서 할 수 있어요.</p><div class="mt-row"><button type="button" data-x>더 하기</button><button type="button" class="mt-pri" data-stopok>마치기</button></div>', 'stop');
+      return;
+    }
+    if (st.end) return;
+    if (!st.S) { if (d.load !== undefined) { const g = saved(); if (g) send({ t: 'load', g }); } else if (d.fresh !== undefined) send({ t: 'fresh' }); else if (d.scn) send({ t: 'scn', id: +d.scn }); else if (d.diff) send({ t: 'diff', d: +d.diff }); else if (d.cls) { if (st.cls[me] !== d.cls) send({ t: 'cls', c: d.cls }); } else if (d.it) { if (st.items[me].length > 1 && !st.items[me].includes(d.it)) ctx.toast('물건은 두 개까지예요'); else send({ t: 'item', i: d.it }); } else if (d.ready !== undefined) send(ctx.chat ? { t: 'ready' } : { t: 'ready', solo: 1 }); return; }
     if (V.playing) return; const B = st.S.battle, P = B.pending, u = heroOf(st, me);
     if (ov.dataset.k === 'guard' && !ov.hidden) { if (d.g) act({ a: 'guard', how: d.g }); else if (d.id) act({ a: 'guard', how: 'hand', card: d.id }); return; }
     if (ov.dataset.k === 'rest' && !ov.hidden) { if (d.id) { close(); V.picks = []; act({ a: 'rest', card: d.id }); } return; }
-    if (!ov.hidden) return;
+    if (!ov.hidden && ov.dataset.k !== 'hand') return;
     if (B.phase === 'pick') {
       if (d.id && !u.pick.length && !u.rest) { const i = V.picks.indexOf(d.id); if (i >= 0) V.picks.splice(i, 1); else if (V.picks.length < 2) V.picks.push(d.id); else V.picks[1] = d.id; ctx.sound('tap'); return dock(); }
+      if (d.b === 'hand') return spread(u);
       if (d.b === 'swap') { V.picks.reverse(); return dock(); }
-      if (d.b === 'ready') return act({ a: 'pick', cards: V.picks.slice() });
+      if (d.b === 'ready') { if (ov.dataset.k === 'hand') close(); return act({ a: 'pick', cards: V.picks.slice() }); }
       if (d.b === 'unpick' || d.b === 'breath') return act({ a: d.b });
       if (d.b === 'rest') sheet(`<h2>길게 쉬기</h2><p>잃을 카드 한 장을 골라요.</p><div class="mt-grid">${u.disc.map((x) => cardHtml(x)).join('')}</div><button type="button" data-x>그만두기</button>`, 'rest');
       return;
@@ -1104,11 +1384,15 @@ function view(ctx) {
     if (V.playing) return; V.playing = true;
     while (V.q.length && !V.dead) {
       const n = V.q.shift(), o = V.st;
-      if (V.q.length < 6 && o && o.S && n.S && n.S.seq === o.S.seq + 1 && n.S.fx.length && $('.mt-field')) { root.classList.add('busy'); BOARD.marks({}); try { await BOARD.play(n.S, V.fast ? .45 : 1); } catch (e) { console.error(e); } root.classList.remove('busy'); }
-      V.st = n;
+      if (V.q.length < 6 && o && o.S && n.S && n.S.battle && o.S.battle && n.run === o.run && n.S.seq === o.S.seq + 1 && n.S.fx.length && $('.mt-field')) { root.classList.add('busy'); BOARD.marks({}); try { await BOARD.play(n.S, V.fast ? .45 : 1); } catch (e) { console.error(e); } root.classList.remove('busy'); }
+      V.st = n; keep(n);
     }
     V.playing = false; if (V.dead) return;
-    if (V.st.S) battle(V.st); else prep(V.st);
+    const st = V.st;
+    // 싸움이 막 끝났으면 판 위에 결과를 보여 주고, 닫으면 정비 화면으로 가요
+    if (!st.S) prep(st);
+    else if (st.S.battle && !(inTown(st) && V.shown === st.run && ov.dataset.k !== 'over')) battle(st);
+    else if (st.S.battle || st.S.screen === 'town') { if (st.end) { if ($('.mt-field')) dock(); } else town(st); }
   }
   return { draw(st) { if (!V.q.length && V.st === st) return; V.q.push(st); drain(); }, dispose() { V.dead = true; }, look: () => V };
 }
@@ -1118,31 +1402,33 @@ export default {
   name: '물때',
   desc: '물이 차오르고 빠지는 항구에서 힘을 합쳐 싸우는 카드 전략 게임. 카드 두 장의 위와 아래를 골라 써요',
   author: '지닝',
-  minutes: '20~40분',
+  minutes: '한 단계 20~40분',
   wide: true,
   players: { min: 2, max: 4 },
   rules: [
-    '모두 한편이에요. 시나리오와 인물, 물건을 고르고 다 같이 준비를 눌러요.',
+    '모두 한편이에요. 시작할 단계와 인물, 물건을 고르고 다 같이 준비를 눌러요.',
     '라운드마다 카드 두 장을 골라요. 먼저 고른 카드의 숫자가 내 순서이고, 작을수록 빨라요.',
     '내 차례에는 한 장은 위쪽, 다른 한 장은 아래쪽을 써요.',
     '물높이는 라운드마다 바뀌어요. 깊은 물에는 못 들어가고, 서 있던 칸이 깊어지면 휩쓸려요.',
     '낼 카드가 없거나 체력이 0이 되면 탈진해요. 버린 카드가 2장 이상이면 쉬어서 되찾아요.',
     '3 이상 맞을 때는 카드를 잃고 피해를 막을 수 있어요.',
-    '시나리오의 목표를 이루면 모두 이기고, 모두 탈진하면 져요.',
+    '목표를 이루면 같은 인물로 다음 단계에 가요. 사이에 레벨을 올리고 카드와 물건을 바꿔요.',
+    '모두 탈진하면 물러나요. 얻은 경험은 남아서 다시 도전할 수 있어요.',
   ],
   score: { label: '시나리오 점수', order: 'high', format: (v) => v + '점' },
   thumb: () => `<img src="${IMG.keeper}" alt="" style="width:66px;height:66px;object-fit:cover;display:block">`,
-  setup: (n, rng) => ({ n, seed: Math.floor(rng() * 2 ** 31), scn: 1, diff: 0, cls: ORDER.slice(0, n), items: Array.from({ length: n }, () => []), ready: Array(n).fill(false), S: null, undo: null }),
+  setup: (n, rng) => ({ n, seed: Math.floor(rng() * 2 ** 31), scn: 1, diff: 0, cls: Array(n).fill(null), auto: Array(n).fill(false), items: Array.from({ length: n }, () => []), ready: Array(n).fill(false), prog: null, S: null, undo: null, mv: 0, run: 0, best: 0, wins: 0, solo: false, end: false }),
   current: (st) => { const a = actorsOf(st); return a.length ? a[0] : -1; },
   actors: actorsOf,
   play: playMove,
   // 먼저 온 움직임을 보여 주는 동안 데구리가 기다려요
-  botDelay: (st) => 700 + (st.S ? Math.min(6000, st.S.fx.filter((f) => f.k !== 'log').length * 200) : 0),
+  botDelay: (st) => 700 + (st.S ? Math.min(6000, (st.S.battle ? st.S.fx : []).filter((f) => f.k !== 'log').length * 200) : 0),
   bot: botMove,
-  points: (st, i) => { if (!st.S) return st.ready[i] ? '준비 끝' : D.classes[st.cls[i]].who; const u = heroOf(st, i); return u.out ? '탈진' : `♥${u.hp}/${u.max}`; },
-  detail: (st, i) => { const c = D.classes[st.cls[i]]; return `<p><b>${c.who}</b> · ${c.name}</p><p>${c.desc}</p>${st.S ? `<p>물건: ${st.items[i].map((x) => D.items[x].name).join(', ') || '없어요'}</p>` : ''}`; },
-  // 점수: 시나리오 번호 × 100 + 빨리 깬 만큼 + 남은 사람 수, 난이도 보너스
-  result: (st) => { const B = st.S && st.S.battle; if (!B || !B.over) return null; const v = B.over.win ? st.scn * 100 + Math.max(0, 25 - B.round) * 2 + B.units.filter((u) => u.side === 'h' && !u.out).length * 5 + (st.diff + 1) * 20 : 0; return { winners: B.over.win ? st.cls.map((_, i) => i) : [], scores: st.cls.map(() => v) }; },
+  points: (st, i) => { if (!st.S) return st.ready[i] ? '준비 끝' : st.cls[i] ? D.classes[st.cls[i]].who : '미정'; if (!st.S.battle || inTown(st)) return st.ready[i] ? '준비 끝' : `${st.S.party[i].lv}레벨`; const u = heroOf(st, i); return u.out ? '탈진' : `♥${u.hp}/${u.max}`; },
+  detail: (st, i) => { if (!st.cls[i]) return '<p>아직 인물을 고르지 않았어요.</p>'; const c = D.classes[st.cls[i]]; return `<p><b>${c.who}</b> · ${c.name}</p><p>${c.desc}</p>${st.S ? `<p>${st.S.party[i].lv}레벨 · 물건: ${st.S.party[i].items.map((x) => D.items[x].name).join(', ') || '없어요'}</p>` : ''}`; },
+  // 끝: 마지막 단계를 깨거나, 방장이 마치거나, 방이 길어졌을 때. 점수는 깬 단계 중 가장 높은 것
+  // (단계 번호 × 100 + 빨리 깬 만큼 + 남은 사람 수 + 난이도 보너스)
+  result: (st) => st.end ? { winners: st.wins ? st.cls.map((_, i) => i) : [], scores: st.cls.map(() => st.best) } : null,
   view,
 };
 
@@ -1154,7 +1440,7 @@ const CSS = `.mt{position:relative;flex:1;min-height:0;display:flex;background:#
 .mt button:focus-visible{outline:3px solid #9be0ff}
 .mt-main{flex:1;min-height:0}
 .mt-prep{display:grid;grid-template-columns:250px 1fr;gap:12px 20px;padding:16px 18px;overflow:auto;align-content:start}
-.mt-maps{grid-row:1/5}.mt-maps>div{display:grid;gap:5px;margin-top:8px}.mt-maps button{display:flex;gap:10px;text-align:left}.mt-maps b{width:20px;color:#f3c072}
+.mt-maps{grid-row:1/6}.mt-maps>div{display:grid;gap:5px;margin-top:8px}.mt-maps button{display:flex;gap:10px;text-align:left}.mt-maps b{width:20px;color:#f3c072}
 .mt .on{background:#33666b;border-color:#f3c072;box-shadow:0 0 0 1px #f3c072}
 .mt-seg{display:flex;gap:6px;margin-top:8px}
 .mt-crew{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:9px}.mt-crew button{display:flex;gap:10px;text-align:left;padding:8px;border-left:4px solid var(--c)}.mt-crew img{width:74px;height:74px;border-radius:6px}.mt-crew b{font-size:16px}.mt-crew i{color:var(--c)}.mt-crew small{display:block;color:#c3d1ce;font-size:12px}.mt-crew u{text-decoration:none;color:#f3c072;font-size:13px}
@@ -1177,9 +1463,16 @@ const CSS = `.mt{position:relative;flex:1;min-height:0;display:flex;background:#
 .mt-card.big{flex:0 0 250px;max-width:250px;font-size:13.5px;cursor:default}.big [data-play]{cursor:pointer}.mt .mt-basic{position:absolute;right:4px;bottom:4px;min-height:25px;padding:0 8px;background:#4d3c27;border-color:#4d3c27;color:#fff;font-size:12px}
 .mt-bag{display:grid;gap:6px;align-content:start}.mt-bag button{text-align:left;line-height:1.3}.mt-bag b,.mt-bag small{display:block}
 .mt.busy .mt-hand{opacity:.6;pointer-events:none}
-.mt-ov{position:absolute;inset:0;z-index:3;background:#030b0dcc;display:grid;place-items:center;padding:14px}.mt-sheet{width:min(820px,100%);max-height:100%;overflow:auto;background:#17363b;border:1px solid #47777b;border-radius:10px;padding:18px 20px}.mt-sheet h2{margin-bottom:6px}.mt-sheet .mt-pri{margin-top:10px}.mt-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.mt-ov{position:absolute;inset:0;z-index:3;background:#030b0dcc;display:grid;place-items:center;padding:14px}.mt-sheet{width:min(820px,100%);max-height:100%;overflow:auto;background:#17363b;border:1px solid #47777b;border-radius:10px;padding:18px 20px}.mt-sheet h2{margin-bottom:6px}.mt-sheet .mt-pri{margin-top:10px}.mt-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.mt-sheet .mt-row .mt-pri{margin-top:0}
 .mt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;margin:8px 0;padding:3px}.mt-grid .mt-card{max-width:none;min-height:172px}
-@media(max-width:900px){.mt-prep{display:block;padding:12px}.mt-prep>*{margin-bottom:12px}.mt-maps>div{grid-template-columns:1fr 1fr}.mt-go{width:100%}
+.mt-load{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:10px 14px;background:#1f464c;border:1px solid #e8a33d;border-radius:8px}.mt-load span{flex:1}.mt-load b,.mt-load small{display:block}.mt-load small{color:#c3d1ce}
+.mt-load~.mt-maps{grid-row:2/7}
+.mt-hero{display:flex;gap:10px;padding:8px;background:#1f464c;border:1px solid #3a686d;border-left:4px solid var(--c);border-radius:6px}.mt-hero b{font-size:16px}.mt-hero i{color:var(--c)}.mt-hero small,.mt-hero u{display:block;text-decoration:none}.mt-hero small{color:#c3d1ce}.mt-hero u{color:#f3c072;font-size:13px}
+.mt .lock{opacity:.55}.mt .lock img{filter:brightness(.2)}.mt-swap img{width:64px;height:64px;border-radius:6px}.mt-new{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center;background:#1f464c;border:1px solid #e8a33d;border-radius:8px;padding:10px;margin:8px 0}.mt-new img{width:64px;height:64px;border-radius:6px}
+.mt-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.mt-acts .mt-go{margin-left:auto}.mt-stop{margin-top:14px;width:100%}
+.mt-shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:8px 0}.mt-shop>div{display:flex;flex-direction:column;gap:3px;padding:8px 10px;background:#1f464c;border:1px solid #3a686d;border-radius:6px}.mt-shop small{flex:1;color:#c3d1ce}
+.mt-card.out{opacity:.45}.mt-sheet .mt-stick{position:sticky;bottom:-18px;background:#17363b;padding:8px 0}
+@media(max-width:900px){.mt-prep{display:block;padding:12px}.mt-prep>*{margin-bottom:12px}.mt-load{flex-wrap:wrap}.mt-maps>div{grid-template-columns:1fr 1fr}.mt-go{width:100%}
 .mt-fight{grid-template:auto auto minmax(0,1fr) 206px/minmax(0,1fr)}.mt-top{padding:4px 8px;gap:3px 8px}.mt-top button{min-height:28px;padding:2px 8px;font-size:12px}.mt-info{display:none}.mt-field{overflow-x:auto}.mt-svg{width:auto;min-width:100%;aspect-ratio:var(--ratio)}.mt-order{display:flex;gap:5px;overflow-x:auto;padding:5px;order:0}.mt-ord{flex:none;max-width:190px;margin:0}.mt-dock{grid-template-columns:minmax(0,1fr)}.mt-me{display:none}.mt-work{padding:4px 8px 6px}.mt-hint span{font-size:14px}.mt-hint button{padding:3px 8px}.mt-card{flex:0 0 132px}.mt-card.big{flex:0 0 172px}}
 .mt .fog{fill:#0a191c;stroke:#10272b}
 .mt .stone{stroke:#091416;stroke-width:2}
@@ -1206,6 +1499,11 @@ const IMG = {
   diver: 'data:image/webp;base64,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',
   angler: 'data:image/webp;base64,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',
   salter: 'data:image/webp;base64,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',
+  smug: 'data:image/webp;base64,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',
+  ringer: 'data:image/webp;base64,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',
+  tamer: 'data:image/webp;base64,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',
+  seer: 'data:image/webp;base64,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',
+  pet: 'data:image/webp;base64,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',
   crab: 'data:image/webp;base64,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',
   eel: 'data:image/webp;base64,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',
   rat: 'data:image/webp;base64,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',
