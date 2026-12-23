@@ -7,7 +7,7 @@
 //   친구 캐릭터는 받은 위치를 부드럽게 따라가요. 상자는 사람 중 가장 앞 번호 폰이 맡아서 움직여요.
 // 연습(데구리들이랑)과 방의 데구리 자리: 그 기기 사람이 '바꾸기'로 데구리들을 번갈아 움직여요.
 
-const MAX = 5;                       // 단계 수
+const MAX = 15;                       // 단계 수
 const W = 360, H = 500, G = 460;     // 무대 크기와 땅 높이(위에서부터)
 const CW = 24, CH = 24;              // 데구리 크기
 const GRAV = 1500, JUMP = 430, MOVE = 115, PUSH = 42;
@@ -46,12 +46,79 @@ function stageDef(i, n) {
     key: { x: 300, y: G - 22 }, door: door(322, G), spawn: sp(6),
     boxes: [], bars: [{ x: 186, y: 0, w: 14, h: G }], sws: [{ x: 120, w: 40, bar: 0 }, { x: 228, w: 40, bar: 0 }],
   };
-  const L = k === 2 ? 150 : 128;
-  return {
+  const L = k === 2 ? 150 : 128;        // 상자 + 탑으로 올라가는 높이
+  const T = k === 2 ? 100 : 76;         // 탑으로만 올라가는 높이
+  const full = (x) => ({ x, y: 0, w: 14, h: G });
+  if (i === 4) return {
     name: '다 같이', hint: '상자를 밀어 붙이고, 상자 위에서 탑을 쌓아요!',
     solids: [...floor, [252, G - L, 108, L]],
     key: { x: 300, y: G - L - 22 }, door: door(8, G), spawn: sp(6),
     boxes: [{ x: 6 + n * 26 + 6, y: G - 48, w: 64, h: 48 }], bars: [], sws: [],
+  };
+  if (i === 5) {
+    const hp = k === 2 ? 98 : 70;
+    return {
+      name: '징검다리', hint: '구멍을 건너뛰어요. 열쇠는 공중 발판 위! 탑을 쌓아 올라가요',
+      solids: [[0, G, 112, H - G], [156, G, 58, H - G], [252, G, 108, H - G], [290, G - hp, 64, 12]],
+      key: { x: 322, y: G - hp - 22 }, door: door(14, G), spawn: sp(4), boxes: [], bars: [], sws: [],
+    };
+  }
+  if (i === 6) return {
+    name: '다리 놓기', hint: '발판을 밟고 있는 동안만 다리가 생겨요. 건너간 친구가 반대쪽 발판을 밟아 줘요',
+    solids: [[0, G, 120, H - G], [240, G, 120, H - G]],
+    key: { x: 184, y: G - 52 }, door: door(326, G), spawn: sp(4), boxes: [],
+    bars: [{ x: 120, y: G, w: 120, h: 12, inv: true }], sws: [{ x: 60, w: 40, bar: 0 }, { x: 260, w: 40, bar: 0 }],
+  };
+  if (i === 7) return {
+    name: '상자 발판', hint: '상자를 발판 위에 밀어 놓으면 막대가 계속 열려 있어요',
+    solids: [...floor, [232, G - 14, 10, 14]],
+    key: { x: 300, y: G - 22 }, door: door(324, G), spawn: sp(4),
+    boxes: [{ x: 6 + n * 26 + 4, y: G - 48, w: 48, h: 48 }], bars: [full(270)], sws: [{ x: 176, w: 50, bar: 0 }],
+  };
+  if (i === 8) return {
+    name: '꼭대기 발판', hint: '발판이 높은 데 있어요! 탑을 쌓아 올라가서 밟아 줘요',
+    solids: [...floor, [0, G - T, 70, T]],
+    key: { x: 300, y: G - 22 }, door: door(324, G), spawn: sp(80), boxes: [],
+    bars: [full(200)], sws: [{ x: 16, y: G - T, w: 40, bar: 0 }, { x: 236, w: 40, bar: 0 }],
+  };
+  if (i === 9) return {
+    name: '릴레이', hint: '막대가 두 개! 발판을 번갈아 밟아 주면서 한 칸씩 넘어가요',
+    solids: floor,
+    key: { x: 300, y: G - 60 }, door: door(326, G), spawn: sp(2), boxes: [],
+    bars: [full(130), full(250)],
+    sws: [{ x: 40, w: 40, bar: 0 }, { x: 156, w: 36, bar: 0 }, { x: 202, w: 36, bar: 1 }, { x: 276, w: 36, bar: 1 }],
+  };
+  if (i === 10) return {
+    name: '작은 상자', hint: '작은 상자는 혼자서도 밀 수 있어요. 문은 계단 위, 열쇠는 더 위!',
+    solids: [...floor, [200, G - 90, 160, 90], [290, G - 90 - T, 70, T]],
+    key: { x: 325, y: G - 90 - T - 22 }, door: door(208, G - 90), spawn: sp(4),
+    boxes: [{ x: 120, y: G - 40, w: 40, h: 40, need: 1 }], bars: [], sws: [],
+  };
+  if (i === 11) return {
+    name: '계단 만들기', hint: '상자 두 개로 계단을 만들어요. 어느 상자부터 밀지 잘 생각해요!',
+    solids: [...floor, [300, G - 130, 60, 130]],
+    key: { x: 312, y: G - 152 }, door: door(326, G - 130), spawn: sp(74),
+    boxes: [{ x: 30, y: G - 40, w: 40, h: 40, need: 1 }, { x: 180, y: G - 80, w: 60, h: 80 }], bars: [], sws: [],
+  };
+  if (i === 12) return {
+    name: '한 명은 발판', hint: '한 명이 발판을 밟고, 나머지가 상자를 밀어 막대 너머로!',
+    solids: [...floor, [290, G - L, 70, L]],
+    key: { x: 325, y: G - L - 22 }, door: door(214, G), spawn: sp(2),
+    boxes: [{ x: 106, y: G - 48, w: 40, h: 48, need: Math.max(1, n - 1) }],
+    bars: [full(150)], sws: [{ x: 10, w: 40, bar: 0 }, { x: 170, w: 36, bar: 0 }],
+  };
+  if (i === 13) return {
+    name: '공중 다리', hint: '탑을 쌓아 왼쪽 위로! 아래 친구가 발판을 밟으면 하늘에 다리가 생겨요',
+    solids: [...floor, [0, G - T, 90, T], [250, G - T - 40, 110, T + 40]],
+    key: { x: 310, y: G - T - 40 - 22 }, door: door(210, G), spawn: sp(100), boxes: [],
+    bars: [{ x: 90, y: G - T, w: 160, h: 10, inv: true }], sws: [{ x: 140, w: 40, bar: 0 }],
+  };
+  return {
+    name: '대원정', hint: '마지막! 상자 · 탑 · 꼭대기 발판 · 막대를 다 써서 왼쪽 문으로 가요',
+    solids: [...floor, [310, G - L, 50, L]],
+    key: { x: 335, y: G - L - 22 }, door: door(6, G), spawn: sp(108),
+    boxes: [{ x: 214, y: G - 48, w: 48, h: 48 }],
+    bars: [full(90)], sws: [{ x: 318, y: G - L, w: 36, bar: 0 }, { x: 46, w: 36, bar: 0 }],
   };
 }
 
@@ -130,19 +197,19 @@ export default {
   name: '데구리 원정대',
   desc: '서로 밟고, 같이 밀고, 발판을 눌러서! 다 같이 문으로 들어가는 협동 액션',
   author: '지현',
-  minutes: '15분',
+  minutes: '30분',
   players: { min: 2, max: 4 },
   rules: [
-    '2~4명이 한 팀이에요. 다 같이 문에 들어가야 단계를 깨요. 5단계까지 있어요.',
+    `2~4명이 한 팀이에요. 다 같이 문에 들어가야 단계를 깨요. ${MAX}단계까지 있어요.`,
     '폰은 아래 ◀ ▶ 와 점프 버튼, 컴퓨터는 ← → (또는 A D)와 스페이스로 움직여요.',
     '열쇠를 누가 먹으면 문이 열려요. 그다음 한 명씩 문에 닿으면 들어가요.',
     '친구 머리 위에 올라탈 수 있어요. 높은 곳은 탑을 쌓아서 올라가요. 아래 친구가 움직이면 같이 움직여요.',
-    '보라 상자는 적힌 사람 수만큼 같은 쪽에서 같이 밀어야 움직여요. 줄줄이 붙어서 밀어도 돼요.',
-    '빨간 발판을 밟고 있는 동안만 주황 막대가 열려요.',
+    '보라 상자는 적힌 사람 수만큼 같은 쪽에서 같이 밀어야 움직여요. 줄줄이 붙어서 밀어도 돼요. 작은 상자는 혼자서도 밀려요.',
+    '빨간 발판을 밟고 있는 동안만 주황 막대가 열리고, 나무 다리가 생겨요. 상자를 올려 둬도 눌려요.',
     '구멍에 떨어지면 처음 자리로 돌아가요. 꼬였으면 ↺ 를 두 번 눌러 이 단계를 처음부터 해요.',
     '스티커 말(올라타! · 내려! · 같이 밀어!…)을 누르면 내 데구리 머리 위에 떠요.',
     '연습이나 데구리 자리가 있으면 "바꾸기"(컴퓨터는 Tab)로 데구리들을 번갈아 움직여요.',
-    '다섯 단계를 다 깬 시간이 순위표에 올라가요. 짧을수록 좋아요.',
+    `${MAX}단계를 다 깬 시간이 순위표에 올라가요. 짧을수록 좋아요.`,
   ],
   score: { label: '다 깬 시간', order: 'low', format: (v) => fmt(v) },
   thumb() {
@@ -301,14 +368,17 @@ export default {
     const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
     const inDoor = (i) => !!(S && S.in[i]);
     function pressedSw(sw) {
-      const z = { x: sw.x, y: G - 4, w: sw.w, h: 6 };
+      const z = { x: sw.x, y: (sw.y ?? G) - 4, w: sw.w, h: 6 };
       for (let i = 0; i < n; i++) if (!inDoor(i) && hit({ x: chars[i].x + 4, y: chars[i].y, w: CW - 8, h: CH }, z)) return true;
       return boxes.some((b) => hit(b, z));
     }
     const barOpen = (bi) => def.sws.some((sw) => sw.bar === bi && pressedSw(sw));
+    // 막대는 발판을 밟으면 사라지고, 다리(inv)는 발판을 밟으면 생겨요
+    const barSolid = (bi) => (def.bars[bi].inv ? barOpen(bi) : !barOpen(bi));
+    const need = (b) => Math.min(n, b.need || n);
     function walls() {
       const r = def.solids.map(([x, y, w, h]) => ({ x, y, w, h, id: null }));
-      def.bars.forEach((b, i) => { if (!barOpen(i)) r.push({ ...b, id: null }); });
+      def.bars.forEach((b, i) => { if (barSolid(i)) r.push({ ...b, id: null }); });
       return r;
     }
     // 상자를 dir 쪽으로 미는 데구리 수: 상자에 붙은 데구리 + 그 뒤에 줄줄이 붙은 데구리
@@ -349,10 +419,13 @@ export default {
         b.px = b.x;
         if (!auth) { b.x += (b.tx - b.x) * Math.min(1, dt * 12); if (Math.abs(b.tx - b.x) > 60) b.x = b.tx; return; }
         for (const dir of [1, -1]) {
-          if (pushers(b, dir) < n) continue;
-          let nx = b.x + dir * PUSH * dt;
+          if (pushers(b, dir) < need(b)) continue;
+          let nx = b.x + dir * (need(b) === 1 && n > 1 ? PUSH * 1.8 : PUSH) * dt; // 작은 상자는 더 빨리 밀려요
           const test = { ...b, x: nx };
-          for (const r of [...walls(), ...boxes.filter((o, oi) => oi !== bi)]) {
+          // 벽 · 다른 상자 · 앞에 서 있는 친구에 막혀요(이미 겹친 친구는 빼요)
+          const ppl = [];
+          for (let j = 0; j < n; j++) { const r = { x: chars[j].x, y: chars[j].y, w: CW, h: CH }; if (!inDoor(j) && !hit(b, r)) ppl.push(r); }
+          for (const r of [...walls(), ...boxes.filter((o, oi) => oi !== bi), ...ppl]) {
             if (hit(test, r)) nx = dir > 0 ? Math.min(nx, r.x - b.w) : Math.max(nx, r.x + r.w);
           }
           b.x = Math.max(0, Math.min(W - b.w, nx));
@@ -613,12 +686,18 @@ export default {
       }
       // 발판
       def.sws.forEach((sw) => {
-        const on = pressedSw(sw);
-        g.fillStyle = '#2f3e66'; g.fillRect(sw.x, G - (on ? 3 : 7), sw.w, on ? 3 : 7);
-        g.fillStyle = on ? '#3cbf7a' : '#ff7a59'; g.fillRect(sw.x + 1.5, G - (on ? 3 : 7) + 1.5, sw.w - 3, on ? 1.5 : 4);
+        const on = pressedSw(sw), sy = sw.y ?? G;
+        g.fillStyle = '#2f3e66'; g.fillRect(sw.x, sy - (on ? 3 : 7), sw.w, on ? 3 : 7);
+        g.fillStyle = on ? '#3cbf7a' : '#ff7a59'; g.fillRect(sw.x + 1.5, sy - (on ? 3 : 7) + 1.5, sw.w - 3, on ? 1.5 : 4);
       });
       // 막대
       def.bars.forEach((b, i) => {
+        if (b.inv) {
+          if (!barSolid(i)) { g.strokeStyle = '#8a5a3c88'; g.setLineDash([4, 4]); g.lineWidth = 1.5; g.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2); g.setLineDash([]); return; }
+          g.fillStyle = '#2f3e66'; g.fillRect(b.x, b.y, b.w, b.h);
+          for (let x = b.x; x < b.x + b.w; x += 16) { g.fillStyle = (x / 16) % 2 ? '#d9a066' : '#c48a52'; g.fillRect(x + 1, b.y + 1.5, Math.min(15, b.x + b.w - x - 2), b.h - 3); }
+          return;
+        }
         if (barOpen(i)) { g.strokeStyle = '#ff9a6b88'; g.setLineDash([4, 4]); g.lineWidth = 1.5; g.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2); g.setLineDash([]); return; }
         g.fillStyle = '#2f3e66'; g.fillRect(b.x, b.y, b.w, b.h);
         for (let y = b.y; y < b.y + b.h; y += 12) { g.fillStyle = (y / 12) % 2 ? '#ffb38f' : '#ff9a6b'; g.fillRect(b.x + 1.5, y, b.w - 3, 12); }
@@ -639,10 +718,10 @@ export default {
       // 상자
       boxes.forEach((b) => {
         block(b.x, b.y, b.w, b.h, '#d9c6ff', '#b892ff');
-        const pr = Math.max(pushers(b, 1), pushers(b, -1));
+        const pr = Math.min(need(b), Math.max(pushers(b, 1), pushers(b, -1))), lb = `${pr}/${need(b)}`;
         g.fillStyle = '#fff'; g.font = '700 14px Galmuri11, monospace'; g.textAlign = 'center';
-        g.strokeStyle = '#2f3e66'; g.lineWidth = 3; g.strokeText(`${pr}/${n}`, b.x + b.w / 2, b.y + b.h / 2 + 5);
-        g.fillText(`${pr}/${n}`, b.x + b.w / 2, b.y + b.h / 2 + 5);
+        g.strokeStyle = '#2f3e66'; g.lineWidth = 3; g.strokeText(lb, b.x + b.w / 2, b.y + b.h / 2 + 5);
+        g.fillText(lb, b.x + b.w / 2, b.y + b.h / 2 + 5);
       });
       // 열쇠
       const t = Date.now();
@@ -698,7 +777,7 @@ export default {
     }
     function drawStat() {
       const inN = S.in.filter(Boolean).length;
-      $('.dt-stat').innerHTML = `<span class="lv">${S.stage + 1}단계<small>${def.name} · ${MAX}단계까지</small></span>
+      $('.dt-stat').innerHTML = `<span class="lv">${S.stage + 1}/${MAX}<small>${def.name}</small></span>
         <div class="r"><span>${S.key >= 0 ? `🔑 ${S.key === me ? '내가' : nm(S.key)}` : '🔑 아직'}</span><span>🚪 ${inN}/${n}</span><span class="tm"></span>${me >= 0 ? '<button type="button" data-a="reset" title="이 단계 처음부터">↺</button>' : ''}</div>`;
       lastTimeText = '';
     }
