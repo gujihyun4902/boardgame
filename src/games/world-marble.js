@@ -887,7 +887,7 @@ export default {
             <button type="button" class="wm-tbtn" data-zin title="확대">+</button>
             <button type="button" class="wm-tbtn" data-zout title="축소">-</button>
             <button type="button" class="wm-tbtn" data-zrst title="화면 초기화">초기화</button>
-            <button type="button" class="wm-tbtn" data-follow title="내 말 자동 따라가기">🎯 따라가기</button>
+            <button type="button" class="wm-tbtn on" data-follow title="말 이동 자동 따라가기">🎯 따라가기</button>
             <button type="button" class="wm-tbtn on" data-iso>📐 3D 입체</button>
             <button type="button" class="wm-tbtn on" data-snd>🔊 음성 ON</button>
           </div>
@@ -950,42 +950,77 @@ export default {
     const btnSnd = ctx.board.querySelector('[data-snd]');
     const btnFollow = ctx.board.querySelector('[data-follow]');
 
-    // 카메라 줌(0.8x~2.5x) · 드래그/핀치 팬 · 내 말 따라가기
-    let zoom = 1, panX = 0, panY = 0, autoFollow = false, wasDragged = false;
-    const applyCam = () => {
-      const lim = Math.max(80, (zoom - 0.7) * 340);
-      panX = Math.max(-lim, Math.min(lim, panX));
-      panY = Math.max(-lim, Math.min(lim, panY));
-      elCam.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+    // 카메라 줌(0.8x~2.5x) · 드래그/핀치 팬 · rAF 부드러운 자동 추적(기본 ON) + 경계 클램핑
+    let zoom = 1, targetZoom = 1, panX = 0, panY = 0, targetPanX = 0, targetPanY = 0;
+    let autoFollow = true, followPaused = false, wasDragged = false, camRaf = 0;
+    const clampPan = (x, y, z) => {
+      const sb = elStage.getBoundingClientRect();
+      const limX = z <= 1.02 ? 40 : Math.min(sb.width * 0.48, (z - 0.88) * sb.width * 0.44);
+      const limY = z <= 1.02 ? 40 : Math.min(sb.height * 0.48, (z - 0.88) * sb.height * 0.44);
+      return [Math.max(-limX, Math.min(limX, x)), Math.max(-limY, Math.min(limY, y))];
     };
+    const renderCam = () => {
+      elCam.style.transform = `translate(${panX.toFixed(1)}px, ${panY.toFixed(1)}px) scale(${zoom.toFixed(3)})`;
+    };
+    const startCamLoop = () => {
+      if (camRaf) return;
+      const tick = () => {
+        [targetPanX, targetPanY] = clampPan(targetPanX, targetPanY, targetZoom);
+        const dz = targetZoom - zoom, dx = targetPanX - panX, dy = targetPanY - panY;
+        if (Math.abs(dz) < 0.002 && Math.abs(dx) < 0.35 && Math.abs(dy) < 0.35) {
+          zoom = targetZoom; panX = targetPanX; panY = targetPanY;
+          renderCam();
+          camRaf = 0;
+          return;
+        }
+        zoom += dz * 0.16; panX += dx * 0.16; panY += dy * 0.16;
+        renderCam();
+        camRaf = requestAnimationFrame(tick);
+      };
+      camRaf = requestAnimationFrame(tick);
+    };
+    const setCamInstant = (x, y, z) => {
+      targetZoom = zoom = Math.max(0.8, Math.min(2.5, z));
+      [panX, panY] = clampPan(x, y, zoom);
+      targetPanX = panX; targetPanY = panY;
+      renderCam();
+    };
+    const resetCam = () => { targetZoom = 1; targetPanX = 0; targetPanY = 0; startCamLoop(); };
     const focusTile = (tid) => {
-      if (!autoFollow) return;
+      if (!autoFollow || followPaused) return;
+      if (zoom <= 1.04 && targetZoom <= 1.04) return;
       const tile = elBoard.querySelector(`[data-tid="${tid}"]`);
       if (!tile) return;
       const sb = elStage.getBoundingClientRect();
       const tb = tile.getBoundingClientRect();
+      // 하단 주사위 UI·팝업을 피한 상단 안전 영역(42% 높이)으로 부드럽게 추적
       const dx = (sb.left + sb.width / 2) - (tb.left + tb.width / 2);
-      const dy = (sb.top + sb.height / 2 - 20) - (tb.top + tb.height / 2);
-      panX += dx * 0.65;
-      panY += dy * 0.65;
-      applyCam();
+      const dy = (sb.top + sb.height * 0.42) - (tb.top + tb.height / 2);
+      [targetPanX, targetPanY] = clampPan(panX + dx, panY + dy, targetZoom);
+      startCamLoop();
     };
-    ctx.board.querySelector('[data-zin]').onclick = () => { zoom = Math.min(2.5, +(zoom + 0.25).toFixed(2)); applyCam(); };
-    ctx.board.querySelector('[data-zout]').onclick = () => { zoom = Math.max(0.8, +(zoom - 0.25).toFixed(2)); applyCam(); };
-    ctx.board.querySelector('[data-zrst]').onclick = () => { zoom = 1; panX = 0; panY = 0; applyCam(); };
+    ctx.board.querySelector('[data-zin]').onclick = () => { followPaused = true; targetZoom = Math.min(2.5, +(targetZoom + 0.25).toFixed(2)); startCamLoop(); };
+    ctx.board.querySelector('[data-zout]').onclick = () => { followPaused = true; targetZoom = Math.max(0.8, +(targetZoom - 0.25).toFixed(2)); startCamLoop(); };
+    ctx.board.querySelector('[data-zrst]').onclick = () => { resetCam(); };
     btnFollow.onclick = () => {
       autoFollow = !autoFollow;
+      followPaused = false;
       btnFollow.classList.toggle('on', autoFollow);
-      if (autoFollow && S) { zoom = Math.max(zoom, 1.35); applyCam(); ctx.later(40, () => focusTile(visPos ? visPos[ctx.me] : S.players[ctx.me]?.pos || 0)); }
+      if (autoFollow && S) {
+        if (targetZoom < 1.35) targetZoom = 1.35;
+        startCamLoop();
+        ctx.later(60, () => focusTile(visPos ? visPos[S.turn] : S.players[S.turn]?.pos || 0));
+      }
     };
 
-    // PC 휠 줌 & 마우스/터치 드래그 + 2손가락 핀치 줌
+    // PC 휠 줌 & 마우스/터치 드래그 + 2손가락 핀치 줌 (수동 조작 시 자동 추적 일시 정지)
     elStage.addEventListener('wheel', (e) => {
       if (!elPick.hidden) return;
       e.preventDefault();
-      const delta = e.deltaY > 0 ? -0.12 : 0.12;
-      zoom = Math.max(0.8, Math.min(2.5, +(zoom + delta).toFixed(2)));
-      applyCam();
+      followPaused = true;
+      const delta = e.deltaY > 0 ? -0.14 : 0.14;
+      targetZoom = Math.max(0.8, Math.min(2.5, +(targetZoom + delta).toFixed(2)));
+      startCamLoop();
     }, { passive: false });
     const pts = new Map();
     let dragX = 0, dragY = 0, startPanX = 0, startPanY = 0, pinchDist = 0, pinchZoom = 1;
@@ -1006,16 +1041,15 @@ export default {
       if (pts.size === 2 && pinchDist > 10) {
         const [a, b] = [...pts.values()];
         const d = Math.hypot(a.x - b.x, a.y - b.y);
-        zoom = Math.max(0.8, Math.min(2.5, +(pinchZoom * (d / pinchDist)).toFixed(2)));
         wasDragged = true;
-        applyCam();
+        followPaused = true;
+        setCamInstant(panX, panY, +(pinchZoom * (d / pinchDist)).toFixed(2));
       } else if (pts.size === 1) {
         const dx = e.clientX - dragX, dy = e.clientY - dragY;
-        if (Math.hypot(dx, dy) > 6) {
+        if (Math.hypot(dx, dy) > 8) {
           wasDragged = true;
-          panX = startPanX + dx;
-          panY = startPanY + dy;
-          applyCam();
+          followPaused = true;
+          setCamInstant(startPanX + dx, startPanY + dy, zoom);
         }
       }
     });
@@ -1026,6 +1060,7 @@ export default {
     let S = null, lastEv = -1, lastTurn = -1, lastRollCount = 0, isoMode = true, gaugeRaf = 0;
     let visPos = null, prevCash = null, hopping = new Set(), flying = new Set(), seqToken = 0;
     let prevColorMonos = new Set(), prevLineMonos = new Set();
+    let debtSelTids = new Set(), debtSelCards = new Set(), debtUseLoan = false, debtCardPop = false, lastDebtEv = -1;
 
     const wait = (ms) => new Promise((res) => ctx.later(ms, res));
 
@@ -1085,12 +1120,12 @@ export default {
         ctx.sound('step');
         drawPawns(S);
         spawnRipple(visPos[i], playerColor(S, i));
-        if (i === ctx.me) focusTile(visPos[i]);
+        focusTile(visPos[i]);
         if (visPos[i] === 0 && !paidSalary) { paidSalary = true; spawnTileFloat(0, `+${salary}만`); }
       }
       hopping.delete(i);
       flying.delete(i);
-      if (S) drawPawns(S);
+      if (S) { drawPawns(S); focusTile(visPos[i]); }
     }
 
     btnIso.onclick = () => {
@@ -1201,6 +1236,15 @@ export default {
         if (wasDragged) { wasDragged = false; return; }
         if (!S || S.over || S.turn !== ctx.me) return;
         const tid = +btn.dataset.tid;
+        if (S.phase === 'debt') {
+          if (S.owners[tid] !== ctx.me) return;
+          if (debtSelTids.has(tid)) debtSelTids.delete(tid);
+          else debtSelTids.add(tid);
+          ctx.sound('tap');
+          renderBoardTiles(S, true, false);
+          renderDebtBar(S);
+          return;
+        }
         if (S.phase === 'travel' && tid !== 24) { ctx.sound('step'); ctx.send({ t: 'travel', tid }); }
         else if (S.phase === 'fest' && S.pending?.tiles.includes(tid)) { ctx.sound('good'); ctx.send({ t: 'fest', tid }); }
         else if (S.phase === 'start_build' && S.pending?.tiles.includes(tid)) { ctx.sound('good'); ctx.send({ t: 'start_build', tid }); }
@@ -1245,6 +1289,8 @@ export default {
       } else {
         elWarnBar.hidden = true;
       }
+      const inDebt = myTurn && s.phase === 'debt';
+      elBoard.classList.toggle('debt-mode', inDebt);
       for (const t of TILES) {
         const el = elBoard.querySelector(`[data-tid="${t.id}"]`);
         const own = s.owners[t.id];
@@ -1253,16 +1299,36 @@ export default {
         const isFest = mult > 1;
         const cMono = t.type === 'city' && own >= 0 && hasColorMono(s, own, t.grp);
         const lMono = own >= 0 && hasTileLineMono(s, own, t.id);
+        const sellable = inDebt && own === ctx.me;
+        const isDebtSel = sellable && debtSelTids.has(t.id);
         const clickable = myTurn && ((s.phase === 'travel' && t.id !== 24) || (s.phase === 'fest' && s.pending?.tiles.includes(t.id)) || (s.phase === 'start_build' && s.pending?.tiles.includes(t.id)) || (s.phase === 'chance_target' && s.pending?.targets.includes(t.id)));
         const justBuilt = isNewEv && s.fx && s.fx.tid === t.id && ['buy', 'build', 'landmark', 'takeover', 'chance_done', 'fest'].includes(s.fx.type);
 
         el.classList.toggle('pick', clickable);
+        el.classList.toggle('sell-ok', sellable && !isDebtSel);
+        el.classList.toggle('sell-sel', isDebtSel);
+        el.classList.toggle('sell-dim', inDebt && !sellable);
         el.classList.toggle('fest-on', isFest);
         el.classList.toggle('owned', own >= 0);
-        el.classList.toggle('mono-glow', cMono || lMono);
-        el.classList.toggle('warn', warns.has(t.id));
+        el.classList.toggle('mono-glow', !inDebt && (cMono || lMono));
+        el.classList.toggle('warn', !inDebt && warns.has(t.id));
         el.classList.toggle('pop-tile', !!justBuilt);
         el.style.setProperty('--own', own >= 0 ? playerColor(s, own) : 'transparent');
+
+        let sTag = el.querySelector('.wm-sell-tag');
+        if (sellable) {
+          if (!sTag) { sTag = document.createElement('div'); sTag.className = 'wm-sell-tag'; el.appendChild(sTag); }
+          const val = sellValue(s, t.id);
+          const breaksMono = cMono || lMono;
+          sTag.classList.toggle('on', isDebtSel);
+          sTag.textContent = isDebtSel
+            ? `✓ 매각 +${val}만${breaksMono ? ' ⚠️독점해제' : ''}`
+            : `+${val}만${breaksMono ? ' ⚠️' : ''}`;
+          el.title = breaksMono ? '매각 시 독점(컬러/라인)이 해제됩니다' : `클릭해 매각 선택 (+${val}만)`;
+        } else {
+          if (sTag) sTag.remove();
+          el.title = '';
+        }
 
         const ti = el.querySelector(`[data-ti="${t.id}"]`);
         if (t.type === 'city' || t.type === 'resort') {
@@ -1332,6 +1398,72 @@ export default {
       return false;
     }
 
+    function renderDebtBar(s) {
+      const u = s.players[ctx.me];
+      const { amt } = s.pending;
+      const heldCards = ['angel', 'discount', 'escape'].filter((c) => u[c]);
+      const canSurvive = maxLiquidatable(s, ctx.me) >= amt;
+      let sellSum = 0;
+      for (const tid of debtSelTids) if (s.owners[tid] === ctx.me) sellSum += sellValue(s, tid);
+      for (const cid of debtSelCards) if (u[cid]) sellSum += CARD_SELL[cid];
+      const loanAdd = (!u.loanUsed && debtUseLoan) ? LOAN_AMT : 0;
+      const total = u.cash + loanAdd + sellSum;
+      const short = Math.max(0, amt - total);
+      const rem = total - amt;
+
+      elDock.innerHTML = `<div class="wm-dock-card wm-debt-bar">
+        ${debtCardPop && heldCards.length ? `<div class="wm-card-pop">
+          <b>🔑 판매할 보유 찬스카드 선택</b>
+          <div class="wm-card-pop-list">${heldCards.map((cid) => `<label class="wm-cp-item ${debtSelCards.has(cid) ? 'on' : ''}">
+            <input type="checkbox" data-scard="${cid}" ${debtSelCards.has(cid) ? 'checked' : ''}>
+            <span>${CARD_LABEL[cid]}</span><em>+${CARD_SELL[cid]}만</em>
+          </label>`).join('')}</div>
+        </div>` : ''}
+        <div class="wm-debt-line">
+          <span>현금 <b>${u.cash}만</b></span>
+          <span>필요 <b class="red">${amt}만</b></span>
+          <span>부족 <b class="${short > 0 ? 'red' : 'grn'}">${short}만</b></span>
+          <span>매각 <b class="grn">+${sellSum}만</b></span>
+          <span>대출 <b>${u.loanUsed ? '사용완료' : (debtUseLoan ? `+${LOAN_AMT}만` : '미적용')}</b></span>
+          <span>잔액 <b class="${rem >= 0 ? 'grn' : 'red'}">${rem}만</b></span>
+        </div>
+        <div class="wm-rbtns wm-debt-btns">
+          <button type="button" class="wm-btn sub wm-dbtn" data-dfit>🗺️ 전체 보기</button>
+          ${heldCards.length ? `<button type="button" class="wm-btn sub wm-dbtn ${debtCardPop ? 'on' : ''}" data-dcards>🔑 카드 판매(${debtSelCards.size})</button>` : ''}
+          <button type="button" class="wm-btn sub wm-dbtn wm-loantog ${debtUseLoan ? 'on' : ''}" data-tloan ${u.loanUsed ? 'disabled' : ''}>
+            <img class="wm-hic" src="./assets/extra/icon_loan.png" alt="">
+            ${u.loanUsed ? '대출 사용 완료' : (debtUseLoan ? `대출 취소` : `1회 대출 +${LOAN_AMT}만`)}
+          </button>
+          <button type="button" class="wm-btn main wm-dbtn" data-payok ${rem < 0 ? 'disabled' : ''}>✅ 지불 완료</button>
+          <button type="button" class="wm-btn sub wm-dbtn" data-brupt ${canSurvive ? 'disabled title="보유 자산·대출로 지불 가능해요"' : ''}>💀 파산 확정</button>
+        </div>
+      </div>`;
+
+      elDock.querySelector('[data-dfit]').onclick = () => { followPaused = true; resetCam(); ctx.sound('tap'); };
+      const bCards = elDock.querySelector('[data-dcards]');
+      if (bCards) bCards.onclick = () => { debtCardPop = !debtCardPop; ctx.sound('tap'); renderDebtBar(s); };
+      elDock.querySelectorAll('[data-scard]').forEach((cb) => {
+        cb.onchange = () => {
+          const cid = cb.dataset.scard;
+          if (cb.checked) debtSelCards.add(cid); else debtSelCards.delete(cid);
+          ctx.sound('tap');
+          renderDebtBar(s);
+        };
+      });
+      const bLoan = elDock.querySelector('[data-tloan]');
+      if (!u.loanUsed && bLoan) bLoan.onclick = () => { debtUseLoan = !debtUseLoan; ctx.sound('tap'); renderDebtBar(s); };
+      elDock.querySelector('[data-payok]').onclick = () => {
+        if (rem < 0) return;
+        ctx.sound('good');
+        ctx.send({ t: 'settle_debt', sellTids: [...debtSelTids], sellCards: [...debtSelCards], useLoan: debtUseLoan });
+      };
+      elDock.querySelector('[data-brupt]').onclick = () => {
+        if (canSurvive) return;
+        ctx.sound('lose');
+        ctx.send({ t: 'bankrupt' });
+      };
+    }
+
     function renderArrival(s, isNewEv, turnChanged, cashDiffs) {
       const myTurn = !s.over && s.turn === ctx.me;
       const aliveCnt = s.players.filter((u) => !u.bankrupt).length;
@@ -1339,7 +1471,20 @@ export default {
       elTurnBan.textContent = s.over ? `🏆 ${ctx.names[s.winner]} 승리!` : `${ctx.names[s.turn]}의 턴`;
       elLog.innerHTML = logWithFlags(s.log);
 
-      // 캐릭터 선택 또는 긴급 대출(1회 한정) 모달 오버레이
+      // 지불 부족 수동 매각 진입 시 선택 상태 초기화 + 카메라 자동 추적 일시 정지 & 전체 보기 전환
+      if (s.phase === 'debt' && myTurn && lastDebtEv !== s.ev) {
+        lastDebtEv = s.ev;
+        debtSelTids = new Set();
+        debtSelCards = new Set();
+        debtUseLoan = false;
+        debtCardPop = false;
+        followPaused = true;
+        resetCam();
+      } else if (s.phase !== 'debt') {
+        lastDebtEv = -1;
+      }
+
+      // 캐릭터 선택 모달만 오버레이 사용 (매각 모드는 보드 직접 클릭!)
       if (s.phase === 'pick') {
         const taken = new Set(s.players.map((x) => x.char).filter(Boolean));
         elPick.hidden = false;
@@ -1366,89 +1511,6 @@ export default {
             ctx.send({ t: 'pick', char: b.dataset.ch });
           };
         });
-      } else if (s.phase === 'debt' && myTurn) {
-        const u = s.players[ctx.me];
-        const { amt } = s.pending;
-        const mine = TILES.filter((t) => s.owners[t.id] === ctx.me);
-        const heldCards = ['angel', 'discount', 'escape'].filter((c) => u[c]);
-        const canSurvive = maxLiquidatable(s, ctx.me) >= amt;
-        elPick.hidden = false;
-        elPick.innerHTML = `<div class="wm-pick-box loan-box">
-          <h2>💸 지불 부족 · 수동 매각 / 1회 대출</h2>
-          <div class="wm-debt-stats">
-            <div><small>현재 현금</small><b>${u.cash}만</b></div>
-            <div><small>지불 필요</small><b class="red">${amt}만</b></div>
-            <div><small>부족 금액</small><b class="red" data-dshort>${Math.max(0, amt - u.cash)}만</b></div>
-            <div><small>선택 매각 합계</small><b class="grn" data-dsell>0만</b></div>
-            <div><small>대출 적용</small><b data-dloan>${u.loanUsed ? '사용 완료' : '미적용'}</b></div>
-            <div><small>예상 잔액</small><b data-drem>${u.cash - amt}만</b></div>
-          </div>
-          ${mine.length || heldCards.length ? `<div class="wm-sell-grid">
-            ${mine.map((t) => {
-              const lv = s.levels[t.id] || 0;
-              const val = sellValue(s, t.id);
-              return `<label class="wm-sell-btn">
-                <span><input type="checkbox" data-stid="${t.id}" data-val="${val}"> ${flagHtml(t)} <b>${t.name}</b> <small>${BLDG_NAME[lv]}</small></span>
-                <em>+${val}만</em>
-              </label>`;
-            }).join('')}
-            ${heldCards.map((cid) => `<label class="wm-sell-btn card-item">
-              <span><input type="checkbox" data-scard="${cid}" data-val="${CARD_SELL[cid]}"> 🔑 <b>${CARD_LABEL[cid]}</b></span>
-              <em>+${CARD_SELL[cid]}만</em>
-            </label>`).join('')}
-          </div>` : '<p style="color:#fca5a5;margin:8px 0;font-size:12.5px">매각할 보유 도시나 찬스카드가 없어요.</p>'}
-          <div class="wm-rbtns" style="margin-top:10px">
-            <button type="button" class="wm-btn sub wm-loantog" data-tloan ${u.loanUsed ? 'disabled' : ''}>
-              <img class="wm-hic" src="./assets/extra/icon_loan.png" alt="">
-              ${u.loanUsed ? '대출 사용 완료' : `1회 대출 받기 (+${LOAN_AMT}만)`}
-            </button>
-          </div>
-          <div class="wm-rbtns" style="margin-top:8px">
-            <button type="button" class="wm-btn main" data-payok disabled>✅ 지불 완료</button>
-            <button type="button" class="wm-btn sub" data-brupt ${canSurvive ? 'disabled title="보유 자산·대출로 지불 가능해요"' : ''}>💀 파산 확정</button>
-          </div>
-        </div>`;
-        let useLoan = false;
-        const btnLoan = elPick.querySelector('[data-tloan]');
-        const btnPay = elPick.querySelector('[data-payok]');
-        const btnBrupt = elPick.querySelector('[data-brupt]');
-        const elShort = elPick.querySelector('[data-dshort]');
-        const elSell = elPick.querySelector('[data-dsell]');
-        const elLoanTxt = elPick.querySelector('[data-dloan]');
-        const elRem = elPick.querySelector('[data-drem]');
-        const syncDebt = () => {
-          const sellTids = [...elPick.querySelectorAll('[data-stid]:checked')].map((c) => +c.dataset.stid);
-          const sellCards = [...elPick.querySelectorAll('[data-scard]:checked')].map((c) => c.dataset.scard);
-          const sellSum = [...elPick.querySelectorAll('[data-stid]:checked,[data-scard]:checked')].reduce((a, c) => a + (+c.dataset.val), 0);
-          const loanAdd = useLoan ? LOAN_AMT : 0;
-          const total = u.cash + loanAdd + sellSum;
-          const rem = total - amt;
-          elShort.textContent = `${Math.max(0, amt - total)}만`;
-          elSell.textContent = `+${sellSum}만`;
-          elLoanTxt.textContent = u.loanUsed ? '사용 완료' : (useLoan ? `적용 (+${LOAN_AMT}만)` : '미적용');
-          elRem.textContent = `${rem}만`;
-          elRem.className = rem >= 0 ? 'grn' : 'red';
-          btnPay.disabled = rem < 0;
-          elPick.querySelectorAll('.wm-sell-btn').forEach((lb) => lb.classList.toggle('on', !!lb.querySelector('input:checked')));
-          if (!u.loanUsed) {
-            btnLoan.classList.toggle('on', useLoan);
-            btnLoan.innerHTML = `<img class="wm-hic" src="./assets/extra/icon_loan.png" alt=""> ${useLoan ? `대출 적용 중 (+${LOAN_AMT}만) · 취소` : `1회 대출 받기 (+${LOAN_AMT}만)`}`;
-          }
-          return { sellTids, sellCards };
-        };
-        elPick.querySelectorAll('[data-stid],[data-scard]').forEach((cb) => { cb.onchange = syncDebt; });
-        if (!u.loanUsed) btnLoan.onclick = () => { useLoan = !useLoan; ctx.sound('tap'); syncDebt(); };
-        btnPay.onclick = () => {
-          const { sellTids, sellCards } = syncDebt();
-          ctx.sound('good');
-          ctx.send({ t: 'settle_debt', sellTids, sellCards, useLoan });
-        };
-        btnBrupt.onclick = () => {
-          if (canSurvive) return;
-          ctx.sound('lose');
-          ctx.send({ t: 'bankrupt' });
-        };
-        syncDebt();
       } else {
         elPick.hidden = true;
       }
@@ -1507,6 +1569,8 @@ export default {
         elDock.innerHTML = `<div class="wm-dock-card win wm-resbar"><img class="wm-res-emblem" src="${resImg}" alt=""><div><b>${esc(ctx.names[s.winner])}</b> 승리! · ${esc(s.winReason)}</div></div>`;
       } else if (!myTurn) {
         elDock.innerHTML = `<div class="wm-dock-card wait">⏳ <b>${esc(ctx.names[s.turn])}</b>의 차례를 지켜보는 중…</div>`;
+      } else if (s.phase === 'debt') {
+        renderDebtBar(s);
       } else if (s.phase === 'roll') {
         const u = s.players[ctx.me];
         elDock.innerHTML = `<div class="wm-roll-box">
@@ -1725,6 +1789,7 @@ export default {
           // 주사위 착지 → 한 칸씩 점프 이동 완료 → 220ms 딜레이 전까지 모든 팝업/도착 이벤트 차단
           cancelAnimationFrame(gaugeRaf);
           elPick.hidden = true;
+          if (autoFollow && s.phase !== 'debt') followPaused = false;
           if (movers.length > 0) {
             const mi = movers[0];
             const dst = s.players[mi].pos;
@@ -1754,6 +1819,7 @@ export default {
       dispose() {
         seqToken++;
         cancelAnimationFrame(gaugeRaf);
+        cancelAnimationFrame(camRaf);
         try { typeof speechSynthesis !== 'undefined' && speechSynthesis.cancel(); } catch {}
       },
     };
@@ -1815,7 +1881,7 @@ const CSS = `
 
 .wm-stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0 0 92px;touch-action:none;cursor:grab}
 .wm-stage:active{cursor:grabbing}
-.wm-cam{display:flex;align-items:center;justify-content:center;transition:transform .12s ease-out;transform-origin:center center;will-change:transform}
+.wm-cam{display:flex;align-items:center;justify-content:center;transform-origin:center center;will-change:transform}
 .wm-iso-wrap{width:min(80vh,800px);aspect-ratio:1;transition:transform .45s cubic-bezier(.2,.8,.2,1);transform-style:preserve-3d}
 .wm-iso-wrap.iso{transform:perspective(1350px) translateY(-10px) rotateX(34deg) rotateZ(-45deg) scale(0.94)}
 .wm-warnbar{padding:4px 12px;border-radius:99px;background:linear-gradient(90deg,#dc2626,#ea580c);color:#fef08a;font-size:11.5px;font-weight:900;
@@ -1833,6 +1899,14 @@ const CSS = `
   background:linear-gradient(180deg,#ffffff,color-mix(in srgb,var(--own) 18%,#f8fafc))}
 .wm-tile.dest-mark{border:3.5px solid #fde047!important;box-shadow:0 0 0 3px #f97316,0 0 24px 6px #fde047!important;z-index:8;animation:wmDestPulse .55s infinite alternate}
 .wm-tile.gauge-pred{border:3px solid #38bdf8!important;box-shadow:0 0 0 2px #fde047,0 0 18px 4px rgba(56,189,248,.9)!important;z-index:7}
+.wm-tile.sell-ok{cursor:pointer;border:3.5px solid #4ade80!important;box-shadow:0 0 0 2px #fff,0 0 18px 4px rgba(74,222,128,.85)!important;z-index:7;transition:transform .12s}
+.wm-tile.sell-ok:hover{transform:translateZ(10px) scale(1.06)}
+.wm-tile.sell-sel{cursor:pointer;border:3.5px solid #f97316!important;box-shadow:0 0 0 3px #fde047,0 0 22px 6px rgba(249,115,22,.95)!important;z-index:9;transform:translateZ(10px) scale(1.05)}
+.wm-tile.sell-dim{filter:saturate(.25) brightness(.6);opacity:.62}
+.wm-sell-tag{position:absolute;bottom:-14px;left:50%;transform:translateX(-50%) translateZ(22px);z-index:20;white-space:nowrap;pointer-events:none;
+  padding:2px 6px;border-radius:99px;background:#16a34a;color:#fff;font-size:10px;font-weight:900;border:1.5px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.65)}
+.wm-sell-tag.on{background:linear-gradient(180deg,#f97316,#ea580c);color:#fef08a;border-color:#fde047;font-size:10.5px}
+.wm-iso-wrap.iso .wm-sell-tag{transform:translateX(-50%) translateZ(26px) rotateZ(45deg) rotateX(-34deg)}
 @keyframes wmDestPulse{from{transform:translateZ(4px) scale(1.03)}to{transform:translateZ(14px) scale(1.1)}}
 .wm-dest-tag{position:absolute;top:-28px;left:50%;transform:translateX(-50%) translateZ(26px);z-index:22;white-space:nowrap;pointer-events:none;
   padding:3px 9px;border-radius:99px;background:linear-gradient(180deg,#fde047,#f59e0b);color:#0f172a;font-size:11px;font-weight:900;
@@ -1981,8 +2055,23 @@ const CSS = `
 .wm-sell-btn b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wm-sell-btn small{color:#94a3b8;font-size:10px}
 .wm-sell-btn em{font-style:normal;color:#4ade80;font-weight:900;white-space:nowrap}
-.wm-loantog{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.wm-loantog{display:inline-flex;align-items:center;justify-content:center;gap:4px}
 .wm-loantog.on{background:linear-gradient(180deg,#fde047,#f59e0b);color:#0f172a;border-color:#fff}
+.wm-debt-bar{position:relative;padding:7px 10px!important;width:min(640px,94vw);margin:0 auto}
+.wm-dock:has(.wm-debt-bar){width:min(660px,94vw);min-width:0}
+.wm-debt-line{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 10px;font-size:11.5px;color:#cbd5e1;margin-bottom:6px;padding:4px 8px;border-radius:8px;background:rgba(15,23,42,.85);border:1px solid #334155}
+.wm-debt-line b{display:inline;margin:0;font-size:12px;color:#fff}
+.wm-debt-line b.red{color:#f87171}.wm-debt-line b.grn{color:#4ade80}
+.wm-debt-btns{flex-wrap:wrap;gap:5px!important}
+.wm-dbtn{flex:0 1 auto!important;padding:6px 10px!important;font-size:11.5px!important;white-space:nowrap}
+.wm-dbtn.on{background:#38bdf8;color:#0f172a}
+.wm-card-pop{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);width:min(320px,92vw);
+  background:rgba(15,23,42,.96);border:2px solid #38bdf8;border-radius:12px;padding:8px 10px;box-shadow:0 10px 26px rgba(0,0,0,.7);z-index:20}
+.wm-card-pop b{font-size:12px;margin-bottom:6px;color:#7dd3fc}
+.wm-card-pop-list{display:flex;flex-direction:column;gap:5px}
+.wm-cp-item{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border-radius:8px;background:#1e293b;border:1.5px solid #475569;cursor:pointer;font-size:12px}
+.wm-cp-item.on{border-color:#fde047;background:#1e3a8a}
+.wm-cp-item em{font-style:normal;color:#4ade80;font-weight:900}
 .wm-btn:disabled{opacity:.42;cursor:not-allowed}
 .wm-lnote{display:block;font-size:11.5px;color:#fde68a;margin-top:6px}
 @keyframes wmCashPop{0%{opacity:0;transform:translateY(6px) scale(.8)}18%{opacity:1;transform:translateY(-4px) scale(1.15)}100%{opacity:0;transform:translateY(-36px) scale(.95)}}
