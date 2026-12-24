@@ -199,28 +199,31 @@ function netWorth(s, p) {
   return Math.max(0, sum - (u.loanAmount || 0));
 }
 
-function liquidateValue(s, p) {
-  return TILES.filter((t) => s.owners[t.id] === p)
-    .reduce((sum, t) => sum + Math.round(t.price * 0.7) + (s.levels[t.id] || 0) * 10, 0);
+function sellValue(s, tid) {
+  return Math.round(TILES[tid].price * 0.7) + (s.levels[tid] || 0) * 10;
 }
 
-// 파산 직전 1회 긴급 대출 판정 (true면 즉시 정산 완료, false면 loan 모달 대기)
+// 자금 부족 시 자동 매각 금지 → 직접 매각 선택 또는 1회 긴급 대출 선택(phase: 'debt')
 function chargeOrLoan(s, p, amt, creditor, tid) {
   const u = s.players[p];
-  if (u.cash + liquidateValue(s, p) < amt && !u.loanUsed) {
+  if (u.cash >= amt) {
+    u.cash -= amt;
+    if (creditor >= 0 && !s.players[creditor].bankrupt) s.players[creditor].cash += amt;
+    return true;
+  }
+  const hasCities = TILES.some((t) => s.owners[t.id] === p);
+  if (hasCities || !u.loanUsed) {
     const deficit = Math.max(0, amt - u.cash);
     const loanAmt = Math.max(deficit + 50, 100);
-    s.phase = 'loan';
+    s.phase = 'debt';
     s.pending = { amt, creditor, tid, loanAmt };
-    s.log = `🏦 자금 부족! 긴급 대출(1회 한정 ${loanAmt}만원)을 받을까요?`;
+    s.log = `💸 자금 ${deficit}만원 부족! 매각할 도시를 직접 고르거나 1회 긴급 대출을 받으세요!`;
     return false;
   }
-  const paid = Math.min(u.cash, amt);
-  u.cash -= amt;
-  if (u.cash < 0) liquidate(s, u);
-  if (creditor >= 0 && !s.players[creditor].bankrupt) {
-    s.players[creditor].cash += u.bankrupt ? paid : amt;
-  }
+  const paid = Math.max(0, u.cash);
+  if (creditor >= 0 && !s.players[creditor].bankrupt) s.players[creditor].cash += paid;
+  u.cash = 0; u.bankrupt = true;
+  for (let i = 0; i < TILES.length; i++) if (s.owners[i] === p) { s.owners[i] = -1; s.levels[i] = 0; }
   return true;
 }
 
@@ -500,10 +503,43 @@ export default {
       endTurn(ns); return ns;
     }
 
+    if (a.t === 'sell') {
+      if (ns.phase !== 'debt' || !ns.pending || !Number.isInteger(a.tid) || ns.owners[a.tid] !== p) return null;
+      const { amt, creditor, tid } = ns.pending;
+      const val = sellValue(ns, a.tid);
+      u.cash += val;
+      ns.owners[a.tid] = -1; ns.levels[a.tid] = 0; ns.festMult[a.tid] = 1;
+      if (ns.festTile === a.tid) ns.festTile = -1;
+      if (u.cash >= amt) {
+        u.cash -= amt;
+        if (creditor >= 0 && !ns.players[creditor].bankrupt) ns.players[creditor].cash += amt;
+        ns.fx = { type: 'coin', tid, amt, from: p, to: creditor };
+        ns.log = `🏠 ${TILES[a.tid].name} 매각(+${val}만)으로 ${amt}만원 정산 완료!`;
+        if (creditor >= 0 && TILES[tid]?.type === 'city' && (ns.levels[tid] || 0) < 4) {
+          const tCost = takeoverCost(ns, tid, u);
+          if (u.cash >= tCost) { ns.phase = 'takeover'; ns.pending = { tid, cost: tCost }; return ns; }
+        }
+        endTurn(ns); return ns;
+      }
+      const deficit = amt - u.cash;
+      ns.pending.loanAmt = Math.max(deficit + 50, 100);
+      ns.log = `🏠 ${TILES[a.tid].name} 매각(+${val}만)! 아직 ${deficit}만원 부족해요.`;
+      return ns;
+    }
+
     if (a.t === 'loan') {
-      if (ns.phase !== 'loan' || !ns.pending) return null;
+      // 평상시(roll)에도 1회 한정 긴급 대출(+100만) 가능
+      if (ns.phase === 'roll' && a.accept && !u.loanUsed) {
+        const loanAmt = 100;
+        u.cash += loanAmt; u.loanUsed = true; u.loanAmount = (u.loanAmount || 0) + loanAmt;
+        ns.fx = { type: 'loan', tid: u.pos, amt: 0, loanAmt, from: p, to: -1 };
+        ns.log = `🏦 긴급 대출 1회 사용! (+${loanAmt}만원 지급)`;
+        return ns;
+      }
+      if ((ns.phase !== 'debt' && ns.phase !== 'loan') || !ns.pending) return null;
       const { amt, creditor, tid, loanAmt } = ns.pending;
       if (a.accept) {
+        if (u.loanUsed) return null;
         u.cash += loanAmt;
         u.loanUsed = true;
         u.loanAmount = (u.loanAmount || 0) + loanAmt;
@@ -524,7 +560,7 @@ export default {
         u.cash = 0; u.bankrupt = true;
         for (let i = 0; i < TILES.length; i++) if (ns.owners[i] === p) { ns.owners[i] = -1; ns.levels[i] = 0; }
         ns.fx = { type: 'coin', tid, amt: paid, from: p, to: creditor };
-        ns.log = '💀 긴급 대출을 포기하고 파산했어요…';
+        ns.log = '💀 정산을 포기하고 파산했어요…';
       }
       endTurn(ns); return ns;
     }
@@ -677,7 +713,12 @@ export default {
       return { t: 'build', toLv: -9 };
     }
     if (s.phase === 'takeover') return { t: 'takeover', yes: u.cash >= s.pending.cost + 35 };
-    if (s.phase === 'loan') return { t: 'loan', accept: true };
+    if (s.phase === 'debt' || s.phase === 'loan') {
+      if (!u.loanUsed) return { t: 'loan', accept: true };
+      const mine = TILES.filter((t) => s.owners[t.id] === p).sort((a, b) => sellValue(s, a.id) - sellValue(s, b.id));
+      if (mine.length) return { t: 'sell', tid: mine[0].id };
+      return { t: 'loan', accept: false };
+    }
     if (s.phase === 'chance_card') return { t: 'chance_ack' };
     if (s.phase === 'chance_target') {
       const { cardId, targets } = s.pending;
@@ -1007,8 +1048,24 @@ export default {
         if (S.phase === 'travel' && tid !== 24) { ctx.sound('step'); ctx.send({ t: 'travel', tid }); }
         else if (S.phase === 'fest' && S.pending?.tiles.includes(tid)) { ctx.sound('good'); ctx.send({ t: 'fest', tid }); }
         else if (S.phase === 'chance_target' && S.pending?.targets.includes(tid)) { ctx.sound('good'); ctx.send({ t: 'chance_pick', tid }); }
+        else if (S.phase === 'debt' && S.owners[tid] === ctx.me) { ctx.sound('tap'); ctx.send({ t: 'sell', tid }); }
       };
     });
+
+    function clearDestPreview() {
+      elBoard.querySelectorAll('.dest-mark').forEach((el) => el.classList.remove('dest-mark'));
+      elBoard.querySelectorAll('.wm-dest-tag').forEach((el) => el.remove());
+    }
+    function showDestPreview(tid, steps) {
+      clearDestPreview();
+      const tile = elBoard.querySelector(`[data-tid="${tid}"]`);
+      if (!tile) return;
+      tile.classList.add('dest-mark');
+      const tag = document.createElement('div');
+      tag.className = 'wm-dest-tag';
+      tag.textContent = `🎯 +${steps}칸 도착`;
+      tile.appendChild(tag);
+    }
 
     function renderBoardTiles(s, myTurn, isNewEv) {
       const warns = warnTiles(s);
@@ -1020,7 +1077,7 @@ export default {
         const isFest = mult > 1;
         const cMono = t.type === 'city' && own >= 0 && hasColorMono(s, own, t.grp);
         const lMono = own >= 0 && hasTileLineMono(s, own, t.id);
-        const clickable = myTurn && ((s.phase === 'travel' && t.id !== 24) || (s.phase === 'fest' && s.pending?.tiles.includes(t.id)) || (s.phase === 'chance_target' && s.pending?.targets.includes(t.id)));
+        const clickable = myTurn && ((s.phase === 'travel' && t.id !== 24) || (s.phase === 'fest' && s.pending?.tiles.includes(t.id)) || (s.phase === 'chance_target' && s.pending?.targets.includes(t.id)) || (s.phase === 'debt' && own === ctx.me));
         const justBuilt = isNewEv && s.fx && s.fx.tid === t.id && ['buy', 'build', 'landmark', 'takeover', 'chance_done', 'fest'].includes(s.fx.type);
 
         el.classList.toggle('pick', clickable);
@@ -1133,18 +1190,32 @@ export default {
             ctx.send({ t: 'pick', char: b.dataset.ch });
           };
         });
-      } else if (s.phase === 'loan' && myTurn) {
+      } else if ((s.phase === 'debt' || s.phase === 'loan') && myTurn) {
+        const u = s.players[ctx.me];
         const { amt, loanAmt } = s.pending;
+        const deficit = Math.max(0, amt - u.cash);
+        const mine = TILES.filter((t) => s.owners[t.id] === ctx.me);
         elPick.hidden = false;
         elPick.innerHTML = `<div class="wm-pick-box loan-box">
-          <h2>🏦 긴급 대출 (1회 한정)</h2>
-          <p>보유 자금이 부족해 파산 위기예요!<br><b>${loanAmt}만원</b>을 긴급 대출받아 미납금 <b>${amt}만원</b>을 정산하고 계속 플레이할까요?</p>
-          <small class="wm-lnote">※ 게임당 1회만 가능하며, 최종 총자산 계산 시 대출금(${loanAmt}만원)이 차감돼요.</small>
-          <div class="wm-rbtns" style="margin-top:14px">
-            <button type="button" class="wm-btn main" data-loan="1">💰 대출 받기 (+${loanAmt}만)</button>
+          <h2>💸 자금 부족! (${deficit}만원 부족)</h2>
+          <p>필요 금액 <b>${amt}만원</b> · 보유 현금 <b>${u.cash}만원</b><br>매각할 도시를 직접 선택하거나 1회 긴급 대출을 받을 수 있어요!</p>
+          ${mine.length ? `<div class="wm-sell-grid">${mine.map((t) => {
+            const lv = s.levels[t.id] || 0;
+            const val = sellValue(s, t.id);
+            return `<button type="button" class="wm-sell-btn" data-sell="${t.id}">
+              <span>${flagHtml(t)} <b>${t.name}</b> <small>${BLDG_NAME[lv]}</small></span>
+              <em>+${val}만</em>
+            </button>`;
+          }).join('')}</div>` : '<p style="color:#fca5a5;margin:6px 0">매각할 보유 도시가 없어요.</p>'}
+          ${!u.loanUsed ? `<small class="wm-lnote">※ 1회 긴급 대출은 언제든 사용 가능하며, 최종 총자산 계산 시 대출금이 차감돼요.</small>` : '<small class="wm-lnote">※ 이미 긴급 대출(1회)을 사용했어요.</small>'}
+          <div class="wm-rbtns" style="margin-top:12px">
+            ${!u.loanUsed ? `<button type="button" class="wm-btn main" data-loan="1"><img class="wm-hic" src="./assets/extra/icon_loan.png" alt=""> 긴급 대출 (+${loanAmt}만)</button>` : ''}
             <button type="button" class="wm-btn sub" data-loan="0">💀 포기 (파산)</button>
           </div>
         </div>`;
+        elPick.querySelectorAll('[data-sell]').forEach((b) => {
+          b.onclick = () => { ctx.sound('tap'); ctx.send({ t: 'sell', tid: +b.dataset.sell }); };
+        });
         elPick.querySelectorAll('[data-loan]').forEach((b) => {
           b.onclick = () => {
             const accept = b.dataset.loan === '1';
@@ -1222,6 +1293,7 @@ export default {
           <div class="wm-rbtns">
             <button type="button" class="wm-btn main wm-rollbtn" data-roll><img class="wm-droll-ic" src="./assets/dice/dice_roll.png" alt="">주사위 꾹 눌러 던지기!</button>
             ${u.jail > 0 && u.cash >= 20 ? '<button type="button" class="wm-btn sub" data-bail>💸 20만 탈출</button>' : ''}
+            ${!u.loanUsed ? '<button type="button" class="wm-btn sub wm-loan-sm" data-anyloan><img class="wm-hic" src="./assets/extra/icon_loan.png" alt="">대출 +100만</button>' : ''}
           </div>
         </div>`;
         const btnR = elDock.querySelector('[data-roll]');
@@ -1253,6 +1325,8 @@ export default {
         btnR.onpointerleave = () => { if (holding) fireRoll(); };
         const bBail = elDock.querySelector('[data-bail]');
         if (bBail) bBail.onclick = () => { ctx.sound('tap'); ctx.send({ t: 'bail' }); };
+        const bAnyLoan = elDock.querySelector('[data-anyloan]');
+        if (bAnyLoan) bAnyLoan.onclick = () => { ctx.sound('good'); ctx.send({ t: 'loan', accept: true }); };
       } else if (s.phase === 'build') {
         const u = s.players[ctx.me];
         const { tid, fromLv, maxLv, lmOnly } = s.pending;
@@ -1400,7 +1474,13 @@ export default {
           // 주사위 착지 → 한 칸씩 점프 이동 완료 → 220ms 딜레이 전까지 모든 팝업/도착 이벤트 차단
           cancelAnimationFrame(gaugeRaf);
           elPick.hidden = true;
-          elDock.innerHTML = `<div class="wm-dock-card wait">🎲 ${didRoll ? '주사위가 구르는 중…' : '이동 중…'}</div>`;
+          if (movers.length > 0) {
+            const mi = movers[0];
+            const dst = s.players[mi].pos;
+            const stp = didRoll ? (s.dice[0] + s.dice[1]) : ((dst - visPos[mi] + TILES.length) % TILES.length);
+            if (stp > 0) showDestPreview(dst, stp);
+          }
+          elDock.innerHTML = `<div class="wm-dock-card wait">🎲 ${didRoll ? `주사위 ${s.dice[0] + s.dice[1]}칸 이동 중…` : '이동 중…'}</div>`;
           (async () => {
             if (didRoll) {
               await wait(740);
@@ -1410,11 +1490,13 @@ export default {
               await moveTokenStepByStep(i, s.players[i].pos, salaryOf(s.players[i]), mySeq, didRoll ? 155 : 52, !didRoll);
               if (seqToken !== mySeq) return;
             }
+            clearDestPreview();
             await wait(220);
             if (seqToken !== mySeq) return;
             renderArrival(s, isNewEv, turnChanged, cashDiffs);
           })();
         } else {
+          clearDestPreview();
           renderArrival(s, isNewEv, turnChanged, cashDiffs);
         }
       },
@@ -1489,10 +1571,16 @@ const CSS = `
   box-shadow:0 16px 0 #57534e,0 24px 36px rgba(0,0,0,.65);border:3px solid #f5f5f4;transform-style:preserve-3d}
 
 .wm-tile{position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:center;
-  padding:5px 2px 3px;border-radius:7px;background:linear-gradient(180deg,#ffffff,#e2e8f0);color:#0f172a;border:1.5px solid #94a3b8;
-  box-shadow:inset 0 2px 0 #fff,0 4px 0 #64748b;cursor:default;overflow:visible;min-width:0;min-height:0;transform-style:preserve-3d}
-.wm-tile.owned{border:2.5px solid var(--own);box-shadow:inset 0 0 0 2px var(--own),inset 0 0 18px color-mix(in srgb,var(--own) 32%,transparent),0 4px 0 #475569;
-  background:linear-gradient(180deg,color-mix(in srgb,var(--own) 18%,#ffffff),color-mix(in srgb,var(--own) 28%,#e2e8f0))}
+  padding:6px 2px 3px;border-radius:8px;background:linear-gradient(180deg,#ffffff,#f1f5f9);color:#0f172a;border:1.5px solid #94a3b8;
+  box-shadow:inset 0 2px 0 #fff,0 4px 0 #475569;cursor:default;overflow:visible;min-width:0;min-height:0;transform-style:preserve-3d}
+.wm-tile.owned{border:3.5px solid var(--own);box-shadow:inset 0 0 0 1.5px var(--own),inset 0 0 14px color-mix(in srgb,var(--own) 22%,transparent),0 4px 0 #334155;
+  background:linear-gradient(180deg,#ffffff,color-mix(in srgb,var(--own) 18%,#f8fafc))}
+.wm-tile.dest-mark{border:3.5px solid #fde047!important;box-shadow:0 0 0 3px #f97316,0 0 24px 6px #fde047!important;z-index:8;animation:wmDestPulse .55s infinite alternate}
+@keyframes wmDestPulse{from{transform:translateZ(4px) scale(1.03)}to{transform:translateZ(14px) scale(1.1)}}
+.wm-dest-tag{position:absolute;top:-28px;left:50%;transform:translateX(-50%) translateZ(26px);z-index:22;white-space:nowrap;pointer-events:none;
+  padding:3px 9px;border-radius:99px;background:linear-gradient(180deg,#fde047,#f59e0b);color:#0f172a;font-size:11px;font-weight:900;
+  border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.6)}
+.wm-iso-wrap.iso .wm-dest-tag{transform:translateX(-50%) translateZ(30px) rotateZ(45deg) rotateX(-42deg)}
 .wm-tile.mono-glow{border:3px solid var(--own);animation:wmMonoPulse 1.15s infinite alternate;z-index:3}
 .wm-tile.mono-flash{animation:wmMonoFlash .85s ease-out!important;z-index:6}
 @keyframes wmMonoPulse{from{box-shadow:0 0 0 2px var(--own),0 0 12px 2px var(--own),inset 0 0 14px color-mix(in srgb,var(--own) 40%,transparent)}
@@ -1528,11 +1616,11 @@ const CSS = `
 @keyframes wmPick{from{transform:translateY(0);box-shadow:0 0 0 3px #f97316}to{transform:translateY(-6px);box-shadow:0 0 18px 4px #fde047}}
 @keyframes wmTilePop{0%{transform:scale(1)}45%{transform:scale(1.16) translateY(-8px)}100%{transform:scale(1)}}
 
-.wm-bar{position:absolute;top:0;left:0;right:0;height:6px;border-radius:6px 6px 0 0}
-.wm-tname{margin-top:5px;display:flex;align-items:center;justify-content:center;gap:2px;font-size:9.5px;line-height:1.1;max-width:100%}
-.wm-tname b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wm-flag{width:14px;height:10px;object-fit:cover;border-radius:2px;border:1px solid rgba(0,0,0,.25);flex:none}
-.wm-tinfo{font-size:9.5px;font-weight:900;color:#334155}
+.wm-bar{position:absolute;top:0;left:0;right:0;height:8px;border-radius:6px 6px 0 0}
+.wm-tname{margin-top:6px;display:flex;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:900;color:#0f172a;line-height:1.1;max-width:100%;text-shadow:0 1px 0 rgba(255,255,255,.95)}
+.wm-tname b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.3px}
+.wm-flag{width:15px;height:11px;object-fit:cover;border-radius:2px;border:1px solid rgba(0,0,0,.3);flex:none}
+.wm-tinfo{font-size:10.5px;font-weight:900;color:#0f172a;background:rgba(255,255,255,.84);padding:1px 5px;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.15);line-height:1.15}
 .wm-spimg{width:34px;height:34px;object-fit:contain;margin-top:2px;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
 .wm-tbldg{position:absolute;top:-54%;left:50%;transform:translate(-50%,-50%) translateZ(20px);pointer-events:none;z-index:10;transform-style:preserve-3d}
 .wm-tile.side-0 .wm-tbldg{left:-56%;top:50%}
@@ -1614,7 +1702,16 @@ const CSS = `
 .wm-pcard.bump{animation:wmBump .36s cubic-bezier(.2,1.5,.4,1)}
 @keyframes wmBump{0%{transform:scale(1)}45%{transform:scale(1.1)}100%{transform:scale(1)}}
 .wm-tag.loan{background:#f59e0b;color:#1E293B;font-size:9px;padding:1px 5px;white-space:nowrap}
-.wm-pick-box.loan-box{width:min(420px,96%)}
+.wm-pick-box.loan-box{width:min(460px,96%)}
+.wm-sell-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;max-height:175px;overflow-y:auto;margin:10px 0 6px;padding:2px}
+.wm-sell-btn{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:9px;
+  background:#1e293b;border:1.5px solid #fde047;color:#fff;font-size:12px;cursor:pointer;transition:transform .12s,background .12s}
+.wm-sell-btn:hover{background:#334155;transform:translateY(-2px)}
+.wm-sell-btn span{display:flex;align-items:center;gap:4px;min-width:0}
+.wm-sell-btn b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wm-sell-btn small{color:#94a3b8;font-size:10px}
+.wm-sell-btn em{font-style:normal;color:#4ade80;font-weight:900;white-space:nowrap}
+.wm-loan-sm{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;padding:7px 10px;font-size:12px;background:#fef08a;color:#0f172a}
 .wm-lnote{display:block;font-size:11.5px;color:#fde68a;margin-top:6px}
 @keyframes wmCashPop{0%{opacity:0;transform:translateY(6px) scale(.8)}18%{opacity:1;transform:translateY(-4px) scale(1.15)}100%{opacity:0;transform:translateY(-36px) scale(.95)}}
 
@@ -1634,7 +1731,7 @@ const CSS = `
 .wm-turn-ban{padding:5px 18px;margin-bottom:6px;border-radius:99px;background:linear-gradient(180deg,#fde047,#f59e0b);color:#1e1b18;font-size:15px;font-weight:900;box-shadow:0 4px 12px rgba(0,0,0,.45);z-index:2}
 .wm-dice-tray{padding:18px 28px 10px;border-radius:18px;background:radial-gradient(circle,rgba(15,23,42,.62),rgba(15,23,42,.38));
   border:2px solid rgba(253,224,71,.65);box-shadow:inset 0 4px 14px rgba(0,0,0,.55),0 6px 18px rgba(0,0,0,.35);z-index:2}
-.wm-toast{max-width:86%;padding:6px 14px;border-radius:10px;background:rgba(15,23,42,.86);border:1.5px solid rgba(253,224,71,.35);color:#fff;font-size:12.5px;font-weight:700;text-align:center;text-shadow:0 1px 2px #000;z-index:2}
+.wm-toast{max-width:88%;padding:7px 15px;border-radius:11px;background:rgba(15,23,42,.92);border:1.5px solid rgba(253,224,71,.55);color:#fff;font-size:13px;font-weight:800;text-align:center;text-shadow:0 1px 2px #000;z-index:2}
 
 .wm-dice3d{display:flex;gap:30px;align-items:center}
 .wm-dscene{width:62px;height:62px;perspective:420px}
@@ -1726,7 +1823,7 @@ const CSS = `
 .wm-pnm small{display:block;font-size:10px;color:#93c5fd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wm-tag{padding:1px 5px;border-radius:99px;background:#38bdf8;color:#0f172a;font-size:10px;font-weight:900}
 .wm-tag.jail{background:#fb923c}
-.wm-pstat{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;color:#cbd5e1;white-space:nowrap}
+.wm-pstat{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:#e2e8f0;white-space:nowrap}
 .wm-pstat b{color:#fde047}
 .wm-psub{font-size:10.5px;color:#94a3b8;margin-top:3px}
 
