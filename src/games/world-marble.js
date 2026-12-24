@@ -80,13 +80,18 @@ const BLDG_VISUAL = ['', '🏠', '🏠🏢', '🏠🏢🏨', '🗼'];
 const BLDG_NAME = ['땅만', '별장(1)', '빌딩(2)', '호텔(3)', '랜드마크'];
 
 const CHANCES = [
-  { id: 'angel',        img: './assets/cards/card_angel.png',        title: '천사 카드',   desc: '다음 통행료 1회를 면제해 주는 천사 카드를 보관해요.', target: false },
-  { id: 'forced_sale',  img: './assets/cards/card_forced_sale.png',  title: '강제 매각',   desc: '상대 도시(랜드마크 제외) 1곳을 직접 골라 강제 매각해요!', target: true },
-  { id: 'world_travel', img: './assets/cards/card_world_travel.png', title: '세계 여행',   desc: '세계여행 칸으로 이동해 다음 턴 원하는 곳으로 날아가요!', target: false },
-  { id: 'city_swap',    img: './assets/cards/card_city_swap.png',    title: '도시 교환',   desc: '내 도시와 바꿀 상대 도시(랜드마크 제외) 1곳을 직접 선택해요!', target: true },
-  { id: 'olympic',      img: './assets/cards/card_olympic.png',      title: '올림픽 개최', desc: '통행료 배수를 올릴 내 도시 1곳을 직접 선택해요!', target: true },
-  { id: 'free_build',   img: './assets/cards/card_back.png',         title: '무료 건설',   desc: '무료로 1단계 업그레이드할 내 도시 1곳을 직접 선택해요!', target: true },
+  { id: 'angel',        img: './assets/cards/card_angel.png',        title: '천사 카드',     desc: '상대 통행료 지불 전 사용을 선택해 1회 면제해요! (보유형 · 매각 30만)', target: false },
+  { id: 'discount',     img: './assets/cards/card_back.png',         title: '통행료 50% 할인권', desc: '상대 통행료 지불 전 사용해 통행료를 절반으로 줄여요! (보유형 · 매각 20만)', target: false },
+  { id: 'escape',       img: './assets/cards/card_back.png',         title: '무인도 탈출권', desc: '무인도에 갇혔을 때 비용 없이 즉시 탈출해요! (보유형 · 매각 20만)', target: false },
+  { id: 'forced_sale',  img: './assets/cards/card_forced_sale.png',  title: '강제 매각',     desc: '상대 도시(랜드마크 제외) 1곳을 직접 골라 강제 매각해요!', target: true },
+  { id: 'world_travel', img: './assets/cards/card_world_travel.png', title: '세계 여행',     desc: '세계여행 칸으로 이동해 다음 턴 원하는 곳으로 날아가요!', target: false },
+  { id: 'city_swap',    img: './assets/cards/card_city_swap.png',    title: '도시 교환',     desc: '내 도시와 바꿀 상대 도시(랜드마크 제외) 1곳을 직접 선택해요!', target: true },
+  { id: 'olympic',      img: './assets/cards/card_olympic.png',      title: '올림픽 개최',   desc: '통행료 배수를 올릴 내 도시/관광지 1곳을 직접 선택해요!', target: true },
+  { id: 'free_build',   img: './assets/cards/card_back.png',         title: '무료 건설',     desc: '무료로 1단계 업그레이드할 내 도시 1곳을 직접 선택해요!', target: true },
 ];
+const CARD_SELL = { angel: 30, discount: 20, escape: 20 };
+const CARD_LABEL = { angel: '천사 카드(면제권)', discount: '통행료 50% 할인권', escape: '무인도 탈출권' };
+const LOAN_AMT = 100;
 const chanceOf = (id) => CHANCES.find((c) => c.id === id) || CHANCES[0];
 
 function chanceTargets(s, p, cid) {
@@ -147,63 +152,78 @@ function totalBuildCost(tile, fromLv, toLv, u) {
 const LINES = [[1, 2, 4, 5, 6, 7], [9, 10, 12, 13, 14, 15], [17, 18, 20, 21, 22, 23], [25, 27, 28, 29, 31]];
 function hasColorMono(s, p, grp) { return TILES.filter((t) => t.type === 'city' && t.grp === grp).every((t) => s.owners[t.id] === p); }
 function countMonos(s, p) { let c = 0; for (let g = 0; g <= 5; g++) if (hasColorMono(s, p, g)) c++; return c; }
+function countResorts(s, p) { return TILES.filter((t) => t.type === 'resort' && s.owners[t.id] === p).length; }
 function hasResortMono(s, p) { return TILES.filter((t) => t.type === 'resort').every((t) => s.owners[t.id] === p); }
+function hasLineMono(s, p) { return LINES.some((ln) => ln.every((id) => s.owners[id] === p)); }
 function lineIdxOf(tid) { return LINES.findIndex((ln) => ln.includes(tid)); }
 function hasTileLineMono(s, p, tid) { const idx = lineIdxOf(tid); return idx >= 0 && LINES[idx].every((id) => s.owners[id] === p); }
-function warnTiles(s) {
-  const set = new Set();
+function warnInfo(s) {
+  const tiles = new Set();
+  const alerts = [];
   for (let p = 0; p < s.n; p++) {
     if (s.players[p].bankrupt) continue;
     const res = TILES.filter((t) => t.type === 'resort').map((t) => t.id);
     const rMiss = res.filter((id) => s.owners[id] !== p);
-    if (rMiss.length === 1) set.add(rMiss[0]);
+    if (rMiss.length === 1) { tiles.add(rMiss[0]); alerts.push({ p, kind: '관광지 독점', tid: rMiss[0] }); }
+    LINES.forEach((ln) => {
+      const m = ln.filter((id) => s.owners[id] !== p);
+      if (m.length === 1) { tiles.add(m[0]); alerts.push({ p, kind: '라인 독점', tid: m[0] }); }
+    });
     if (countMonos(s, p) === 2) {
       for (let g = 0; g <= 5; g++) {
         const cs = TILES.filter((t) => t.type === 'city' && t.grp === g).map((t) => t.id);
         const m = cs.filter((id) => s.owners[id] !== p);
-        if (m.length === 1) set.add(m[0]);
+        if (m.length === 1) { tiles.add(m[0]); alerts.push({ p, kind: '트리플 독점', tid: m[0] }); }
       }
     }
   }
-  return set;
+  return { tiles, alerts };
 }
+function warnTiles(s) { return warnInfo(s).tiles; }
 
 function calcToll(s, tid) {
   const t = TILES[tid], own = s.owners[tid];
   if (own < 0) return 0;
-  let base = t.type === 'resort' ? t.toll[0] : t.toll[s.levels[tid] || 0];
+  let base = t.type === 'resort' ? t.toll[0] * Math.max(1, countResorts(s, own)) : t.toll[s.levels[tid] || 0];
   if (t.type === 'city' && hasColorMono(s, own, t.grp)) base *= 2;
-  if (t.type === 'resort' && hasResortMono(s, own)) base *= 2;
-  if (hasTileLineMono(s, own, tid)) base *= 2;
   base *= (s.festMult?.[tid] || 1);
   return base;
 }
 
-function takeoverCost(s, tid, buyer) {
+function propInvested(s, tid) {
   const t = TILES[tid], lv = s.levels[tid] || 0;
   let val = t.price;
   for (let k = 1; k <= lv; k++) val += stepCost(t, k);
-  return discToll(buyer, val * 2);
+  return val;
+}
+
+function takeoverCost(s, tid, buyer) {
+  return discToll(buyer, propInvested(s, tid) * 2);
 }
 
 function netWorth(s, p) {
   const u = s.players[p];
   if (u.bankrupt) return 0;
   let sum = u.cash;
-  for (let i = 0; i < TILES.length; i++) {
-    if (s.owners[i] === p) {
-      sum += TILES[i].price;
-      for (let k = 1; k <= (s.levels[i] || 0); k++) sum += stepCost(TILES[i], k);
-    }
-  }
+  for (let i = 0; i < TILES.length; i++) if (s.owners[i] === p) sum += propInvested(s, i);
   return Math.max(0, sum - (u.loanAmount || 0));
 }
 
 function sellValue(s, tid) {
-  return Math.round(TILES[tid].price * 0.7) + (s.levels[tid] || 0) * 10;
+  return Math.round(propInvested(s, tid) * 0.5);
 }
 
-// 자금 부족 시 자동 매각 금지 → 직접 매각 선택 또는 1회 긴급 대출 선택(phase: 'debt')
+function maxLiquidatable(s, p) {
+  const u = s.players[p];
+  let sum = u.cash + (!u.loanUsed ? LOAN_AMT : 0);
+  for (let i = 0; i < TILES.length; i++) if (s.owners[i] === p) sum += sellValue(s, i);
+  if (u.angel) sum += CARD_SELL.angel;
+  if (u.discount) sum += CARD_SELL.discount;
+  if (u.escape) sum += CARD_SELL.escape;
+  return sum;
+}
+
+// 자금 부족 시 자동 매각 완전 제거 → 항상 수동 매각/1회 대출 모달(phase: 'debt')로 진입
 function chargeOrLoan(s, p, amt, creditor, tid) {
   const u = s.players[p];
   if (u.cash >= amt) {
@@ -211,43 +231,17 @@ function chargeOrLoan(s, p, amt, creditor, tid) {
     if (creditor >= 0 && !s.players[creditor].bankrupt) s.players[creditor].cash += amt;
     return true;
   }
-  const hasCities = TILES.some((t) => s.owners[t.id] === p);
-  if (hasCities || !u.loanUsed) {
-    const deficit = Math.max(0, amt - u.cash);
-    const loanAmt = Math.max(deficit + 50, 100);
-    s.phase = 'debt';
-    s.pending = { amt, creditor, tid, loanAmt };
-    s.log = `💸 자금 ${deficit}만원 부족! 매각할 도시를 직접 고르거나 1회 긴급 대출을 받으세요!`;
-    return false;
-  }
-  const paid = Math.max(0, u.cash);
-  if (creditor >= 0 && !s.players[creditor].bankrupt) s.players[creditor].cash += paid;
-  u.cash = 0; u.bankrupt = true;
-  for (let i = 0; i < TILES.length; i++) if (s.owners[i] === p) { s.owners[i] = -1; s.levels[i] = 0; }
-  return true;
-}
-
-function payBank(s, u, amt) { u.cash -= amt; if (u.cash < 0) liquidate(s, u); }
-
-function liquidate(s, u) {
-  const p = s.players.indexOf(u);
-  const mine = TILES.filter((t) => s.owners[t.id] === p).sort((a, b) => a.price - b.price);
-  for (const t of mine) {
-    if (u.cash >= 0) break;
-    u.cash += Math.round(t.price * 0.7) + (s.levels[t.id] || 0) * 10;
-    s.owners[t.id] = -1; s.levels[t.id] = 0;
-    if (s.festTile === t.id) s.festTile = -1;
-  }
-  if (u.cash < 0) {
-    u.cash = 0; u.bankrupt = true;
-    for (let i = 0; i < TILES.length; i++) if (s.owners[i] === p) { s.owners[i] = -1; s.levels[i] = 0; }
-  }
+  s.phase = 'debt';
+  s.pending = { amt, creditor, tid, loanAmt: LOAN_AMT };
+  s.log = `💸 현금 ${amt - u.cash}만원 부족! 수동 매각 또는 1회 대출(+${LOAN_AMT}만)로 정산하세요!`;
+  return false;
 }
 
 function checkWin(s) {
   for (let i = 0; i < s.n; i++) {
     if (s.players[i].bankrupt) continue;
     if (countMonos(s, i) >= 3) { s.over = true; s.winner = i; s.winReason = '트리플 컬러 독점 승리!'; return true; }
+    if (hasLineMono(s, i)) { s.over = true; s.winner = i; s.winReason = '라인 독점 승리!'; return true; }
     if (hasResortMono(s, i)) { s.over = true; s.winner = i; s.winReason = '관광지 독점 승리!'; return true; }
   }
   const alive = s.players.map((u, i) => (!u.bankrupt ? i : -1)).filter((i) => i >= 0);
@@ -286,19 +280,28 @@ function endTurn(s) {
 
 function resolveLanding(s, p) {
   const u = s.players[p], t = TILES[u.pos];
-  if (t.type === 'start') { s.log = '🚩 START 도착! 월급 보너스!'; endTurn(s); return; }
+  if (t.type === 'start') {
+    const mine = TILES.filter((x) => x.type === 'city' && s.owners[x.id] === p && (s.levels[x.id] || 0) < 4).map((x) => x.id);
+    if (mine.length) {
+      s.phase = 'start_build'; s.pending = { tiles: mine };
+      s.log = '🚩 START 도착! 월급 보너스 + 내 도시 1곳 추가 건설 기회!';
+      return;
+    }
+    s.log = '🚩 START 도착! 월급 보너스!'; endTurn(s); return;
+  }
   if (t.type === 'island') {
     u.jail = 3; s.doubles = 0; s.extraTurn = false;
     s.fx = { type: 'island', tid: 8 };
-    s.log = '🌴 무인도에 갇혔어! (3턴 대기 또는 더블/비용 탈출)';
+    s.log = '🌴 무인도에 갇혔어요! (3턴 대기 · 더블/비용/탈출권으로 즉시 탈출)';
     endTurn(s); return;
   }
   if (t.type === 'tax') {
-    const cnt = TILES.filter((x) => s.owners[x.id] === p).length;
-    const tax = 10 + cnt * 5;
+    let assets = 0;
+    for (let i = 0; i < TILES.length; i++) if (s.owners[i] === p) assets += propInvested(s, i);
+    const tax = Math.max(15, Math.round(assets * 0.1));
     if (!chargeOrLoan(s, p, tax, -1, 30)) return;
     s.fx = { type: 'coin', tid: 30, amt: tax, from: p, to: -1 };
-    s.log = `⚖️ 국세청 세금 ${tax}만원 납부!`;
+    s.log = `⚖️ 국세청 세금(보유 자산 10%) ${tax}만원 납부!`;
     endTurn(s); return;
   }
   if (t.type === 'chance') {
@@ -314,30 +317,28 @@ function resolveLanding(s, p) {
     const mine = TILES.filter((x) => s.owners[x.id] === p).map((x) => x.id);
     if (mine.length) {
       s.phase = 'fest'; s.pending = { tiles: mine };
-      s.log = '🏅 올림픽 개최! 통행료를 2배로 만들 내 도시를 골라!';
-    } else { s.log = '🏅 올림픽에 왔지만 아직 내 도시가 없어!'; endTurn(s); }
+      s.log = '🏅 올림픽 개최! 통행료 배수를 올릴 내 도시/관광지를 고르세요!';
+    } else { s.log = '🏅 올림픽에 왔지만 아직 내 도시가 없어요!'; endTurn(s); }
     return;
   }
   if (t.type === 'travel') {
     u.travelReady = true; s.extraTurn = false;
     s.fx = { type: 'travel', tid: 24 };
-    s.log = '✈️ 세계여행 예약 완료! 다음 턴에 원하는 칸으로 즉시 이동!';
+    s.log = '✈️ 세계여행 예약 완료! 다음 턴에 원하는 칸으로 이동해요!';
     endTurn(s); return;
   }
 
   const own = s.owners[t.id];
-  // 빈 땅 도착 → 땅만 또는 건물 1~3개까지 한 번에 선택 건설!
   if (own === -1) {
     const minCost = totalBuildCost(t, -1, 0, u);
     if (u.cash >= minCost) {
       s.phase = 'build';
       s.pending = { tid: t.id, fromLv: -1, maxLv: t.type === 'city' ? 3 : 0 };
-      s.log = `${t.flag} ${t.name} 도착! 지을 건물을 골라 봐!`;
-    } else { s.log = `${t.flag} ${t.name} 도착! (현금이 부족해)`; endTurn(s); }
+      s.log = `${t.flag} ${t.name} 도착! 건설할 항목을 선택하세요!`;
+    } else { s.log = `${t.flag} ${t.name} 도착! (현금 부족)`; endTurn(s); }
     return;
   }
 
-  // 내 땅 재도착 → 남은 건물(최대 3) 건설 또는 3개 다 지었으면 랜드마크(4) 건설!
   if (own === p) {
     const curLv = s.levels[t.id] || 0;
     if (t.type === 'city' && curLv < 4) {
@@ -346,31 +347,30 @@ function resolveLanding(s, p) {
       if (u.cash >= minCost) {
         s.phase = 'build';
         s.pending = { tid: t.id, fromLv: curLv, maxLv: nextMax };
-        s.log = curLv === 3 ? `🗼 ${t.name}에 랜드마크를 세울 수 있어!` : `${t.flag} 내 도시 ${t.name}! 추가 건물을 지을까?`;
+        s.log = curLv === 3 ? `🗼 ${t.name}에 랜드마크를 건설할 수 있어요!` : `${t.flag} 내 도시 ${t.name}! 추가 건물을 지을까요?`;
         return;
       }
     }
-    s.log = `${t.flag} 내 도시 ${t.name}에서 잠시 쉬어 가!`;
+    s.log = `${t.flag} 내 도시 ${t.name}에 도착했어요!`;
     endTurn(s); return;
   }
 
-  // 남의 땅 → 통행료 지불 (루나는 20% 할인, 천사 카드는 면제!)
+  // 남의 땅 → 보유형 카드(천사/할인권)가 있으면 사용 여부 선택!
   const toll = discToll(u, calcToll(s, t.id));
-  if (u.angel) {
-    u.angel = false;
-    s.fx = { type: 'angel', tid: t.id };
-    s.log = `😇 천사 카드 발동! ${t.name} 통행료 면제!`;
-  } else {
-    if (!chargeOrLoan(s, p, toll, own, t.id)) return;
-    s.fx = { type: 'coin', tid: t.id, amt: toll, from: p, to: own };
-    s.log = `💸 ${t.name} 통행료 ${toll}만원 지불!`;
+  if (u.angel || u.discount) {
+    s.phase = 'toll_card';
+    s.pending = { tid: t.id, own, toll };
+    s.log = `🛡️ ${t.name} 통행료 ${toll}만원! 보유한 찬스 카드를 사용할까요?`;
+    return;
   }
-
+  if (!chargeOrLoan(s, p, toll, own, t.id)) return;
+  s.fx = { type: 'coin', tid: t.id, amt: toll, from: p, to: own };
+  s.log = `💸 ${t.name} 통행료 ${toll}만원 지불!`;
   if (!u.bankrupt && t.type === 'city' && (s.levels[t.id] || 0) < 4) {
     const cost = takeoverCost(s, t.id, u);
     if (u.cash >= cost) {
       s.phase = 'takeover'; s.pending = { tid: t.id, cost };
-      s.log += ` · ${cost}만원에 인수할까?`;
+      s.log += ` · ${cost}만원에 인수할까요?`;
       return;
     }
   }
@@ -387,10 +387,10 @@ export default {
   wide: true,
   players: { min: 2, max: 4 },
   rules: [
-    '시작 전 고유 능력을 가진 3D 캐릭터 4명(레오·아리아·카이·루나) 중 하나를 골라요.',
-    '주사위 버튼을 꾹 누르면 파워 게이지가 차오르며, 강도가 셀수록 높은 주사위 눈(4~6)이 나올 확률이 올라가요!',
-    '도시에 도착하면 건물 1~3개(별장·빌딩·호텔)를 원하는 만큼 지을 수 있고, 3개를 다 지은 내 도시에 다시 도착하면 🗼 랜드마크를 건설해요!',
-    '더블이 나오면 한 번 더 굴리고, 3개 색상을 독점하거나 경쟁자가 모두 파산하면 즉시 승리해요.',
+    '승리 조건(턴 제한 없음): 최후의 1인 생존(파산 승리) · 트리플 컬러 독점(3색) · 라인 독점(1변 전체) · 관광지 독점(4곳 전체) 중 하나를 달성하면 즉시 승리해요!',
+    '건설·랜드마크·인수: 일반 도시는 별장→빌딩→호텔→랜드마크(재방문·출발지 도착·인수 직후 건설, 인수 불가) 순으로 건설해요. 상대 일반 도시는 통행료 지불 후 건설 총액 2배로 인수 및 추가 건설이 가능해요.',
+    '배수·특수칸: 컬러 독점 ×2, 관광지는 보유 수만큼 통행료 배수 상승(증축·인수 불가). 출발지 도착 시 추가 건설, 올림픽은 개최지 통행료 ×2~×5, 세계여행은 다음 턴 원하는 칸 이동(출발지 통과 월급 지급), 국세청은 보유 자산 10% 납부.',
+    '더블·무인도·매각/대출: 더블 시 1회 추가 굴림(3연속 더블은 무인도). 현금 부족 시 자동 매각 없이 수동 매각(건설 총액 50% 환급 + 보유 찬스카드 매각) 또는 게임당 1회 대출(+100만)로 직접 정산해요.',
   ],
   score: { label: '최종 총자산', order: 'high', format: (v) => v + '만원' },
   thumb: () => `<img src="./assets/buildings/landmark_p1.png" alt="" style="width:64px;height:64px;object-fit:contain;display:block">`,
@@ -399,14 +399,14 @@ export default {
     const seed = Math.floor(rng() * 0x7fffffff) || 8882026;
     return {
       n, seed, round: 1, turn: 0,
-      phase: 'pick', // 'pick' | 'roll' | 'build' | 'takeover' | 'fest' | 'travel'
+      phase: 'pick', // 'pick' | 'roll' | 'build' | 'start_build' | 'toll_card' | 'debt' | 'takeover' | 'fest' | 'travel' | 'chance_card' | 'chance_target'
       dice: [1, 1], rollCount: 0, doubles: 0, extraTurn: false, festTile: -1,
       festMult: Array(TILES.length).fill(1),
       pending: null, fx: null,
       owners: Array(TILES.length).fill(-1),
       levels: Array(TILES.length).fill(0),
       players: Array.from({ length: n }, () => ({
-        char: null, pos: 0, cash: START_CASH, jail: 0, angel: false, travelReady: false, loanUsed: false, loanAmount: 0, bankrupt: false,
+        char: null, pos: 0, cash: START_CASH, jail: 0, angel: false, discount: false, escape: false, travelReady: false, loanUsed: false, loanAmount: 0, bankrupt: false,
       })),
       over: false, winner: -1, winReason: '', ev: 0, lastAnimMs: 0,
       log: '함께 세계여행을 떠날 3D 캐릭터를 선택하세요!',
@@ -441,9 +441,16 @@ export default {
     }
 
     if (a.t === 'bail') {
-      if (ns.phase !== 'roll' || u.jail <= 0 || u.cash < 20) return null;
+      if (ns.phase !== 'roll' || u.jail <= 0) return null;
+      if (a.useCard) {
+        if (!u.escape) return null;
+        u.escape = false; u.jail = 0;
+        ns.log = '🔑 무인도 탈출권 사용! 무료로 즉시 탈출했어요!';
+        return ns;
+      }
+      if (u.cash < 20) return null;
       u.cash -= 20; u.jail = 0;
-      ns.log = '💸 탈출 비용 20만원으로 감옥 탈출! 주사위를 굴려!';
+      ns.log = '💸 탈출 비용 20만원으로 무인도 탈출! 주사위를 굴리세요!';
       return ns;
     }
 
@@ -503,65 +510,96 @@ export default {
       endTurn(ns); return ns;
     }
 
-    if (a.t === 'sell') {
-      if (ns.phase !== 'debt' || !ns.pending || !Number.isInteger(a.tid) || ns.owners[a.tid] !== p) return null;
-      const { amt, creditor, tid } = ns.pending;
-      const val = sellValue(ns, a.tid);
-      u.cash += val;
-      ns.owners[a.tid] = -1; ns.levels[a.tid] = 0; ns.festMult[a.tid] = 1;
-      if (ns.festTile === a.tid) ns.festTile = -1;
-      if (u.cash >= amt) {
-        u.cash -= amt;
-        if (creditor >= 0 && !ns.players[creditor].bankrupt) ns.players[creditor].cash += amt;
-        ns.fx = { type: 'coin', tid, amt, from: p, to: creditor };
-        ns.log = `🏠 ${TILES[a.tid].name} 매각(+${val}만)으로 ${amt}만원 정산 완료!`;
-        if (creditor >= 0 && TILES[tid]?.type === 'city' && (ns.levels[tid] || 0) < 4) {
-          const tCost = takeoverCost(ns, tid, u);
-          if (u.cash >= tCost) { ns.phase = 'takeover'; ns.pending = { tid, cost: tCost }; return ns; }
-        }
-        endTurn(ns); return ns;
-      }
-      const deficit = amt - u.cash;
-      ns.pending.loanAmt = Math.max(deficit + 50, 100);
-      ns.log = `🏠 ${TILES[a.tid].name} 매각(+${val}만)! 아직 ${deficit}만원 부족해요.`;
+    if (a.t === 'start_build') {
+      if (ns.phase !== 'start_build' || !ns.pending) return null;
+      if (a.tid === -9) { ns.log = '🚩 START 추가 건설을 건너뛰었어요.'; endTurn(ns); return ns; }
+      if (!ns.pending.tiles.includes(a.tid)) return null;
+      const curLv = ns.levels[a.tid] || 0;
+      ns.phase = 'build';
+      ns.pending = { tid: a.tid, fromLv: curLv, maxLv: curLv === 3 ? 4 : 3 };
+      ns.log = `🚩 START 보너스! ${TILES[a.tid].name}에 건설할 항목을 선택하세요!`;
       return ns;
     }
 
-    if (a.t === 'loan') {
-      // 평상시(roll)에도 1회 한정 긴급 대출(+100만) 가능
-      if (ns.phase === 'roll' && a.accept && !u.loanUsed) {
-        const loanAmt = 100;
-        u.cash += loanAmt; u.loanUsed = true; u.loanAmount = (u.loanAmount || 0) + loanAmt;
-        ns.fx = { type: 'loan', tid: u.pos, amt: 0, loanAmt, from: p, to: -1 };
-        ns.log = `🏦 긴급 대출 1회 사용! (+${loanAmt}만원 지급)`;
-        return ns;
-      }
-      if ((ns.phase !== 'debt' && ns.phase !== 'loan') || !ns.pending) return null;
-      const { amt, creditor, tid, loanAmt } = ns.pending;
-      if (a.accept) {
-        if (u.loanUsed) return null;
-        u.cash += loanAmt;
-        u.loanUsed = true;
-        u.loanAmount = (u.loanAmount || 0) + loanAmt;
-        u.cash -= amt;
-        if (creditor >= 0 && !ns.players[creditor].bankrupt) ns.players[creditor].cash += amt;
-        ns.fx = { type: 'loan', tid, amt, loanAmt, from: p, to: creditor };
-        ns.log = `🏦 긴급 대출 +${loanAmt}만원 사용! 미납 ${amt}만원 정산 완료!`;
-        if (creditor >= 0 && TILES[tid]?.type === 'city' && (ns.levels[tid] || 0) < 4) {
-          const tCost = takeoverCost(ns, tid, u);
-          if (u.cash >= tCost) {
-            ns.phase = 'takeover'; ns.pending = { tid, cost: tCost };
-            return ns;
-          }
-        }
+    if (a.t === 'toll_card') {
+      if (ns.phase !== 'toll_card' || !ns.pending) return null;
+      const { tid, own, toll } = ns.pending;
+      const t = TILES[tid];
+      if (a.use === 'angel' && u.angel) {
+        u.angel = false;
+        ns.fx = { type: 'angel', tid };
+        ns.log = `🛡️ 천사 카드 사용! ${t.name} 통행료 ${toll}만원 면제!`;
       } else {
-        const paid = Math.max(0, u.cash);
-        if (creditor >= 0 && !ns.players[creditor].bankrupt) ns.players[creditor].cash += paid;
-        u.cash = 0; u.bankrupt = true;
-        for (let i = 0; i < TILES.length; i++) if (ns.owners[i] === p) { ns.owners[i] = -1; ns.levels[i] = 0; }
-        ns.fx = { type: 'coin', tid, amt: paid, from: p, to: creditor };
-        ns.log = '💀 정산을 포기하고 파산했어요…';
+        let finalToll = toll;
+        if (a.use === 'discount' && u.discount) {
+          u.discount = false;
+          finalToll = Math.round(toll * 0.5);
+          ns.log = `🎟️ 통행료 50% 할인권 사용! ${t.name} 통행료 ${finalToll}만원 지불!`;
+        } else {
+          ns.log = `💸 ${t.name} 통행료 ${finalToll}만원 지불!`;
+        }
+        if (!chargeOrLoan(ns, p, finalToll, own, tid)) return ns;
+        ns.fx = { type: 'coin', tid, amt: finalToll, from: p, to: own };
       }
+      if (!u.bankrupt && t.type === 'city' && (ns.levels[tid] || 0) < 4) {
+        const cost = takeoverCost(ns, tid, u);
+        if (u.cash >= cost) {
+          ns.phase = 'takeover'; ns.pending = { tid, cost };
+          ns.log += ` · ${cost}만원에 인수할까요?`;
+          return ns;
+        }
+      }
+      endTurn(ns); return ns;
+    }
+
+    // 100% 수동 선택 매각 + 조건부 1회 대출 정산 (부족 시 모달에서만 실행)
+    if (a.t === 'settle_debt') {
+      if (ns.phase !== 'debt' || !ns.pending) return null;
+      const { amt, creditor, tid } = ns.pending;
+      const sellTids = [...new Set(Array.isArray(a.sellTids) ? a.sellTids : [])];
+      const sellCards = [...new Set(Array.isArray(a.sellCards) ? a.sellCards : [])];
+      const useLoan = !!a.useLoan;
+      if (useLoan && u.loanUsed) return null;
+      for (const st of sellTids) if (!Number.isInteger(st) || ns.owners[st] !== p) return null;
+      for (const sc of sellCards) if (!CARD_SELL[sc] || !u[sc]) return null;
+      let gain = useLoan ? LOAN_AMT : 0;
+      for (const st of sellTids) gain += sellValue(ns, st);
+      for (const sc of sellCards) gain += CARD_SELL[sc];
+      if (u.cash + gain < amt) return null;
+      for (const st of sellTids) {
+        ns.owners[st] = -1; ns.levels[st] = 0; ns.festMult[st] = 1;
+        if (ns.festTile === st) ns.festTile = -1;
+      }
+      for (const sc of sellCards) u[sc] = false;
+      if (useLoan) { u.loanUsed = true; u.loanAmount = (u.loanAmount || 0) + LOAN_AMT; }
+      u.cash = u.cash + gain - amt;
+      if (creditor >= 0 && !ns.players[creditor].bankrupt) ns.players[creditor].cash += amt;
+      ns.fx = useLoan
+        ? { type: 'loan', tid, amt, loanAmt: LOAN_AMT, from: p, to: creditor }
+        : { type: 'coin', tid, amt, from: p, to: creditor };
+      const parts = [];
+      if (useLoan) parts.push(`대출 +${LOAN_AMT}만`);
+      if (sellTids.length) parts.push(`도시 ${sellTids.length}곳 매각`);
+      if (sellCards.length) parts.push(`카드 ${sellCards.length}장 매각`);
+      ns.log = `✅ ${parts.join(' · ')}으로 ${amt}만원 정산 완료!`;
+      if (creditor >= 0 && TILES[tid]?.type === 'city' && (ns.levels[tid] || 0) < 4) {
+        const tCost = takeoverCost(ns, tid, u);
+        if (u.cash >= tCost) { ns.phase = 'takeover'; ns.pending = { tid, cost: tCost }; return ns; }
+      }
+      endTurn(ns); return ns;
+    }
+
+    if (a.t === 'bankrupt') {
+      if (ns.phase !== 'debt' || !ns.pending) return null;
+      const { amt, creditor, tid } = ns.pending;
+      if (maxLiquidatable(ns, p) >= amt) return null; // 자산+대출로 지불 가능하면 파산 불가!
+      const paid = Math.max(0, u.cash);
+      if (creditor >= 0 && !ns.players[creditor].bankrupt) ns.players[creditor].cash += paid;
+      u.cash = 0; u.bankrupt = true;
+      u.angel = false; u.discount = false; u.escape = false;
+      for (let i = 0; i < TILES.length; i++) if (ns.owners[i] === p) { ns.owners[i] = -1; ns.levels[i] = 0; ns.festMult[i] = 1; }
+      ns.fx = { type: 'coin', tid, amt: paid, from: p, to: creditor };
+      ns.log = '💀 보유 자산과 대출로도 지불이 불가능해 파산했어요…';
       endTurn(ns); return ns;
     }
 
@@ -576,25 +614,31 @@ export default {
         if (prevOwn >= 0 && !ns.players[prevOwn].bankrupt) ns.players[prevOwn].cash += payout;
         ns.owners[tid] = p;
         ns.fx = { type: 'takeover', tid, name: TILES[tid].name, amt: cost, from: p, to: prevOwn };
-        // 인수 직후 랜드마크 건설 기회!
+        // 인수 직후 추가 건설 기회 (호텔이면 랜드마크, 미만이면 다음 단계 건설!)
         const curLv = ns.levels[tid] || 0;
-        const lmCost = totalBuildCost(TILES[tid], curLv, 4, u);
-        if (TILES[tid].type === 'city' && u.cash >= lmCost) {
-          ns.phase = 'build';
-          ns.pending = { tid, fromLv: curLv, maxLv: 4, lmOnly: true };
-          ns.log = `🔥 ${TILES[tid].name} 인수 성공! 바로 🗼 랜드마크(${lmCost}만)를 세울까?`;
-          return ns;
+        if (TILES[tid].type === 'city' && curLv < 4) {
+          const nextMax = curLv === 3 ? 4 : 3;
+          const minCost = totalBuildCost(TILES[tid], curLv, curLv + 1, u);
+          if (u.cash >= minCost) {
+            ns.phase = 'build';
+            ns.pending = { tid, fromLv: curLv, maxLv: nextMax, lmOnly: curLv === 3 };
+            ns.log = curLv === 3
+              ? `🔥 ${TILES[tid].name} 인수 성공! 바로 🗼 랜드마크(${minCost}만)를 건설할까요?`
+              : `🔥 ${TILES[tid].name} 인수 성공! 추가로 건물을 건설할까요?`;
+            return ns;
+          }
         }
         ns.log = `🔥 ${TILES[tid].flag} ${TILES[tid].name} 인수 성공!`;
-      } else ns.log = '인수하지 않고 지나갔어.';
+      } else ns.log = '인수하지 않고 지나갔어요.';
       endTurn(ns); return ns;
     }
 
     if (a.t === 'fest') {
       if (ns.phase !== 'fest' || !ns.pending || !ns.pending.tiles.includes(a.tid)) return null;
+      if (ns.festTile >= 0 && ns.festTile !== a.tid) ns.festMult[ns.festTile] = 1;
+      const curM = ns.festTile === a.tid ? (ns.festMult[a.tid] || 1) : 1;
+      const nextM = Math.min(5, curM + 1);
       ns.festTile = a.tid;
-      const curM = ns.festMult[a.tid] || 1;
-      const nextM = curM === 1 ? 2 : curM === 2 ? 4 : 5;
       ns.festMult[a.tid] = nextM;
       ns.fx = { type: 'fest', tid: a.tid, name: TILES[a.tid].name };
       ns.log = `🏅 ${TILES[a.tid].flag} ${TILES[a.tid].name} 올림픽 개최! (통행료 ×${nextM}!)`;
@@ -605,11 +649,9 @@ export default {
       if (ns.phase !== 'chance_card' || !ns.pending) return null;
       const { cardId, targets } = ns.pending;
       const card = chanceOf(cardId);
-      if (cardId === 'angel') {
-        u.angel = true;
-        ns.log = '😇 천사 카드 보관 완료! 다음 통행료 1회 면제!';
-        endTurn(ns); return ns;
-      }
+      if (cardId === 'angel') { u.angel = true; ns.log = '🛡️ 천사 카드 보관 완료! 통행료 지불 전 사용을 선택할 수 있어요!'; endTurn(ns); return ns; }
+      if (cardId === 'discount') { u.discount = true; ns.log = '🎟️ 통행료 50% 할인권 보관 완료!'; endTurn(ns); return ns; }
+      if (cardId === 'escape') { u.escape = true; ns.log = '🔑 무인도 탈출권 보관 완료!'; endTurn(ns); return ns; }
       if (cardId === 'world_travel') {
         u.pos = 24; u.travelReady = true; ns.extraTurn = false;
         ns.fx = { type: 'travel', tid: 24 };
@@ -632,8 +674,9 @@ export default {
       const tid = a.tid, t = TILES[tid];
       if (cardId === 'forced_sale') {
         const own = ns.owners[tid];
-        if (own >= 0) ns.players[own].cash += Math.round(t.price * 0.5);
+        if (own >= 0) ns.players[own].cash += sellValue(ns, tid);
         ns.owners[tid] = -1; ns.levels[tid] = 0; ns.festMult[tid] = 1;
+        if (ns.festTile === tid) ns.festTile = -1;
         ns.fx = { type: 'chance_done', tid, note: `🔨 ${t.name} 강제 매각!` };
         ns.log = `🔨 찬스 [강제 매각] ${t.name}이(가) 빈 땅이 되었어요!`;
       } else if (cardId === 'city_swap') {
@@ -646,8 +689,9 @@ export default {
           ns.log = `🔄 찬스 [도시 교환] 내 ${mine.name} ↔ 상대 ${t.name} 교환 완료!`;
         }
       } else if (cardId === 'olympic') {
-        const curM = ns.festMult[tid] || 1;
-        const nextM = curM === 1 ? 2 : curM === 2 ? 4 : 5;
+        if (ns.festTile >= 0 && ns.festTile !== tid) ns.festMult[ns.festTile] = 1;
+        const curM = ns.festTile === tid ? (ns.festMult[tid] || 1) : 1;
+        const nextM = Math.min(5, curM + 1);
         ns.festTile = tid; ns.festMult[tid] = nextM;
         ns.fx = { type: 'fest', tid, name: t.name };
         ns.log = `🏅 찬스 [올림픽] ${t.name} 통행료 ×${nextM}!`;
@@ -701,8 +745,18 @@ export default {
       return { t: 'pick', char: (avail.length ? avail[0] : CHARS[p % 4]).id };
     }
     if (s.phase === 'roll') {
+      if (u.jail > 0 && u.escape) return { t: 'bail', useCard: true };
       if (u.jail > 0 && u.cash >= 60) return { t: 'bail' };
       return { t: 'roll', power: Math.round(35 + rng() * 55) };
+    }
+    if (s.phase === 'start_build') {
+      const pick = s.pending.tiles.find((tid) => u.cash >= totalBuildCost(TILES[tid], s.levels[tid] || 0, (s.levels[tid] || 0) + 1, u) + 15);
+      return { t: 'start_build', tid: pick ?? -9 };
+    }
+    if (s.phase === 'toll_card') {
+      if (u.angel && s.pending.toll >= 25) return { t: 'toll_card', use: 'angel' };
+      if (u.discount && s.pending.toll >= 18) return { t: 'toll_card', use: 'discount' };
+      return { t: 'toll_card', use: 'none' };
     }
     if (s.phase === 'build') {
       const { tid, fromLv, maxLv, lmOnly } = s.pending;
@@ -713,11 +767,24 @@ export default {
       return { t: 'build', toLv: -9 };
     }
     if (s.phase === 'takeover') return { t: 'takeover', yes: u.cash >= s.pending.cost + 35 };
-    if (s.phase === 'debt' || s.phase === 'loan') {
-      if (!u.loanUsed) return { t: 'loan', accept: true };
+    if (s.phase === 'debt') {
+      const { amt } = s.pending;
+      if (maxLiquidatable(s, p) < amt) return { t: 'bankrupt' };
+      // AI 전용 자체 매각/대출 판단 (인간 플레이어 자산은 절대 자동 매각되지 않음)
+      const useLoan = !u.loanUsed;
+      let have = u.cash + (useLoan ? LOAN_AMT : 0);
+      const sellCards = [];
+      for (const sc of ['escape', 'discount', 'angel']) {
+        if (have >= amt) break;
+        if (u[sc]) { sellCards.push(sc); have += CARD_SELL[sc]; }
+      }
+      const sellTids = [];
       const mine = TILES.filter((t) => s.owners[t.id] === p).sort((a, b) => sellValue(s, a.id) - sellValue(s, b.id));
-      if (mine.length) return { t: 'sell', tid: mine[0].id };
-      return { t: 'loan', accept: false };
+      for (const t of mine) {
+        if (have >= amt) break;
+        sellTids.push(t.id); have += sellValue(s, t.id);
+      }
+      return { t: 'settle_debt', sellTids, sellCards, useLoan };
     }
     if (s.phase === 'chance_card') return { t: 'chance_ack' };
     if (s.phase === 'chance_target') {
@@ -815,33 +882,43 @@ export default {
       <div class="wm-root">
         <div class="wm-topbar">
           <div class="wm-pill" data-rd>1턴 · 생존 2명</div>
+          <div class="wm-warnbar" data-warnbar hidden></div>
           <div class="wm-tbtns">
+            <button type="button" class="wm-tbtn" data-zin title="확대">+</button>
+            <button type="button" class="wm-tbtn" data-zout title="축소">-</button>
+            <button type="button" class="wm-tbtn" data-zrst title="화면 초기화">초기화</button>
+            <button type="button" class="wm-tbtn" data-follow title="내 말 자동 따라가기">🎯 따라가기</button>
             <button type="button" class="wm-tbtn on" data-iso>📐 3D 입체</button>
             <button type="button" class="wm-tbtn on" data-snd>🔊 음성 ON</button>
           </div>
         </div>
 
-        <div class="wm-stage">
-          <div class="wm-iso-wrap iso" data-isowrap>
-            <div class="wm-board" data-board>
-              ${TILES.map((t) => {
-                const { r, c } = posOf(t.id);
-                const spImg = TILE_PNG[t.type];
-                const sd = (t.id % 8 === 0) ? -1 : Math.floor(t.id / 8);
-                return `<button type="button" class="wm-tile ${t.type}${sd >= 0 ? ` side-${sd}` : ''}" style="grid-row:${r};grid-column:${c}" data-tid="${t.id}">
-                  ${t.color ? `<div class="wm-bar" style="background:${t.color}"></div>` : ''}
-                  ${spImg ? `<img class="wm-spimg" src="${spImg}" alt="${t.name}">` : ''}
-                  <div class="wm-tname">${spImg ? '' : flagHtml(t)}<b>${t.name}</b></div>
-                  <div class="wm-tinfo" data-ti="${t.id}">${t.price ? t.price + '만' : t.sub || ''}</div>
-                  <div class="wm-tbldg" data-tb="${t.id}"></div>
-                  <div class="wm-tpawns" data-tp="${t.id}"></div>
-                </button>`;
-              }).join('')}
-              <div class="wm-pond-hole">
-                <img class="wm-cmap" src="./assets/board_center_map.png" alt="">
-                <div class="wm-turn-ban" data-turnban>1턴</div>
-                <div class="wm-dice-tray"><div class="wm-dice3d" data-dicebox>${cubeHtml(0)}${cubeHtml(1)}</div></div>
-                <div class="wm-toast" data-log>캐릭터를 선택하세요!</div>
+        <div class="wm-stage" data-stage>
+          <div class="wm-cam" data-cam>
+            <div class="wm-iso-wrap iso" data-isowrap>
+              <div class="wm-board" data-board>
+                ${TILES.map((t) => {
+                  const { r, c } = posOf(t.id);
+                  const spImg = TILE_PNG[t.type];
+                  const sd = (t.id % 8 === 0) ? -1 : Math.floor(t.id / 8);
+                  const longCls = t.name.length >= 4 ? ' long' : '';
+                  return `<button type="button" class="wm-tile ${t.type}${sd >= 0 ? ` side-${sd}` : ''}" style="grid-row:${r};grid-column:${c}" data-tid="${t.id}">
+                    ${t.color ? `<div class="wm-bar" style="background:${t.color}"></div>` : ''}
+                    ${spImg ? `<img class="wm-spimg" src="${spImg}" alt="${t.name}">` : ''}
+                    <div class="wm-tlabel">
+                      <div class="wm-tname${longCls}">${spImg ? '' : flagHtml(t)}<b>${t.name}</b></div>
+                      <div class="wm-tinfo" data-ti="${t.id}">${t.price ? t.price + '만' : t.sub || ''}</div>
+                    </div>
+                    <div class="wm-tbldg" data-tb="${t.id}"></div>
+                    <div class="wm-tpawns" data-tp="${t.id}"></div>
+                  </button>`;
+                }).join('')}
+                <div class="wm-pond-hole">
+                  <img class="wm-cmap" src="./assets/board_center_map.png" alt="">
+                  <div class="wm-turn-ban" data-turnban>1턴</div>
+                  <div class="wm-dice-tray"><div class="wm-dice3d" data-dicebox>${cubeHtml(0)}${cubeHtml(1)}</div></div>
+                  <div class="wm-toast" data-log>캐릭터를 선택하세요!</div>
+                </div>
               </div>
             </div>
           </div>
@@ -855,9 +932,12 @@ export default {
         <div class="wm-corners" data-plist></div>
       </div>`;
 
+    const elStage = ctx.board.querySelector('[data-stage]');
+    const elCam = ctx.board.querySelector('[data-cam]');
     const elIsoWrap = ctx.board.querySelector('[data-isowrap]');
     const elBoard = ctx.board.querySelector('[data-board]');
     const elRd = ctx.board.querySelector('[data-rd]');
+    const elWarnBar = ctx.board.querySelector('[data-warnbar]');
     const elTurnBan = ctx.board.querySelector('[data-turnban]');
     const elLog = ctx.board.querySelector('[data-log]');
     const elDock = ctx.board.querySelector('[data-dock]');
@@ -868,6 +948,80 @@ export default {
     const cubes = [ctx.board.querySelector('[data-cube="0"]'), ctx.board.querySelector('[data-cube="1"]')];
     const btnIso = ctx.board.querySelector('[data-iso]');
     const btnSnd = ctx.board.querySelector('[data-snd]');
+    const btnFollow = ctx.board.querySelector('[data-follow]');
+
+    // 카메라 줌(0.8x~2.5x) · 드래그/핀치 팬 · 내 말 따라가기
+    let zoom = 1, panX = 0, panY = 0, autoFollow = false, wasDragged = false;
+    const applyCam = () => {
+      const lim = Math.max(80, (zoom - 0.7) * 340);
+      panX = Math.max(-lim, Math.min(lim, panX));
+      panY = Math.max(-lim, Math.min(lim, panY));
+      elCam.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+    };
+    const focusTile = (tid) => {
+      if (!autoFollow) return;
+      const tile = elBoard.querySelector(`[data-tid="${tid}"]`);
+      if (!tile) return;
+      const sb = elStage.getBoundingClientRect();
+      const tb = tile.getBoundingClientRect();
+      const dx = (sb.left + sb.width / 2) - (tb.left + tb.width / 2);
+      const dy = (sb.top + sb.height / 2 - 20) - (tb.top + tb.height / 2);
+      panX += dx * 0.65;
+      panY += dy * 0.65;
+      applyCam();
+    };
+    ctx.board.querySelector('[data-zin]').onclick = () => { zoom = Math.min(2.5, +(zoom + 0.25).toFixed(2)); applyCam(); };
+    ctx.board.querySelector('[data-zout]').onclick = () => { zoom = Math.max(0.8, +(zoom - 0.25).toFixed(2)); applyCam(); };
+    ctx.board.querySelector('[data-zrst]').onclick = () => { zoom = 1; panX = 0; panY = 0; applyCam(); };
+    btnFollow.onclick = () => {
+      autoFollow = !autoFollow;
+      btnFollow.classList.toggle('on', autoFollow);
+      if (autoFollow && S) { zoom = Math.max(zoom, 1.35); applyCam(); ctx.later(40, () => focusTile(visPos ? visPos[ctx.me] : S.players[ctx.me]?.pos || 0)); }
+    };
+
+    // PC 휠 줌 & 마우스/터치 드래그 + 2손가락 핀치 줌
+    elStage.addEventListener('wheel', (e) => {
+      if (!elPick.hidden) return;
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? -0.12 : 0.12;
+      zoom = Math.max(0.8, Math.min(2.5, +(zoom + delta).toFixed(2)));
+      applyCam();
+    }, { passive: false });
+    const pts = new Map();
+    let dragX = 0, dragY = 0, startPanX = 0, startPanY = 0, pinchDist = 0, pinchZoom = 1;
+    elStage.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.wm-dock, .wm-pick-ov')) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      wasDragged = false;
+      if (pts.size === 1) { dragX = e.clientX; dragY = e.clientY; startPanX = panX; startPanY = panY; }
+      else if (pts.size === 2) {
+        const [a, b] = [...pts.values()];
+        pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+        pinchZoom = zoom;
+      }
+    });
+    elStage.addEventListener('pointermove', (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2 && pinchDist > 10) {
+        const [a, b] = [...pts.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        zoom = Math.max(0.8, Math.min(2.5, +(pinchZoom * (d / pinchDist)).toFixed(2)));
+        wasDragged = true;
+        applyCam();
+      } else if (pts.size === 1) {
+        const dx = e.clientX - dragX, dy = e.clientY - dragY;
+        if (Math.hypot(dx, dy) > 6) {
+          wasDragged = true;
+          panX = startPanX + dx;
+          panY = startPanY + dy;
+          applyCam();
+        }
+      }
+    });
+    const endPt = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinchDist = 0; };
+    elStage.addEventListener('pointerup', endPt);
+    elStage.addEventListener('pointercancel', endPt);
 
     let S = null, lastEv = -1, lastTurn = -1, lastRollCount = 0, isoMode = true, gaugeRaf = 0;
     let visPos = null, prevCash = null, hopping = new Set(), flying = new Set(), seqToken = 0;
@@ -931,6 +1085,7 @@ export default {
         ctx.sound('step');
         drawPawns(S);
         spawnRipple(visPos[i], playerColor(S, i));
+        if (i === ctx.me) focusTile(visPos[i]);
         if (visPos[i] === 0 && !paidSalary) { paidSalary = true; spawnTileFloat(0, `+${salary}만`); }
       }
       hopping.delete(i);
@@ -1043,14 +1198,28 @@ export default {
 
     elBoard.querySelectorAll('[data-tid]').forEach((btn) => {
       btn.onclick = () => {
+        if (wasDragged) { wasDragged = false; return; }
         if (!S || S.over || S.turn !== ctx.me) return;
         const tid = +btn.dataset.tid;
         if (S.phase === 'travel' && tid !== 24) { ctx.sound('step'); ctx.send({ t: 'travel', tid }); }
         else if (S.phase === 'fest' && S.pending?.tiles.includes(tid)) { ctx.sound('good'); ctx.send({ t: 'fest', tid }); }
+        else if (S.phase === 'start_build' && S.pending?.tiles.includes(tid)) { ctx.sound('good'); ctx.send({ t: 'start_build', tid }); }
         else if (S.phase === 'chance_target' && S.pending?.targets.includes(tid)) { ctx.sound('good'); ctx.send({ t: 'chance_pick', tid }); }
-        else if (S.phase === 'debt' && S.owners[tid] === ctx.me) { ctx.sound('tap'); ctx.send({ t: 'sell', tid }); }
       };
     });
+
+    const GAUGE_RANGES = [[2, 4], [5, 6], [7, 7], [8, 9], [10, 12]];
+    function clearGaugePredict() {
+      elBoard.querySelectorAll('.gauge-pred').forEach((el) => el.classList.remove('gauge-pred'));
+    }
+    function showGaugePredict(pos, zi) {
+      clearGaugePredict();
+      const [lo, hi] = GAUGE_RANGES[zi] || [2, 12];
+      for (let d = lo; d <= hi; d++) {
+        const el = elBoard.querySelector(`[data-tid="${(pos + d) % TILES.length}"]`);
+        if (el) el.classList.add('gauge-pred');
+      }
+    }
 
     function clearDestPreview() {
       elBoard.querySelectorAll('.dest-mark').forEach((el) => el.classList.remove('dest-mark'));
@@ -1068,7 +1237,14 @@ export default {
     }
 
     function renderBoardTiles(s, myTurn, isNewEv) {
-      const warns = warnTiles(s);
+      const { tiles: warns, alerts } = warnInfo(s);
+      if (alerts.length && !s.over) {
+        const a0 = alerts[0];
+        elWarnBar.hidden = false;
+        elWarnBar.textContent = `⚠️ 독점 위기! ${ctx.names[a0.p]} · ${a0.kind} 1칸 남음 (${TILES[a0.tid].name})`;
+      } else {
+        elWarnBar.hidden = true;
+      }
       for (const t of TILES) {
         const el = elBoard.querySelector(`[data-tid="${t.id}"]`);
         const own = s.owners[t.id];
@@ -1077,7 +1253,7 @@ export default {
         const isFest = mult > 1;
         const cMono = t.type === 'city' && own >= 0 && hasColorMono(s, own, t.grp);
         const lMono = own >= 0 && hasTileLineMono(s, own, t.id);
-        const clickable = myTurn && ((s.phase === 'travel' && t.id !== 24) || (s.phase === 'fest' && s.pending?.tiles.includes(t.id)) || (s.phase === 'chance_target' && s.pending?.targets.includes(t.id)) || (s.phase === 'debt' && own === ctx.me));
+        const clickable = myTurn && ((s.phase === 'travel' && t.id !== 24) || (s.phase === 'fest' && s.pending?.tiles.includes(t.id)) || (s.phase === 'start_build' && s.pending?.tiles.includes(t.id)) || (s.phase === 'chance_target' && s.pending?.targets.includes(t.id)));
         const justBuilt = isNewEv && s.fx && s.fx.tid === t.id && ['buy', 'build', 'landmark', 'takeover', 'chance_done', 'fest'].includes(s.fx.type);
 
         el.classList.toggle('pick', clickable);
@@ -1190,39 +1366,89 @@ export default {
             ctx.send({ t: 'pick', char: b.dataset.ch });
           };
         });
-      } else if ((s.phase === 'debt' || s.phase === 'loan') && myTurn) {
+      } else if (s.phase === 'debt' && myTurn) {
         const u = s.players[ctx.me];
-        const { amt, loanAmt } = s.pending;
-        const deficit = Math.max(0, amt - u.cash);
+        const { amt } = s.pending;
         const mine = TILES.filter((t) => s.owners[t.id] === ctx.me);
+        const heldCards = ['angel', 'discount', 'escape'].filter((c) => u[c]);
+        const canSurvive = maxLiquidatable(s, ctx.me) >= amt;
         elPick.hidden = false;
         elPick.innerHTML = `<div class="wm-pick-box loan-box">
-          <h2>💸 자금 부족! (${deficit}만원 부족)</h2>
-          <p>필요 금액 <b>${amt}만원</b> · 보유 현금 <b>${u.cash}만원</b><br>매각할 도시를 직접 선택하거나 1회 긴급 대출을 받을 수 있어요!</p>
-          ${mine.length ? `<div class="wm-sell-grid">${mine.map((t) => {
-            const lv = s.levels[t.id] || 0;
-            const val = sellValue(s, t.id);
-            return `<button type="button" class="wm-sell-btn" data-sell="${t.id}">
-              <span>${flagHtml(t)} <b>${t.name}</b> <small>${BLDG_NAME[lv]}</small></span>
-              <em>+${val}만</em>
-            </button>`;
-          }).join('')}</div>` : '<p style="color:#fca5a5;margin:6px 0">매각할 보유 도시가 없어요.</p>'}
-          ${!u.loanUsed ? `<small class="wm-lnote">※ 1회 긴급 대출은 언제든 사용 가능하며, 최종 총자산 계산 시 대출금이 차감돼요.</small>` : '<small class="wm-lnote">※ 이미 긴급 대출(1회)을 사용했어요.</small>'}
-          <div class="wm-rbtns" style="margin-top:12px">
-            ${!u.loanUsed ? `<button type="button" class="wm-btn main" data-loan="1"><img class="wm-hic" src="./assets/extra/icon_loan.png" alt=""> 긴급 대출 (+${loanAmt}만)</button>` : ''}
-            <button type="button" class="wm-btn sub" data-loan="0">💀 포기 (파산)</button>
+          <h2>💸 지불 부족 · 수동 매각 / 1회 대출</h2>
+          <div class="wm-debt-stats">
+            <div><small>현재 현금</small><b>${u.cash}만</b></div>
+            <div><small>지불 필요</small><b class="red">${amt}만</b></div>
+            <div><small>부족 금액</small><b class="red" data-dshort>${Math.max(0, amt - u.cash)}만</b></div>
+            <div><small>선택 매각 합계</small><b class="grn" data-dsell>0만</b></div>
+            <div><small>대출 적용</small><b data-dloan>${u.loanUsed ? '사용 완료' : '미적용'}</b></div>
+            <div><small>예상 잔액</small><b data-drem>${u.cash - amt}만</b></div>
+          </div>
+          ${mine.length || heldCards.length ? `<div class="wm-sell-grid">
+            ${mine.map((t) => {
+              const lv = s.levels[t.id] || 0;
+              const val = sellValue(s, t.id);
+              return `<label class="wm-sell-btn">
+                <span><input type="checkbox" data-stid="${t.id}" data-val="${val}"> ${flagHtml(t)} <b>${t.name}</b> <small>${BLDG_NAME[lv]}</small></span>
+                <em>+${val}만</em>
+              </label>`;
+            }).join('')}
+            ${heldCards.map((cid) => `<label class="wm-sell-btn card-item">
+              <span><input type="checkbox" data-scard="${cid}" data-val="${CARD_SELL[cid]}"> 🔑 <b>${CARD_LABEL[cid]}</b></span>
+              <em>+${CARD_SELL[cid]}만</em>
+            </label>`).join('')}
+          </div>` : '<p style="color:#fca5a5;margin:8px 0;font-size:12.5px">매각할 보유 도시나 찬스카드가 없어요.</p>'}
+          <div class="wm-rbtns" style="margin-top:10px">
+            <button type="button" class="wm-btn sub wm-loantog" data-tloan ${u.loanUsed ? 'disabled' : ''}>
+              <img class="wm-hic" src="./assets/extra/icon_loan.png" alt="">
+              ${u.loanUsed ? '대출 사용 완료' : `1회 대출 받기 (+${LOAN_AMT}만)`}
+            </button>
+          </div>
+          <div class="wm-rbtns" style="margin-top:8px">
+            <button type="button" class="wm-btn main" data-payok disabled>✅ 지불 완료</button>
+            <button type="button" class="wm-btn sub" data-brupt ${canSurvive ? 'disabled title="보유 자산·대출로 지불 가능해요"' : ''}>💀 파산 확정</button>
           </div>
         </div>`;
-        elPick.querySelectorAll('[data-sell]').forEach((b) => {
-          b.onclick = () => { ctx.sound('tap'); ctx.send({ t: 'sell', tid: +b.dataset.sell }); };
-        });
-        elPick.querySelectorAll('[data-loan]').forEach((b) => {
-          b.onclick = () => {
-            const accept = b.dataset.loan === '1';
-            ctx.sound(accept ? 'good' : 'lose');
-            ctx.send({ t: 'loan', accept });
-          };
-        });
+        let useLoan = false;
+        const btnLoan = elPick.querySelector('[data-tloan]');
+        const btnPay = elPick.querySelector('[data-payok]');
+        const btnBrupt = elPick.querySelector('[data-brupt]');
+        const elShort = elPick.querySelector('[data-dshort]');
+        const elSell = elPick.querySelector('[data-dsell]');
+        const elLoanTxt = elPick.querySelector('[data-dloan]');
+        const elRem = elPick.querySelector('[data-drem]');
+        const syncDebt = () => {
+          const sellTids = [...elPick.querySelectorAll('[data-stid]:checked')].map((c) => +c.dataset.stid);
+          const sellCards = [...elPick.querySelectorAll('[data-scard]:checked')].map((c) => c.dataset.scard);
+          const sellSum = [...elPick.querySelectorAll('[data-stid]:checked,[data-scard]:checked')].reduce((a, c) => a + (+c.dataset.val), 0);
+          const loanAdd = useLoan ? LOAN_AMT : 0;
+          const total = u.cash + loanAdd + sellSum;
+          const rem = total - amt;
+          elShort.textContent = `${Math.max(0, amt - total)}만`;
+          elSell.textContent = `+${sellSum}만`;
+          elLoanTxt.textContent = u.loanUsed ? '사용 완료' : (useLoan ? `적용 (+${LOAN_AMT}만)` : '미적용');
+          elRem.textContent = `${rem}만`;
+          elRem.className = rem >= 0 ? 'grn' : 'red';
+          btnPay.disabled = rem < 0;
+          elPick.querySelectorAll('.wm-sell-btn').forEach((lb) => lb.classList.toggle('on', !!lb.querySelector('input:checked')));
+          if (!u.loanUsed) {
+            btnLoan.classList.toggle('on', useLoan);
+            btnLoan.innerHTML = `<img class="wm-hic" src="./assets/extra/icon_loan.png" alt=""> ${useLoan ? `대출 적용 중 (+${LOAN_AMT}만) · 취소` : `1회 대출 받기 (+${LOAN_AMT}만)`}`;
+          }
+          return { sellTids, sellCards };
+        };
+        elPick.querySelectorAll('[data-stid],[data-scard]').forEach((cb) => { cb.onchange = syncDebt; });
+        if (!u.loanUsed) btnLoan.onclick = () => { useLoan = !useLoan; ctx.sound('tap'); syncDebt(); };
+        btnPay.onclick = () => {
+          const { sellTids, sellCards } = syncDebt();
+          ctx.sound('good');
+          ctx.send({ t: 'settle_debt', sellTids, sellCards, useLoan });
+        };
+        btnBrupt.onclick = () => {
+          if (canSurvive) return;
+          ctx.sound('lose');
+          ctx.send({ t: 'bankrupt' });
+        };
+        syncDebt();
       } else {
         elPick.hidden = true;
       }
@@ -1292,8 +1518,8 @@ export default {
           <div class="wm-gtxt" data-gt>꾹 눌러 목표 눈 구간에 맞춰 던지세요!</div>
           <div class="wm-rbtns">
             <button type="button" class="wm-btn main wm-rollbtn" data-roll><img class="wm-droll-ic" src="./assets/dice/dice_roll.png" alt="">주사위 꾹 눌러 던지기!</button>
+            ${u.jail > 0 && u.escape ? '<button type="button" class="wm-btn sub" data-esccard>🔑 탈출권 사용</button>' : ''}
             ${u.jail > 0 && u.cash >= 20 ? '<button type="button" class="wm-btn sub" data-bail>💸 20만 탈출</button>' : ''}
-            ${!u.loanUsed ? '<button type="button" class="wm-btn sub wm-loan-sm" data-anyloan><img class="wm-hic" src="./assets/extra/icon_loan.png" alt="">대출 +100만</button>' : ''}
           </div>
         </div>`;
         const btnR = elDock.querySelector('[data-roll]');
@@ -1301,7 +1527,7 @@ export default {
         const gp = elDock.querySelector('[data-gp]');
         const gt = elDock.querySelector('[data-gt]');
         const zNames = ['2~4', '5~6', '7', '8~9', '10~12'];
-        let holding = false, gVal = 10, gDir = 1;
+        let holding = false, gVal = 10, gDir = 1, lastZi = -1;
         const stepG = () => {
           if (!holding) return;
           gVal += gDir * 3.0;
@@ -1310,23 +1536,46 @@ export default {
           gf.style.width = gVal + '%';
           gp.style.left = gVal + '%';
           const zi = Math.min(4, Math.floor(gVal / 20));
-          gt.textContent = `파워 ${Math.round(gVal)}% · 목표 구간 [${zNames[zi]}]`;
+          if (zi !== lastZi) { lastZi = zi; showGaugePredict(u.pos, zi); }
+          gt.textContent = `파워 ${Math.round(gVal)}% · 예상 이동 [${zNames[zi]}칸]`;
           gaugeRaf = requestAnimationFrame(stepG);
         };
         const fireRoll = () => {
           if (!holding) return;
           holding = false; cancelAnimationFrame(gaugeRaf);
+          clearGaugePredict();
           tone([320, 480, 640], 0.08, 'square', 0.09);
           ctx.sound('roll');
           ctx.send({ t: 'roll', power: Math.round(gVal) });
         };
-        btnR.onpointerdown = () => { holding = true; gVal = 15; gDir = 1; stepG(); };
+        btnR.onpointerdown = () => { holding = true; gVal = 15; gDir = 1; lastZi = -1; stepG(); };
         btnR.onpointerup = fireRoll;
         btnR.onpointerleave = () => { if (holding) fireRoll(); };
         const bBail = elDock.querySelector('[data-bail]');
         if (bBail) bBail.onclick = () => { ctx.sound('tap'); ctx.send({ t: 'bail' }); };
-        const bAnyLoan = elDock.querySelector('[data-anyloan]');
-        if (bAnyLoan) bAnyLoan.onclick = () => { ctx.sound('good'); ctx.send({ t: 'loan', accept: true }); };
+        const bEsc = elDock.querySelector('[data-esccard]');
+        if (bEsc) bEsc.onclick = () => { ctx.sound('good'); ctx.send({ t: 'bail', useCard: true }); };
+      } else if (s.phase === 'start_build') {
+        elDock.innerHTML = `<div class="wm-dock-card act">
+          <b>🚩 START 도착 보너스! 추가 건설할 내 도시를 보드에서 클릭하세요!</b>
+          <div class="wm-rbtns"><button type="button" class="wm-btn sub" data-skipstart>건설 건너뛰기</button></div>
+        </div>`;
+        elDock.querySelector('[data-skipstart]').onclick = () => { ctx.sound('tap'); ctx.send({ t: 'start_build', tid: -9 }); };
+      } else if (s.phase === 'toll_card') {
+        const u = s.players[ctx.me];
+        const { tid, toll } = s.pending;
+        const t = TILES[tid];
+        elDock.innerHTML = `<div class="wm-dock-card act">
+          <b class="wm-dtitle">🛡️ ${flagHtml(t)} ${t.name} 통행료 ${toll}만원 — 보유 카드를 사용할까요?</b>
+          <div class="wm-rbtns">
+            ${u.angel ? '<button type="button" class="wm-btn main" data-tuse="angel"><img class="wm-hic" src="./assets/extra/icon_angel_shield.png" alt=""> 천사 면제 (0만)</button>' : ''}
+            ${u.discount ? `<button type="button" class="wm-btn main" data-tuse="discount">🎟️ 50% 할인 (${Math.round(toll * 0.5)}만)</button>` : ''}
+            <button type="button" class="wm-btn sub" data-tuse="none">💸 그냥 지불 (${toll}만)</button>
+          </div>
+        </div>`;
+        elDock.querySelectorAll('[data-tuse]').forEach((b) => {
+          b.onclick = () => { ctx.sound(b.dataset.tuse === 'none' ? 'tap' : 'good'); ctx.send({ t: 'toll_card', use: b.dataset.tuse }); };
+        });
       } else if (s.phase === 'build') {
         const u = s.players[ctx.me];
         const { tid, fromLv, maxLv, lmOnly } = s.pending;
@@ -1439,7 +1688,9 @@ export default {
             <div class="wm-pnm"><b>${esc(ctx.names[i])}${i === ctx.me ? ' (나)' : ''}</b><small>${ch ? `${ch.name} · ${ch.badge}` : '선택 중…'}</small></div>
             <div class="wm-tags">
               ${u.loanUsed ? '<span class="wm-tag loan"><img class="wm-hic" src="./assets/extra/icon_loan.png" alt="">대출</span>' : ''}
-              ${u.angel ? '<span class="wm-tag angel"><img class="wm-hic" src="./assets/extra/icon_angel_shield.png" alt="천사"></span>' : ''}
+              ${u.angel ? '<span class="wm-tag angel" title="천사 카드"><img class="wm-hic" src="./assets/extra/icon_angel_shield.png" alt="천사"></span>' : ''}
+              ${u.discount ? '<span class="wm-tag" title="50% 할인권">🎟️</span>' : ''}
+              ${u.escape ? '<span class="wm-tag" title="무인도 탈출권">🔑</span>' : ''}
               ${u.jail > 0 ? `<span class="wm-tag jail">🌴${u.jail}</span>` : ''}
             </div>
           </div>
@@ -1562,9 +1813,14 @@ const CSS = `
 .wm-tbtn{padding:4px 9px;border-radius:8px;background:rgba(15,23,42,.82);border:1.5px solid #94a3b8;color:#f8fafc;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}
 .wm-tbtn.on{background:#f97316;border-color:#fde047;color:#fff}
 
-.wm-stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0 0 112px}
-.wm-iso-wrap{width:min(64vh,610px);aspect-ratio:1;transition:transform .45s cubic-bezier(.2,.8,.2,1);transform-style:preserve-3d}
-.wm-iso-wrap.iso{transform:perspective(1200px) translateY(-14px) rotateX(42deg) rotateZ(-45deg) scale(0.89)}
+.wm-stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0 0 92px;touch-action:none;cursor:grab}
+.wm-stage:active{cursor:grabbing}
+.wm-cam{display:flex;align-items:center;justify-content:center;transition:transform .12s ease-out;transform-origin:center center;will-change:transform}
+.wm-iso-wrap{width:min(80vh,800px);aspect-ratio:1;transition:transform .45s cubic-bezier(.2,.8,.2,1);transform-style:preserve-3d}
+.wm-iso-wrap.iso{transform:perspective(1350px) translateY(-10px) rotateX(34deg) rotateZ(-45deg) scale(0.94)}
+.wm-warnbar{padding:4px 12px;border-radius:99px;background:linear-gradient(90deg,#dc2626,#ea580c);color:#fef08a;font-size:11.5px;font-weight:900;
+  border:1.5px solid #fde047;box-shadow:0 0 14px rgba(239,68,68,.75);white-space:nowrap;animation:wmWarnPulse .85s infinite alternate}
+@keyframes wmWarnPulse{from{transform:scale(1)}to{transform:scale(1.05)}}
 
 .wm-board{position:relative;width:100%;height:100%;display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);gap:3px;
   padding:8px;border-radius:16px;background:linear-gradient(145deg,#d6cfc2,#a89f8d);
@@ -1576,11 +1832,12 @@ const CSS = `
 .wm-tile.owned{border:3.5px solid var(--own);box-shadow:inset 0 0 0 1.5px var(--own),inset 0 0 14px color-mix(in srgb,var(--own) 22%,transparent),0 4px 0 #334155;
   background:linear-gradient(180deg,#ffffff,color-mix(in srgb,var(--own) 18%,#f8fafc))}
 .wm-tile.dest-mark{border:3.5px solid #fde047!important;box-shadow:0 0 0 3px #f97316,0 0 24px 6px #fde047!important;z-index:8;animation:wmDestPulse .55s infinite alternate}
+.wm-tile.gauge-pred{border:3px solid #38bdf8!important;box-shadow:0 0 0 2px #fde047,0 0 18px 4px rgba(56,189,248,.9)!important;z-index:7}
 @keyframes wmDestPulse{from{transform:translateZ(4px) scale(1.03)}to{transform:translateZ(14px) scale(1.1)}}
 .wm-dest-tag{position:absolute;top:-28px;left:50%;transform:translateX(-50%) translateZ(26px);z-index:22;white-space:nowrap;pointer-events:none;
   padding:3px 9px;border-radius:99px;background:linear-gradient(180deg,#fde047,#f59e0b);color:#0f172a;font-size:11px;font-weight:900;
   border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.6)}
-.wm-iso-wrap.iso .wm-dest-tag{transform:translateX(-50%) translateZ(30px) rotateZ(45deg) rotateX(-42deg)}
+.wm-iso-wrap.iso .wm-dest-tag{transform:translateX(-50%) translateZ(30px) rotateZ(45deg) rotateX(-34deg)}
 .wm-tile.mono-glow{border:3px solid var(--own);animation:wmMonoPulse 1.15s infinite alternate;z-index:3}
 .wm-tile.mono-flash{animation:wmMonoFlash .85s ease-out!important;z-index:6}
 @keyframes wmMonoPulse{from{box-shadow:0 0 0 2px var(--own),0 0 12px 2px var(--own),inset 0 0 14px color-mix(in srgb,var(--own) 40%,transparent)}
@@ -1617,17 +1874,22 @@ const CSS = `
 @keyframes wmTilePop{0%{transform:scale(1)}45%{transform:scale(1.16) translateY(-8px)}100%{transform:scale(1)}}
 
 .wm-bar{position:absolute;top:0;left:0;right:0;height:8px;border-radius:6px 6px 0 0}
-.wm-tname{margin-top:6px;display:flex;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:900;color:#0f172a;line-height:1.1;max-width:100%;text-shadow:0 1px 0 rgba(255,255,255,.95)}
-.wm-tname b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.3px}
+.wm-tlabel{position:relative;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;pointer-events:none;transform-style:preserve-3d}
+.wm-iso-wrap.iso .wm-tlabel{transform:rotateZ(45deg) rotateX(-34deg) translateZ(10px)}
+.wm-tname{display:inline-flex;align-items:center;justify-content:center;gap:2px;padding:1px 4px;border-radius:5px;
+  background:rgba(255,255,255,.92);box-shadow:0 1px 3px rgba(0,0,0,.3);font-size:11px;font-weight:900;color:#0f172a;line-height:1.12;max-width:none}
+.wm-tname.long{font-size:9.8px}
+.wm-tname b{white-space:nowrap;overflow:visible;text-overflow:clip;letter-spacing:-.35px}
 .wm-flag{width:15px;height:11px;object-fit:cover;border-radius:2px;border:1px solid rgba(0,0,0,.3);flex:none}
-.wm-tinfo{font-size:10.5px;font-weight:900;color:#0f172a;background:rgba(255,255,255,.84);padding:1px 5px;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.15);line-height:1.15}
+.wm-tinfo{font-size:10.5px;font-weight:900;color:#fef08a;background:rgba(15,23,42,.88);padding:1px 6px;border-radius:6px;
+  border:1px solid rgba(255,255,255,.35);box-shadow:0 1px 3px rgba(0,0,0,.4);line-height:1.15;white-space:nowrap}
 .wm-spimg{width:34px;height:34px;object-fit:contain;margin-top:2px;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
-.wm-tbldg{position:absolute;top:-54%;left:50%;transform:translate(-50%,-50%) translateZ(20px);pointer-events:none;z-index:10;transform-style:preserve-3d}
+.wm-tbldg{position:absolute;top:-54%;left:50%;transform:translate(-50%,-50%) translateZ(20px);pointer-events:none;z-index:9;transform-style:preserve-3d}
 .wm-tile.side-0 .wm-tbldg{left:-56%;top:50%}
 .wm-tile.side-1 .wm-tbldg{top:-62%;left:50%}
 .wm-tile.side-2 .wm-tbldg{left:156%;top:50%}
 .wm-tile.side-3 .wm-tbldg{top:158%;left:50%}
-.wm-iso-wrap.iso .wm-tbldg{transform:translate(-50%,-50%) translateZ(24px) rotateZ(45deg) rotateX(-42deg)}
+.wm-iso-wrap.iso .wm-tbldg{transform:translate(-50%,-50%) translateZ(24px) rotateZ(45deg) rotateX(-34deg)}
 .wm-bimg{width:44px;height:44px;object-fit:contain;display:block;filter:drop-shadow(0 5px 4px rgba(0,0,0,.65))}
 .wm-b3d.lm .wm-bimg{width:58px;height:58px;filter:drop-shadow(0 0 10px #fde047) drop-shadow(0 6px 5px #000)}
 .wm-fimg{width:34px;height:34px;object-fit:contain;display:block;filter:drop-shadow(0 4px 4px rgba(0,0,0,.65))}
@@ -1676,7 +1938,7 @@ const CSS = `
 /* 말 2배 확대 + 발광 원형 받침대 + 포물선 퐁퐁 점프 + 착지 파동 */
 .wm-tpawns{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:12;transform-style:preserve-3d}
 .wm-fig{width:68px;height:78px;margin:-34px -18px 0;position:relative;transform-origin:50% 88%;transition:transform .2s}
-.wm-iso-wrap.iso .wm-fig{transform:rotateZ(45deg) rotateX(-44deg) translateY(-18px)}
+.wm-iso-wrap.iso .wm-fig{transform:rotateZ(45deg) rotateX(-34deg) translateY(-18px)}
 .wm-fig img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 7px 5px rgba(0,0,0,.7))}
 .wm-fig::before{content:"";position:absolute;left:50%;bottom:0;width:38px;height:14px;transform:translateX(-50%);border-radius:50%;
   background:rgba(0,0,0,.45);filter:blur(2px);z-index:-2;transition:transform .16s}
@@ -1702,16 +1964,26 @@ const CSS = `
 .wm-pcard.bump{animation:wmBump .36s cubic-bezier(.2,1.5,.4,1)}
 @keyframes wmBump{0%{transform:scale(1)}45%{transform:scale(1.1)}100%{transform:scale(1)}}
 .wm-tag.loan{background:#f59e0b;color:#1E293B;font-size:9px;padding:1px 5px;white-space:nowrap}
-.wm-pick-box.loan-box{width:min(460px,96%)}
-.wm-sell-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;max-height:175px;overflow-y:auto;margin:10px 0 6px;padding:2px}
+.wm-pick-box.loan-box{width:min(520px,96%)}
+.wm-debt-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 10px;padding:8px;border-radius:10px;background:#0f172a;border:1.5px solid #334155}
+.wm-debt-stats div{display:flex;flex-direction:column;gap:2px}
+.wm-debt-stats small{font-size:10px;color:#94a3b8}
+.wm-debt-stats b{font-size:13px;color:#fff}
+.wm-debt-stats b.red{color:#f87171}
+.wm-debt-stats b.grn{color:#4ade80}
+.wm-sell-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;max-height:190px;overflow-y:auto;margin:6px 0;padding:2px}
 .wm-sell-btn{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:9px;
-  background:#1e293b;border:1.5px solid #fde047;color:#fff;font-size:12px;cursor:pointer;transition:transform .12s,background .12s}
-.wm-sell-btn:hover{background:#334155;transform:translateY(-2px)}
+  background:#1e293b;border:1.5px solid #475569;color:#fff;font-size:12px;cursor:pointer;transition:transform .12s,background .12s,border-color .12s}
+.wm-sell-btn.on{border-color:#fde047;background:#1e3a8a;box-shadow:0 0 10px rgba(253,224,71,.35)}
+.wm-sell-btn.card-item{border-color:#38bdf8}
+.wm-sell-btn:hover{background:#334155;transform:translateY(-1px)}
 .wm-sell-btn span{display:flex;align-items:center;gap:4px;min-width:0}
 .wm-sell-btn b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wm-sell-btn small{color:#94a3b8;font-size:10px}
 .wm-sell-btn em{font-style:normal;color:#4ade80;font-weight:900;white-space:nowrap}
-.wm-loan-sm{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;padding:7px 10px;font-size:12px;background:#fef08a;color:#0f172a}
+.wm-loantog{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.wm-loantog.on{background:linear-gradient(180deg,#fde047,#f59e0b);color:#0f172a;border-color:#fff}
+.wm-btn:disabled{opacity:.42;cursor:not-allowed}
 .wm-lnote{display:block;font-size:11.5px;color:#fde68a;margin-top:6px}
 @keyframes wmCashPop{0%{opacity:0;transform:translateY(6px) scale(.8)}18%{opacity:1;transform:translateY(-4px) scale(1.15)}100%{opacity:0;transform:translateY(-36px) scale(.95)}}
 
