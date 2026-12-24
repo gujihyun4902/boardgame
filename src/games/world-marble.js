@@ -5,6 +5,9 @@
 const START_CASH = 250;
 const SALARY = 30;
 const PCOLORS = ['#EF4444', '#3B82F6', '#10B981', '#8B5CF6'];
+const FOLLOW_ZOOM = 1.65;
+const OVERVIEW_ZOOM = 1.0;
+const ISO_PITCH = 28;
 
 // 3D 캐릭터 4명 & 고유 능력 (색상·말·건물 p1~p4 1:1 통일)
 const CHARS = [
@@ -886,8 +889,8 @@ export default {
           <div class="wm-tbtns">
             <button type="button" class="wm-tbtn" data-zin title="확대">+</button>
             <button type="button" class="wm-tbtn" data-zout title="축소">-</button>
-            <button type="button" class="wm-tbtn" data-zrst title="화면 초기화">초기화</button>
-            <button type="button" class="wm-tbtn on" data-follow title="말 이동 자동 따라가기">🎯 따라가기</button>
+            <button type="button" class="wm-tbtn" data-zrst title="전체 보기">전체 보기</button>
+            <button type="button" class="wm-tbtn on" data-follow title="말 이동 자동 확대 추적">🎯 자동 확대 추적</button>
             <button type="button" class="wm-tbtn on" data-iso>📐 3D 입체</button>
             <button type="button" class="wm-tbtn on" data-snd>🔊 음성 ON</button>
           </div>
@@ -904,12 +907,11 @@ export default {
                   const longCls = t.name.length >= 4 ? ' long' : '';
                   return `<button type="button" class="wm-tile ${t.type}${sd >= 0 ? ` side-${sd}` : ''}" style="grid-row:${r};grid-column:${c}" data-tid="${t.id}">
                     ${t.color ? `<div class="wm-bar" style="background:${t.color}"></div>` : ''}
-                    ${spImg ? `<img class="wm-spimg" src="${spImg}" alt="${t.name}">` : ''}
+                    <div class="wm-tbldg" data-tb="${t.id}">${spImg ? `<img class="wm-spimg" src="${spImg}" alt="${t.name}">` : ''}</div>
                     <div class="wm-tlabel">
                       <div class="wm-tname${longCls}">${spImg ? '' : flagHtml(t)}<b>${t.name}</b></div>
                       <div class="wm-tinfo" data-ti="${t.id}">${t.price ? t.price + '만' : t.sub || ''}</div>
                     </div>
-                    <div class="wm-tbldg" data-tb="${t.id}"></div>
                     <div class="wm-tpawns" data-tp="${t.id}"></div>
                   </button>`;
                 }).join('')}
@@ -950,13 +952,13 @@ export default {
     const btnSnd = ctx.board.querySelector('[data-snd]');
     const btnFollow = ctx.board.querySelector('[data-follow]');
 
-    // 카메라 줌(0.8x~2.5x) · 드래그/핀치 팬 · rAF 부드러운 자동 추적(기본 ON) + 경계 클램핑
-    let zoom = 1, targetZoom = 1, panX = 0, panY = 0, targetPanX = 0, targetPanY = 0;
-    let autoFollow = true, followPaused = false, wasDragged = false, camRaf = 0;
+    // 카메라 상태 분리: OVERVIEW(1.0x) ↔ FOLLOW_ZOOM(1.65x) · rAF 보간 추적 + 유연한 모서리 경계 클램핑
+    let zoom = OVERVIEW_ZOOM, targetZoom = OVERVIEW_ZOOM, panX = 0, panY = 0, targetPanX = 0, targetPanY = 0;
+    let camMode = 'OVERVIEW', autoFollow = true, followPaused = false, wasDragged = false, camRaf = 0;
     const clampPan = (x, y, z) => {
       const sb = elStage.getBoundingClientRect();
-      const limX = z <= 1.02 ? 40 : Math.min(sb.width * 0.48, (z - 0.88) * sb.width * 0.44);
-      const limY = z <= 1.02 ? 40 : Math.min(sb.height * 0.48, (z - 0.88) * sb.height * 0.44);
+      const limX = z <= 1.02 ? 40 : sb.width * 0.56 * Math.max(0.25, z - 0.65);
+      const limY = z <= 1.02 ? 40 : sb.height * 0.56 * Math.max(0.25, z - 0.65);
       return [Math.max(-limX, Math.min(limX, x)), Math.max(-limY, Math.min(limY, y))];
     };
     const renderCam = () => {
@@ -973,7 +975,7 @@ export default {
           camRaf = 0;
           return;
         }
-        zoom += dz * 0.16; panX += dx * 0.16; panY += dy * 0.16;
+        zoom += dz * 0.14; panX += dx * 0.15; panY += dy * 0.15;
         renderCam();
         camRaf = requestAnimationFrame(tick);
       };
@@ -985,31 +987,41 @@ export default {
       targetPanX = panX; targetPanY = panY;
       renderCam();
     };
-    const resetCam = () => { targetZoom = 1; targetPanX = 0; targetPanY = 0; startCamLoop(); };
-    const focusTile = (tid) => {
+    const resetCam = () => {
+      camMode = 'OVERVIEW';
+      targetZoom = OVERVIEW_ZOOM; targetPanX = 0; targetPanY = 0;
+      startCamLoop();
+    };
+    const focusTile = (tid, zoomIn = false) => {
       if (!autoFollow || followPaused) return;
-      if (zoom <= 1.04 && targetZoom <= 1.04) return;
       const tile = elBoard.querySelector(`[data-tid="${tid}"]`);
       if (!tile) return;
+      if (zoomIn) {
+        camMode = 'FOLLOW_ZOOM';
+        targetZoom = Math.max(targetZoom, FOLLOW_ZOOM);
+      }
+      if (camMode !== 'FOLLOW_ZOOM' && targetZoom <= 1.04) return;
       const sb = elStage.getBoundingClientRect();
       const tb = tile.getBoundingClientRect();
-      // 하단 주사위 UI·팝업을 피한 상단 안전 영역(42% 높이)으로 부드럽게 추적
-      const dx = (sb.left + sb.width / 2) - (tb.left + tb.width / 2);
-      const dy = (sb.top + sb.height * 0.42) - (tb.top + tb.height / 2);
-      [targetPanX, targetPanY] = clampPan(panX + dx, panY + dy, targetZoom);
+      // 현재 줌 기준 타일의 보드 중심 상대 좌표를 역산해 목표 줌(FOLLOW_ZOOM)에서도 3D/2D 오차 없이 상단 안전 영역(40% 높이)에 정확히 정렬
+      const cx = sb.left + sb.width / 2, cy = sb.top + sb.height / 2;
+      const relX = (tb.left + tb.width / 2 - (cx + panX)) / zoom;
+      const relY = (tb.top + tb.height / 2 - (cy + panY)) / zoom;
+      const safeOffsetY = sb.top + sb.height * 0.40 - cy;
+      [targetPanX, targetPanY] = clampPan(-relX * targetZoom, safeOffsetY - relY * targetZoom, targetZoom);
       startCamLoop();
     };
     ctx.board.querySelector('[data-zin]').onclick = () => { followPaused = true; targetZoom = Math.min(2.5, +(targetZoom + 0.25).toFixed(2)); startCamLoop(); };
     ctx.board.querySelector('[data-zout]').onclick = () => { followPaused = true; targetZoom = Math.max(0.8, +(targetZoom - 0.25).toFixed(2)); startCamLoop(); };
-    ctx.board.querySelector('[data-zrst]').onclick = () => { resetCam(); };
+    ctx.board.querySelector('[data-zrst]').onclick = () => { followPaused = true; resetCam(); };
     btnFollow.onclick = () => {
       autoFollow = !autoFollow;
       followPaused = false;
       btnFollow.classList.toggle('on', autoFollow);
       if (autoFollow && S) {
-        if (targetZoom < 1.35) targetZoom = 1.35;
-        startCamLoop();
-        ctx.later(60, () => focusTile(visPos ? visPos[S.turn] : S.players[S.turn]?.pos || 0));
+        focusTile(visPos ? visPos[S.turn] : S.players[S.turn]?.pos || 0, true);
+      } else {
+        resetCam();
       }
     };
 
@@ -1112,6 +1124,7 @@ export default {
       if (steps === 0) return;
       hopping.add(i);
       if (isFly) flying.add(i);
+      focusTile(visPos[i], true);
       let paidSalary = false;
       for (let k = 0; k < steps; k++) {
         await wait(stepMs);
@@ -1120,12 +1133,12 @@ export default {
         ctx.sound('step');
         drawPawns(S);
         spawnRipple(visPos[i], playerColor(S, i));
-        focusTile(visPos[i]);
+        focusTile(visPos[i], true);
         if (visPos[i] === 0 && !paidSalary) { paidSalary = true; spawnTileFloat(0, `+${salary}만`); }
       }
       hopping.delete(i);
       flying.delete(i);
-      if (S) { drawPawns(S); focusTile(visPos[i]); }
+      if (S) { drawPawns(S); focusTile(visPos[i], true); }
     }
 
     btnIso.onclick = () => {
@@ -1339,19 +1352,21 @@ export default {
             ? `${calcToll(s, t.id)}만${mBdg}${isFest ? `<span class="wm-ox"><img class="wm-oic" src="./assets/extra/icon_olympic_torch.png" alt="">×${mult}</span>` : ''}`
             : `${t.price}만`;
         }
-        const tb = el.querySelector(`[data-tb="${t.id}"]`);
-        const tSpot = TOURIST_PNG[t.id] || '';
-        const bKey = `${own}:${lv}:${own >= 0 ? playerSlot(s, own) : -1}:${tSpot}`;
-        if (tb.dataset.bkey !== bKey || justBuilt) {
-          tb.dataset.bkey = bKey;
-          if (lv > 0) {
-            tb.innerHTML = `<div class="wm-b3d ${lv === 4 ? 'lm' : ''} ${justBuilt ? (lv === 4 ? 'drop' : 'drop-b') : ''}"><img class="wm-bimg" src="${bldgPng(lv, s, own)}" alt=""></div>`;
-          } else if (tSpot) {
-            tb.innerHTML = `<div class="wm-b3d wm-tpair ${justBuilt ? 'drop-b' : ''}"><img class="wm-tspot" src="${tSpot}" alt="">${own >= 0 ? `<img class="wm-fimg mini" src="${flagPng(s, own)}" alt="">` : ''}</div>`;
-          } else if (own >= 0) {
-            tb.innerHTML = `<div class="wm-b3d ${justBuilt ? 'drop-b' : ''}"><img class="wm-fimg" src="${flagPng(s, own)}" alt=""></div>`;
-          } else {
-            tb.innerHTML = '';
+        if (t.type === 'city' || t.type === 'resort') {
+          const tb = el.querySelector(`[data-tb="${t.id}"]`);
+          const tSpot = TOURIST_PNG[t.id] || '';
+          const bKey = `${own}:${lv}:${own >= 0 ? playerSlot(s, own) : -1}:${tSpot}`;
+          if (tb.dataset.bkey !== bKey || justBuilt) {
+            tb.dataset.bkey = bKey;
+            if (lv > 0) {
+              tb.innerHTML = `<div class="wm-b3d ${lv === 4 ? 'lm' : ''} ${justBuilt ? (lv === 4 ? 'drop' : 'drop-b') : ''}"><img class="wm-bimg" src="${bldgPng(lv, s, own)}" alt=""></div>`;
+            } else if (tSpot) {
+              tb.innerHTML = `<div class="wm-b3d wm-tpair ${justBuilt ? 'drop-b' : ''}"><img class="wm-tspot" src="${tSpot}" alt="">${own >= 0 ? `<img class="wm-fimg mini" src="${flagPng(s, own)}" alt="">` : ''}</div>`;
+            } else if (own >= 0) {
+              tb.innerHTML = `<div class="wm-b3d ${justBuilt ? 'drop-b' : ''}"><img class="wm-fimg" src="${flagPng(s, own)}" alt=""></div>`;
+            } else {
+              tb.innerHTML = '';
+            }
           }
         }
       }
@@ -1471,7 +1486,8 @@ export default {
       elTurnBan.textContent = s.over ? `🏆 ${ctx.names[s.winner]} 승리!` : `${ctx.names[s.turn]}의 턴`;
       elLog.innerHTML = logWithFlags(s.log);
 
-      // 지불 부족 수동 매각 진입 시 선택 상태 초기화 + 카메라 자동 추적 일시 정지 & 전체 보기 전환
+      // 보드 전체 선택 단계(매각·세계여행·올림픽·출발지 건설·찬스 대상) 또는 종료 시 전체 보기(OVERVIEW)로 자동 복귀
+      const needOverview = s.over || ['debt', 'travel', 'fest', 'start_build', 'chance_target'].includes(s.phase);
       if (s.phase === 'debt' && myTurn && lastDebtEv !== s.ev) {
         lastDebtEv = s.ev;
         debtSelTids = new Set();
@@ -1480,9 +1496,10 @@ export default {
         debtCardPop = false;
         followPaused = true;
         resetCam();
-      } else if (s.phase !== 'debt') {
-        lastDebtEv = -1;
+      } else if (needOverview && camMode === 'FOLLOW_ZOOM') {
+        resetCam();
       }
+      if (s.phase !== 'debt') lastDebtEv = -1;
 
       // 캐릭터 선택 모달만 오버레이 사용 (매각 모드는 보드 직접 클릭!)
       if (s.phase === 'pick') {
@@ -1879,24 +1896,26 @@ const CSS = `
 .wm-tbtn{padding:4px 9px;border-radius:8px;background:rgba(15,23,42,.82);border:1.5px solid #94a3b8;color:#f8fafc;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}
 .wm-tbtn.on{background:#f97316;border-color:#fde047;color:#fff}
 
-.wm-stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0 0 92px;touch-action:none;cursor:grab}
+.wm-stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0 0 82px;touch-action:none;cursor:grab}
 .wm-stage:active{cursor:grabbing}
 .wm-cam{display:flex;align-items:center;justify-content:center;transform-origin:center center;will-change:transform}
-.wm-iso-wrap{width:min(80vh,800px);aspect-ratio:1;transition:transform .45s cubic-bezier(.2,.8,.2,1);transform-style:preserve-3d}
-.wm-iso-wrap.iso{transform:perspective(1350px) translateY(-10px) rotateX(34deg) rotateZ(-45deg) scale(0.94)}
+.wm-iso-wrap{width:min(88vh,880px);aspect-ratio:1;transition:transform .45s cubic-bezier(.2,.8,.2,1);transform-style:preserve-3d}
+.wm-iso-wrap.iso{transform:perspective(1450px) translateY(-6px) rotateX(28deg) rotateZ(-45deg) scale(0.96)}
 .wm-warnbar{padding:4px 12px;border-radius:99px;background:linear-gradient(90deg,#dc2626,#ea580c);color:#fef08a;font-size:11.5px;font-weight:900;
   border:1.5px solid #fde047;box-shadow:0 0 14px rgba(239,68,68,.75);white-space:nowrap;animation:wmWarnPulse .85s infinite alternate}
 @keyframes wmWarnPulse{from{transform:scale(1)}to{transform:scale(1.05)}}
 
-.wm-board{position:relative;width:100%;height:100%;display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);gap:3px;
-  padding:8px;border-radius:16px;background:linear-gradient(145deg,#d6cfc2,#a89f8d);
+.wm-board{position:relative;width:100%;height:100%;display:grid;
+  grid-template-columns:1.55fr repeat(7,1fr) 1.55fr;grid-template-rows:1.55fr repeat(7,1fr) 1.55fr;gap:5px;
+  padding:10px;border-radius:18px;background:linear-gradient(145deg,#d6cfc2,#a89f8d);
   box-shadow:0 16px 0 #57534e,0 24px 36px rgba(0,0,0,.65);border:3px solid #f5f5f4;transform-style:preserve-3d}
 
 .wm-tile{position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:center;
-  padding:6px 2px 3px;border-radius:8px;background:linear-gradient(180deg,#ffffff,#f1f5f9);color:#0f172a;border:1.5px solid #94a3b8;
+  padding:8px 3px 4px;border-radius:9px;background:linear-gradient(180deg,#fafaf9,#e7e5e4);color:#0f172a;border:1.5px solid #a8a29e;
   box-shadow:inset 0 2px 0 #fff,0 4px 0 #475569;cursor:default;overflow:visible;min-width:0;min-height:0;transform-style:preserve-3d}
-.wm-tile.owned{border:3.5px solid var(--own);box-shadow:inset 0 0 0 1.5px var(--own),inset 0 0 14px color-mix(in srgb,var(--own) 22%,transparent),0 4px 0 #334155;
-  background:linear-gradient(180deg,#ffffff,color-mix(in srgb,var(--own) 18%,#f8fafc))}
+.wm-tile.owned{border:3.5px solid var(--own);
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.55),0 0 12px color-mix(in srgb,var(--own) 65%,transparent),0 4px 0 #1e293b;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--own) 68%,#ffffff),color-mix(in srgb,var(--own) 90%,#0f172a))}
 .wm-tile.dest-mark{border:3.5px solid #fde047!important;box-shadow:0 0 0 3px #f97316,0 0 24px 6px #fde047!important;z-index:8;animation:wmDestPulse .55s infinite alternate}
 .wm-tile.gauge-pred{border:3px solid #38bdf8!important;box-shadow:0 0 0 2px #fde047,0 0 18px 4px rgba(56,189,248,.9)!important;z-index:7}
 .wm-tile.sell-ok{cursor:pointer;border:3.5px solid #4ade80!important;box-shadow:0 0 0 2px #fff,0 0 18px 4px rgba(74,222,128,.85)!important;z-index:7;transition:transform .12s}
@@ -1906,12 +1925,12 @@ const CSS = `
 .wm-sell-tag{position:absolute;bottom:-14px;left:50%;transform:translateX(-50%) translateZ(22px);z-index:20;white-space:nowrap;pointer-events:none;
   padding:2px 6px;border-radius:99px;background:#16a34a;color:#fff;font-size:10px;font-weight:900;border:1.5px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.65)}
 .wm-sell-tag.on{background:linear-gradient(180deg,#f97316,#ea580c);color:#fef08a;border-color:#fde047;font-size:10.5px}
-.wm-iso-wrap.iso .wm-sell-tag{transform:translateX(-50%) translateZ(26px) rotateZ(45deg) rotateX(-34deg)}
+.wm-iso-wrap.iso .wm-sell-tag{transform:translateX(-50%) translateZ(26px) rotateZ(45deg) rotateX(-28deg)}
 @keyframes wmDestPulse{from{transform:translateZ(4px) scale(1.03)}to{transform:translateZ(14px) scale(1.1)}}
 .wm-dest-tag{position:absolute;top:-28px;left:50%;transform:translateX(-50%) translateZ(26px);z-index:22;white-space:nowrap;pointer-events:none;
   padding:3px 9px;border-radius:99px;background:linear-gradient(180deg,#fde047,#f59e0b);color:#0f172a;font-size:11px;font-weight:900;
   border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.6)}
-.wm-iso-wrap.iso .wm-dest-tag{transform:translateX(-50%) translateZ(30px) rotateZ(45deg) rotateX(-34deg)}
+.wm-iso-wrap.iso .wm-dest-tag{transform:translateX(-50%) translateZ(30px) rotateZ(45deg) rotateX(-28deg)}
 .wm-tile.mono-glow{border:3px solid var(--own);animation:wmMonoPulse 1.15s infinite alternate;z-index:3}
 .wm-tile.mono-flash{animation:wmMonoFlash .85s ease-out!important;z-index:6}
 @keyframes wmMonoPulse{from{box-shadow:0 0 0 2px var(--own),0 0 12px 2px var(--own),inset 0 0 14px color-mix(in srgb,var(--own) 40%,transparent)}
@@ -1947,29 +1966,29 @@ const CSS = `
 @keyframes wmPick{from{transform:translateY(0);box-shadow:0 0 0 3px #f97316}to{transform:translateY(-6px);box-shadow:0 0 18px 4px #fde047}}
 @keyframes wmTilePop{0%{transform:scale(1)}45%{transform:scale(1.16) translateY(-8px)}100%{transform:scale(1)}}
 
-.wm-bar{position:absolute;top:0;left:0;right:0;height:8px;border-radius:6px 6px 0 0}
-.wm-tlabel{position:relative;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;pointer-events:none;transform-style:preserve-3d}
-.wm-iso-wrap.iso .wm-tlabel{transform:rotateZ(45deg) rotateX(-34deg) translateZ(10px)}
+.wm-bar{position:absolute;top:0;left:0;right:0;height:6px;border-radius:6px 6px 0 0;border-bottom:1.5px solid rgba(255,255,255,.75);z-index:2}
+.wm-tlabel{position:relative;z-index:10;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;pointer-events:none;transform-style:preserve-3d}
+.wm-iso-wrap.iso .wm-tlabel{transform:rotateZ(45deg) rotateX(-28deg) translateZ(12px)}
 .wm-tname{display:inline-flex;align-items:center;justify-content:center;gap:2px;padding:1px 4px;border-radius:5px;
-  background:rgba(255,255,255,.92);box-shadow:0 1px 3px rgba(0,0,0,.3);font-size:11px;font-weight:900;color:#0f172a;line-height:1.12;max-width:none}
-.wm-tname.long{font-size:9.8px}
+  background:rgba(255,255,255,.95);box-shadow:0 1px 4px rgba(0,0,0,.38);font-size:10.5px;font-weight:900;color:#0f172a;line-height:1.1;max-width:none}
+.wm-tname.long{font-size:9.5px}
 .wm-tname b{white-space:nowrap;overflow:visible;text-overflow:clip;letter-spacing:-.35px}
-.wm-flag{width:15px;height:11px;object-fit:cover;border-radius:2px;border:1px solid rgba(0,0,0,.3);flex:none}
-.wm-tinfo{font-size:10.5px;font-weight:900;color:#fef08a;background:rgba(15,23,42,.88);padding:1px 6px;border-radius:6px;
-  border:1px solid rgba(255,255,255,.35);box-shadow:0 1px 3px rgba(0,0,0,.4);line-height:1.15;white-space:nowrap}
-.wm-spimg{width:34px;height:34px;object-fit:contain;margin-top:2px;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
-.wm-tbldg{position:absolute;top:-54%;left:50%;transform:translate(-50%,-50%) translateZ(20px);pointer-events:none;z-index:9;transform-style:preserve-3d}
-.wm-tile.side-0 .wm-tbldg{left:-56%;top:50%}
-.wm-tile.side-1 .wm-tbldg{top:-62%;left:50%}
-.wm-tile.side-2 .wm-tbldg{left:156%;top:50%}
-.wm-tile.side-3 .wm-tbldg{top:158%;left:50%}
-.wm-iso-wrap.iso .wm-tbldg{transform:translate(-50%,-50%) translateZ(24px) rotateZ(45deg) rotateX(-34deg)}
-.wm-bimg{width:44px;height:44px;object-fit:contain;display:block;filter:drop-shadow(0 5px 4px rgba(0,0,0,.65))}
-.wm-b3d.lm .wm-bimg{width:58px;height:58px;filter:drop-shadow(0 0 10px #fde047) drop-shadow(0 6px 5px #000)}
-.wm-fimg{width:34px;height:34px;object-fit:contain;display:block;filter:drop-shadow(0 4px 4px rgba(0,0,0,.65))}
-.wm-fimg.mini{width:24px;height:24px;position:absolute;right:-8px;top:-6px}
+.wm-flag{width:14px;height:10px;object-fit:cover;border-radius:2px;border:1px solid rgba(0,0,0,.3);flex:none}
+.wm-tinfo{font-size:10px;font-weight:900;color:#fef08a;background:rgba(15,23,42,.9);padding:1px 6px;border-radius:6px;
+  border:1px solid rgba(255,255,255,.4);box-shadow:0 1px 3px rgba(0,0,0,.45);line-height:1.15;white-space:nowrap}
+.wm-spimg{width:70%;height:70%;max-width:44px;max-height:44px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+/* 건물을 각 타일 네모 내부 상단 슬롯에 직접 배치 (외곽 배치 완전 제거) */
+.wm-tbldg{position:relative;flex:1 1 54%;width:100%;min-height:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:4;transform-style:preserve-3d}
+.wm-iso-wrap.iso .wm-tbldg{transform:translateZ(10px) rotateZ(45deg) rotateX(-28deg)}
+.wm-b3d{position:relative;display:inline-flex;align-items:center;justify-content:center;filter:drop-shadow(0 3px 3px rgba(0,0,0,.6));animation:wmPop .35s cubic-bezier(.2,1.6,.4,1)}
+.wm-tile.owned .wm-b3d::after{content:"";position:absolute;left:50%;bottom:-2px;width:30px;height:10px;transform:translateX(-50%);border-radius:50%;
+  background:var(--own);border:1.5px solid #fff;box-shadow:0 0 8px var(--own);z-index:-1}
+.wm-bimg{width:46px;height:46px;max-width:74%;max-height:100%;object-fit:contain;display:block;filter:drop-shadow(0 4px 4px rgba(0,0,0,.6))}
+.wm-b3d.lm .wm-bimg{width:54px;height:54px;max-width:82%;filter:drop-shadow(0 0 10px #fde047) drop-shadow(0 5px 5px #000)}
+.wm-fimg{width:34px;height:34px;object-fit:contain;display:block;filter:drop-shadow(0 3px 4px rgba(0,0,0,.65))}
+.wm-fimg.mini{width:22px;height:22px;position:absolute;right:-6px;top:-4px}
 .wm-tpair{position:relative}
-.wm-tspot{width:46px;height:46px;object-fit:contain;display:block;filter:drop-shadow(0 5px 5px rgba(0,0,0,.65))}
+.wm-tspot{width:46px;height:46px;max-width:74%;object-fit:contain;display:block;filter:drop-shadow(0 4px 5px rgba(0,0,0,.65))}
 .wm-oic{width:12px;height:12px;object-fit:contain;vertical-align:-2px;margin-right:1px}
 .wm-hic{width:14px;height:14px;object-fit:contain;vertical-align:-2px}
 .wm-tag.angel{background:rgba(255,255,255,.16);border:1px solid #fde047;padding:1px 3px}
@@ -2012,7 +2031,7 @@ const CSS = `
 /* 말 2배 확대 + 발광 원형 받침대 + 포물선 퐁퐁 점프 + 착지 파동 */
 .wm-tpawns{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:12;transform-style:preserve-3d}
 .wm-fig{width:68px;height:78px;margin:-34px -18px 0;position:relative;transform-origin:50% 88%;transition:transform .2s}
-.wm-iso-wrap.iso .wm-fig{transform:rotateZ(45deg) rotateX(-34deg) translateY(-18px)}
+.wm-iso-wrap.iso .wm-fig{transform:rotateZ(45deg) rotateX(-28deg) translateY(-16px)}
 .wm-fig img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 7px 5px rgba(0,0,0,.7))}
 .wm-fig::before{content:"";position:absolute;left:50%;bottom:0;width:38px;height:14px;transform:translateX(-50%);border-radius:50%;
   background:rgba(0,0,0,.45);filter:blur(2px);z-index:-2;transition:transform .16s}
