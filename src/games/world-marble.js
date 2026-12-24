@@ -4,17 +4,19 @@
 
 const START_CASH = 250;
 const SALARY = 30;
-const PCOLORS = ['#EF4444', '#3B82F6', '#10B981', '#8B5CF6'];
+// 모두의 마블식 정돈된 팀 팔레트 (채도 균형 · 고시인성)
+const PCOLORS = ['#E05252', '#3B7CE8', '#22A06B', '#845CE6'];
+const PCOLORS_DARK = ['#B53838', '#2458B5', '#157A4F', '#613BC0'];
 const FOLLOW_ZOOM = 1.65;
 const OVERVIEW_ZOOM = 1.0;
 const ISO_PITCH = 28;
 
 // 3D 캐릭터 4명 & 고유 능력 (색상·말·건물 p1~p4 1:1 통일)
 const CHARS = [
-  { id: 'leo',  name: '레오',   title: '건축왕 엔지니어', color: '#EF4444', badge: '건설·구매 20% 할인', desc: '땅 구매와 건물·랜드마크 건설 비용이 20% 저렴해요!' },
-  { id: 'aria', name: '아리아', title: '주사위 마술사',   color: '#3B82F6', badge: '주사위 컨트롤 +30%', desc: '게이지 강도에 맞춰 원하는 주사위 눈이 훨씬 잘 나와요!' },
-  { id: 'kai',  name: '카이',   title: '황금 거상',       color: '#10B981', badge: '시작+50만 · 월급+15만', desc: '시작 자금 +50만원, 출발지 통과 시 월급 +15만원 보너스!' },
-  { id: 'luna', name: '루나',   title: '세계 탐험가',     color: '#8B5CF6', badge: '통행료·인수 20% 할인', desc: '남의 땅 통행료와 인수 비용을 20% 아낄 수 있어요!' },
+  { id: 'leo',  name: '레오',   title: '건축왕 엔지니어', color: '#E05252', badge: '건설·구매 20% 할인', desc: '땅 구매와 건물·랜드마크 건설 비용이 20% 저렴해요!' },
+  { id: 'aria', name: '아리아', title: '주사위 마술사',   color: '#3B7CE8', badge: '주사위 컨트롤 +30%', desc: '게이지 강도에 맞춰 원하는 주사위 눈이 훨씬 잘 나와요!' },
+  { id: 'kai',  name: '카이',   title: '황금 거상',       color: '#22A06B', badge: '시작+50만 · 월급+15만', desc: '시작 자금 +50만원, 출발지 통과 시 월급 +15만원 보너스!' },
+  { id: 'luna', name: '루나',   title: '세계 탐험가',     color: '#845CE6', badge: '통행료·인수 20% 할인', desc: '남의 땅 통행료와 인수 비용을 20% 아낄 수 있어요!' },
 ];
 const charOf = (id) => CHARS.find((c) => c.id === id) || CHARS[0];
 const CHAR_IDX = { leo: 0, aria: 1, kai: 2, luna: 3 };
@@ -23,6 +25,7 @@ const playerSlot = (s, i) => {
   return ch && ch in CHAR_IDX ? CHAR_IDX[ch] : (i % 4);
 };
 const playerColor = (s, i) => PCOLORS[playerSlot(s, i)];
+const playerDark = (s, i) => PCOLORS_DARK[playerSlot(s, i)];
 const playerTok = (s, i) => `./assets/tokens/token_p${playerSlot(s, i) + 1}.png`;
 
 const TILES = [
@@ -67,17 +70,201 @@ const flagHtml = (t) => (t.cc
   : `<span class="wm-fl">${t.flag}</span>`);
 
 const CHAR_TOK = { leo: './assets/tokens/token_p1.png', aria: './assets/tokens/token_p2.png', kai: './assets/tokens/token_p3.png', luna: './assets/tokens/token_p4.png' };
-const BLDG_KEY = ['', 'villa', 'building', 'hotel', 'landmark'];
-const bldgPng = (lv, s, own) => `./assets/buildings/${BLDG_KEY[lv]}_p${playerSlot(s, own) + 1}.png`;
 const flagPng = (s, own) => `./assets/extra/flag_p${playerSlot(s, own) + 1}.png`;
 const TOURIST_PNG = {
   5: './assets/tourists/tourist_bali.png',
   14: './assets/tourists/tourist_tahiti.png',
   21: './assets/tourists/tourist_hawaii.png',
   28: './assets/tourists/tourist_dokdo.png',
-  29: './assets/tourists/tourist_jeju.png',
 };
 const TILE_PNG = { start: './assets/tiles/tile_start.png', island: './assets/tiles/tile_island.png', fest: './assets/tiles/tile_olympic.png', travel: './assets/tiles/tile_travel.png', tax: './assets/tiles/tile_tax.png' };
+
+// 전체 일반 도시(19곳) 대표 랜드마크 1:1 매핑 (./assets/landmarks/{key}.png 우선 로드 + 동일 화풍 2.5D 벡터 폴백)
+const LANDMARK_META = {
+  1:  { key: 'taipei',    label: '타이베이 101' },
+  2:  { key: 'bangkok',   label: '왓 아룬' },
+  4:  { key: 'singapore', label: '마리나 베이 샌즈' },
+  6:  { key: 'osaka',     label: '오사카성' },
+  7:  { key: 'kyoto',     label: '금각사' },
+  9:  { key: 'tokyo',     label: '도쿄타워' },
+  10: { key: 'sydney',    label: '오페라하우스' },
+  12: { key: 'venice',    label: '산마르코 종탑' },
+  13: { key: 'rome',      label: '콜로세움' },
+  15: { key: 'madrid',    label: '사그라다 파밀리아' },
+  17: { key: 'berlin',    label: '브란덴부르크 문' },
+  18: { key: 'paris',     label: '에펠탑' },
+  20: { key: 'london',    label: '빅벤' },
+  22: { key: 'toronto',   label: 'CN타워' },
+  23: { key: 'la',        label: '그리피스 천문대' },
+  25: { key: 'newyork',   label: '자유의 여신상' },
+  27: { key: 'busan',     label: '광안대교' },
+  29: { key: 'jeju',      label: '한라산 돌하르방' },
+  31: { key: 'seoul',     label: 'N서울타워' },
+};
+
+// 동일 화풍 2.5D 미니멀 주택 SVG (1=소형 단층, 2=중형 1.5~2층, 3=대형 2~3층)
+function houseSvg(tier, roof, roofDark) {
+  const s = '#1E293B';
+  if (tier === 1) {
+    return `<svg class="wm-hsvg h1" viewBox="0 0 36 38" aria-hidden="true">
+      <ellipse cx="18" cy="34" rx="13" ry="3.2" fill="rgba(15,23,42,.24)"/>
+      <polygon points="7,20 18,25 18,34 7,29" fill="#F8F5EE" stroke="${s}" stroke-width="1.6" stroke-linejoin="round"/>
+      <polygon points="29,20 18,25 18,34 29,29" fill="#E3DDD1" stroke="${s}" stroke-width="1.6" stroke-linejoin="round"/>
+      <polygon points="5,20 18,11 31,20 18,26" fill="${roof}" stroke="${s}" stroke-width="1.6" stroke-linejoin="round"/>
+      <polygon points="18,11 31,20 18,26" fill="${roofDark}" opacity=".42"/>
+      <rect x="10.5" y="24" width="4" height="4.5" rx=".8" fill="#BAE6FD" stroke="${s}" stroke-width="1"/>
+      <rect x="21.5" y="25" width="4" height="6" rx=".8" fill="#94A3B8" stroke="${s}" stroke-width="1"/>
+    </svg>`;
+  }
+  if (tier === 2) {
+    return `<svg class="wm-hsvg h2" viewBox="0 0 40 46" aria-hidden="true">
+      <ellipse cx="20" cy="42" rx="15" ry="3.5" fill="rgba(15,23,42,.26)"/>
+      <polygon points="6,19 20,25 20,42 6,36" fill="#FAF7F0" stroke="${s}" stroke-width="1.6" stroke-linejoin="round"/>
+      <polygon points="34,19 20,25 20,42 34,36" fill="#E2DCD0" stroke="${s}" stroke-width="1.6" stroke-linejoin="round"/>
+      <rect x="25" y="9" width="4" height="7" fill="#CBD5E1" stroke="${s}" stroke-width="1.3"/>
+      <polygon points="4,19 20,8 36,19 20,26" fill="${roof}" stroke="${s}" stroke-width="1.6" stroke-linejoin="round"/>
+      <polygon points="20,8 36,19 20,26" fill="${roofDark}" opacity=".42"/>
+      <rect x="9.5" y="24" width="4" height="4" rx=".8" fill="#BAE6FD" stroke="${s}" stroke-width="1"/>
+      <rect x="9.5" y="31" width="4" height="4" rx=".8" fill="#BAE6FD" stroke="${s}" stroke-width="1"/>
+      <rect x="24" y="24" width="4" height="4" rx=".8" fill="#BAE6FD" stroke="${s}" stroke-width="1"/>
+      <rect x="24" y="32" width="5" height="7" rx=".8" fill="#94A3B8" stroke="${s}" stroke-width="1"/>
+    </svg>`;
+  }
+  return `<svg class="wm-hsvg h3" viewBox="0 0 44 54" aria-hidden="true">
+    <ellipse cx="22" cy="50" rx="17" ry="3.8" fill="rgba(15,23,42,.28)"/>
+    <polygon points="6,18 22,25 22,50 6,43" fill="#FFFFFF" stroke="${s}" stroke-width="1.6" stroke-linejoin="round"/>
+    <polygon points="38,18 22,25 22,50 38,43" fill="#E2DCD0" stroke="${s}" stroke-width="1.6" stroke-linejoin="round"/>
+    <polygon points="4,18 22,6 40,18 22,26" fill="${roof}" stroke="${s}" stroke-width="1.6" stroke-linejoin="round"/>
+    <polygon points="22,6 40,18 22,26" fill="${roofDark}" opacity=".44"/>
+    <rect x="9.5" y="23" width="4" height="4" rx=".8" fill="#BAE6FD" stroke="${s}" stroke-width="1"/>
+    <rect x="9.5" y="30" width="4" height="4" rx=".8" fill="#BAE6FD" stroke="${s}" stroke-width="1"/>
+    <rect x="9.5" y="37" width="4" height="4" rx=".8" fill="#BAE6FD" stroke="${s}" stroke-width="1"/>
+    <rect x="26" y="23" width="4.5" height="4" rx=".8" fill="#BAE6FD" stroke="${s}" stroke-width="1"/>
+    <rect x="26" y="30" width="4.5" height="4" rx=".8" fill="#BAE6FD" stroke="${s}" stroke-width="1"/>
+    <rect x="26" y="39" width="6" height="8" rx="1" fill="${roof}" stroke="${s}" stroke-width="1.1"/>
+  </svg>`;
+}
+
+// 일반 도시 3슬롯 고정 배치 (왼쪽 소 / 가운데 중 / 오른쪽 대)
+function houses3SlotHtml(lv, roof, roofDark, justBuilt = false) {
+  return `<div class="wm-hrow ${justBuilt ? 'drop-b' : ''}">
+    <div class="wm-hslot s1">${lv >= 1 ? houseSvg(1, roof, roofDark) : ''}</div>
+    <div class="wm-hslot s2">${lv >= 2 ? houseSvg(2, roof, roofDark) : ''}</div>
+    <div class="wm-hslot s3">${lv >= 3 ? houseSvg(3, roof, roofDark) : ''}</div>
+  </div>`;
+}
+
+// 19개 도시 대표 랜드마크 (주택과 동일한 2.5D 미니멀 벡터 화풍 + 소유자 베이스 링)
+function landmarkSvg(key, col, dark) {
+  const s = '#1E293B', w = '#FAF7F0', wd = '#E2DCD0', g = '#FBBF24';
+  const shapes = {
+    seoul: `<polygon points="28,54 36,54 34,26 30,26" fill="${w}" stroke="${s}" stroke-width="1.6"/>
+      <polygon points="23,26 41,26 39,18 25,18" fill="${col}" stroke="${s}" stroke-width="1.6"/>
+      <rect x="25" y="20.5" width="14" height="3" fill="#BAE6FD" stroke="${s}" stroke-width="1"/>
+      <line x1="32" y1="18" x2="32" y2="5" stroke="${s}" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="32" cy="5" r="2.2" fill="${g}" stroke="${s}" stroke-width="1.2"/>`,
+    busan: `<path d="M8,46 Q20,24 32,46 Q44,24 56,46" fill="none" stroke="${col}" stroke-width="2.6"/>
+      <rect x="17" y="18" width="4" height="34" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <rect x="43" y="18" width="4" height="34" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <rect x="8" y="42" width="48" height="4.5" rx="1.5" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <line x1="17" y1="24" x2="47" y2="24" stroke="${col}" stroke-width="2"/>`,
+    taipei: `<rect x="24" y="44" width="16" height="10" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <polygon points="21,44 43,44 40,36 24,36" fill="${col}" stroke="${s}" stroke-width="1.5"/>
+      <polygon points="22,36 42,36 39,28 25,28" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <polygon points="23,28 41,28 38,20 26,20" fill="${col}" stroke="${s}" stroke-width="1.5"/>
+      <polygon points="25,20 39,20 36,13 28,13" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <line x1="32" y1="13" x2="32" y2="4" stroke="${s}" stroke-width="2"/>`,
+    bangkok: `<polygon points="18,54 46,54 41,42 23,42" fill="${wd}" stroke="${s}" stroke-width="1.5"/>
+      <polygon points="22,42 42,42 38,30 26,30" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <polygon points="25,30 39,30 35,16 29,16" fill="${col}" stroke="${s}" stroke-width="1.5"/>
+      <polygon points="29,16 35,16 32,5" fill="${g}" stroke="${s}" stroke-width="1.5"/>`,
+    singapore: `<rect x="14" y="24" width="7" height="30" rx="1.5" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <rect x="28.5" y="24" width="7" height="30" rx="1.5" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <rect x="43" y="24" width="7" height="30" rx="1.5" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <path d="M8,22 Q32,14 56,22 L53,27 Q32,21 11,27 Z" fill="${col}" stroke="${s}" stroke-width="1.6"/>`,
+    osaka: `<rect x="16" y="42" width="32" height="12" fill="${wd}" stroke="${s}" stroke-width="1.5"/>
+      <polygon points="12,42 52,42 46,35 18,35" fill="${col}" stroke="${s}" stroke-width="1.5"/>
+      <rect x="20" y="26" width="24" height="9" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <polygon points="16,26 48,26 42,19 22,19" fill="${col}" stroke="${s}" stroke-width="1.5"/>
+      <rect x="25" y="13" width="14" height="6" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <polygon points="21,13 43,13 32,6" fill="${g}" stroke="${s}" stroke-width="1.5"/>`,
+    kyoto: `<rect x="14" y="42" width="36" height="12" fill="#FEF3C7" stroke="${s}" stroke-width="1.5"/>
+      <polygon points="10,42 54,42 47,34 17,34" fill="${col}" stroke="${s}" stroke-width="1.5"/>
+      <rect x="19" y="24" width="26" height="10" fill="${g}" stroke="${s}" stroke-width="1.5"/>
+      <polygon points="14,24 50,24 32,10" fill="${col}" stroke="${s}" stroke-width="1.6"/>
+      <circle cx="32" cy="8" r="2.5" fill="${g}" stroke="${s}" stroke-width="1.2"/>`,
+    tokyo: `<polygon points="18,54 27,20 37,20 46,54 39,54 34,36 30,36 25,54" fill="${col}" stroke="${s}" stroke-width="1.6" stroke-linejoin="round"/>
+      <rect x="23" y="34" width="18" height="4.5" fill="${w}" stroke="${s}" stroke-width="1.4"/>
+      <rect x="26" y="22" width="12" height="4" fill="${w}" stroke="${s}" stroke-width="1.4"/>
+      <line x1="32" y1="20" x2="32" y2="5" stroke="${s}" stroke-width="2"/>`,
+    sydney: `<rect x="10" y="46" width="44" height="8" rx="2" fill="${wd}" stroke="${s}" stroke-width="1.5"/>
+      <path d="M12,46 Q18,16 32,46 Z" fill="${w}" stroke="${s}" stroke-width="1.6"/>
+      <path d="M24,46 Q34,12 46,46 Z" fill="${w}" stroke="${s}" stroke-width="1.6"/>
+      <path d="M38,46 Q46,24 54,46 Z" fill="${col}" stroke="${s}" stroke-width="1.6"/>`,
+    venice: `<rect x="24" y="20" width="16" height="34" fill="${col}" stroke="${s}" stroke-width="1.6"/>
+      <rect x="25" y="13" width="14" height="7" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <polygon points="23,13 41,13 32,4" fill="${g}" stroke="${s}" stroke-width="1.5"/>
+      <path d="M10,50 Q32,57 54,50 L50,54 Q32,59 14,54 Z" fill="#1E293B"/>`,
+    rome: `<path d="M12,52 L12,26 Q32,18 52,26 L52,52 Z" fill="${w}" stroke="${s}" stroke-width="1.6"/>
+      <path d="M12,35 Q32,29 52,35" fill="none" stroke="${col}" stroke-width="2.5"/>
+      <rect x="17" y="38" width="5" height="9" rx="2.5" fill="${dark}" stroke="${s}" stroke-width="1"/>
+      <rect x="29.5" y="37" width="5" height="10" rx="2.5" fill="${dark}" stroke="${s}" stroke-width="1"/>
+      <rect x="42" y="38" width="5" height="9" rx="2.5" fill="${dark}" stroke="${s}" stroke-width="1"/>`,
+    madrid: `<rect x="15" y="28" width="34" height="26" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <polygon points="15,28 22,28 18.5,10" fill="${col}" stroke="${s}" stroke-width="1.5"/>
+      <polygon points="25,28 32,28 28.5,6" fill="${g}" stroke="${s}" stroke-width="1.5"/>
+      <polygon points="32,28 39,28 35.5,6" fill="${g}" stroke="${s}" stroke-width="1.5"/>
+      <polygon points="42,28 49,28 45.5,10" fill="${col}" stroke="${s}" stroke-width="1.5"/>
+      <path d="M27,54 L27,42 Q32,37 37,42 L37,54 Z" fill="${dark}" stroke="${s}" stroke-width="1.2"/>`,
+    berlin: `<rect x="12" y="24" width="40" height="6" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <rect x="15" y="30" width="5" height="24" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <rect x="24" y="30" width="5" height="24" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <rect x="35" y="30" width="5" height="24" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <rect x="44" y="30" width="5" height="24" fill="${w}" stroke="${s}" stroke-width="1.5"/>
+      <rect x="22" y="16" width="20" height="8" fill="${col}" stroke="${s}" stroke-width="1.5"/>
+      <circle cx="32" cy="12" r="4" fill="${g}" stroke="${s}" stroke-width="1.4"/>`,
+    paris: `<path d="M16,54 Q27,36 30,8 L34,8 Q37,36 48,54 L41,54 Q36,42 32,42 Q28,42 23,54 Z" fill="${col}" stroke="${s}" stroke-width="1.6" stroke-linejoin="round"/>
+      <rect x="23" y="36" width="18" height="3.5" fill="${w}" stroke="${s}" stroke-width="1.3"/>
+      <rect x="26" y="24" width="12" height="3" fill="${w}" stroke="${s}" stroke-width="1.2"/>
+      <line x1="32" y1="8" x2="32" y2="3" stroke="${s}" stroke-width="2"/>`,
+    london: `<rect x="23" y="20" width="18" height="34" fill="${w}" stroke="${s}" stroke-width="1.6"/>
+      <polygon points="21,20 43,20 32,5" fill="${col}" stroke="${s}" stroke-width="1.6"/>
+      <circle cx="32" cy="30" r="6" fill="#FEF9C3" stroke="${s}" stroke-width="1.5"/>
+      <line x1="32" y1="30" x2="32" y2="26.5" stroke="${s}" stroke-width="1.5"/>
+      <line x1="32" y1="30" x2="35" y2="30" stroke="${s}" stroke-width="1.5"/>`,
+    toronto: `<polygon points="28,54 36,54 34,24 30,24" fill="${w}" stroke="${s}" stroke-width="1.6"/>
+      <ellipse cx="32" cy="24" rx="11" ry="4.5" fill="${col}" stroke="${s}" stroke-width="1.6"/>
+      <line x1="32" y1="19.5" x2="32" y2="4" stroke="${s}" stroke-width="2"/>`,
+    la: `<rect x="12" y="38" width="40" height="16" rx="2" fill="${w}" stroke="${s}" stroke-width="1.6"/>
+      <path d="M21,38 A11,11 0 0 1 43,38 Z" fill="${col}" stroke="${s}" stroke-width="1.6"/>
+      <path d="M12,38 A6,6 0 0 1 22,38 Z" fill="${wd}" stroke="${s}" stroke-width="1.4"/>
+      <path d="M42,38 A6,6 0 0 1 52,38 Z" fill="${wd}" stroke="${s}" stroke-width="1.4"/>
+      <rect x="28" y="44" width="8" height="10" rx="1" fill="${dark}" stroke="${s}" stroke-width="1.2"/>`,
+    newyork: `<rect x="22" y="42" width="20" height="12" fill="${wd}" stroke="${s}" stroke-width="1.5"/>
+      <polygon points="25,42 39,42 36,20 28,20" fill="#5EEAD4" stroke="${s}" stroke-width="1.6"/>
+      <circle cx="32" cy="17" r="4.5" fill="#5EEAD4" stroke="${s}" stroke-width="1.5"/>
+      <line x1="36" y1="24" x2="43" y2="12" stroke="${s}" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="44" cy="10" r="3" fill="${g}" stroke="${s}" stroke-width="1.3"/>`,
+    jeju: `<polygon points="10,52 32,26 54,52" fill="${col}" stroke="${s}" stroke-width="1.6" stroke-linejoin="round"/>
+      <polygon points="26,33 32,26 38,33 32,35" fill="${w}" stroke="${s}" stroke-width="1.2"/>
+      <rect x="26" y="36" width="12" height="17" rx="5" fill="#94A3B8" stroke="${s}" stroke-width="1.6"/>
+      <circle cx="29.5" cy="42" r="1.2" fill="${s}"/><circle cx="34.5" cy="42" r="1.2" fill="${s}"/>`,
+  };
+  return `<svg class="wm-lmsvg" viewBox="0 0 64 64" aria-hidden="true">
+    <ellipse cx="32" cy="55" rx="22" ry="6" fill="rgba(15,23,42,.28)"/>
+    <ellipse cx="32" cy="53" rx="20" ry="5" fill="${col}" stroke="#FFFFFF" stroke-width="2"/>
+    ${shapes[key] || shapes.seoul}
+  </svg>`;
+}
+
+function landmarkHtml(tid, col, dark, justBuilt = false) {
+  const meta = LANDMARK_META[tid] || { key: 'seoul', label: '랜드마크' };
+  return `<div class="wm-lmwrap ${justBuilt ? 'drop' : ''}" title="${meta.label} (랜드마크 · 인수 불가)">
+    <img class="wm-lmpng" src="./assets/landmarks/${meta.key}.png" alt="${meta.label}" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+    <div class="wm-lmfb" style="display:none">${landmarkSvg(meta.key, col, dark)}</div>
+    <span class="wm-lmlock" aria-label="인수 불가">🔒</span>
+  </div>`;
+}
 
 const BLDG_VISUAL = ['', '🏠', '🏠🏢', '🏠🏢🏨', '🗼'];
 const BLDG_NAME = ['땅만', '별장(1)', '빌딩(2)', '호텔(3)', '랜드마크'];
@@ -1323,10 +1510,10 @@ export default {
         el.classList.toggle('sell-dim', inDebt && !sellable);
         el.classList.toggle('fest-on', isFest);
         el.classList.toggle('owned', own >= 0);
-        el.classList.toggle('mono-glow', !inDebt && (cMono || lMono));
         el.classList.toggle('warn', !inDebt && warns.has(t.id));
         el.classList.toggle('pop-tile', !!justBuilt);
         el.style.setProperty('--own', own >= 0 ? playerColor(s, own) : 'transparent');
+        el.style.setProperty('--ownd', own >= 0 ? playerDark(s, own) : 'transparent');
 
         let sTag = el.querySelector('.wm-sell-tag');
         if (sellable) {
@@ -1345,12 +1532,9 @@ export default {
 
         const ti = el.querySelector(`[data-ti="${t.id}"]`);
         if (t.type === 'city' || t.type === 'resort') {
-          const mBdg = cMono && lMono
-            ? '<span class="wm-mbdg x4">×4</span>'
-            : (lMono ? '<span class="wm-mbdg line">라인×2</span>' : (cMono ? '<span class="wm-mbdg col">컬러×2</span>' : ''));
-          ti.innerHTML = own >= 0
-            ? `${calcToll(s, t.id)}만${mBdg}${isFest ? `<span class="wm-ox"><img class="wm-oic" src="./assets/extra/icon_olympic_torch.png" alt="">×${mult}</span>` : ''}`
-            : `${t.price}만`;
+          const totalMult = (cMono ? 2 : 1) * (isFest ? mult : 1) * (t.type === 'resort' && own >= 0 ? Math.max(1, countResorts(s, own)) : 1);
+          const mTag = own >= 0 && totalMult > 1 ? `<span class="wm-mtag">×${totalMult}</span>` : '';
+          ti.innerHTML = own >= 0 ? `${calcToll(s, t.id)}만${mTag}` : `${t.price}만`;
         }
         if (t.type === 'city' || t.type === 'resort') {
           const tb = el.querySelector(`[data-tb="${t.id}"]`);
@@ -1358,8 +1542,10 @@ export default {
           const bKey = `${own}:${lv}:${own >= 0 ? playerSlot(s, own) : -1}:${tSpot}`;
           if (tb.dataset.bkey !== bKey || justBuilt) {
             tb.dataset.bkey = bKey;
-            if (lv > 0) {
-              tb.innerHTML = `<div class="wm-b3d ${lv === 4 ? 'lm' : ''} ${justBuilt ? (lv === 4 ? 'drop' : 'drop-b') : ''}"><img class="wm-bimg" src="${bldgPng(lv, s, own)}" alt=""></div>`;
+            if (lv === 4) {
+              tb.innerHTML = landmarkHtml(t.id, playerColor(s, own), playerDark(s, own), justBuilt);
+            } else if (lv >= 1) {
+              tb.innerHTML = houses3SlotHtml(lv, playerColor(s, own), playerDark(s, own), justBuilt);
             } else if (tSpot) {
               tb.innerHTML = `<div class="wm-b3d wm-tpair ${justBuilt ? 'drop-b' : ''}"><img class="wm-tspot" src="${tSpot}" alt="">${own >= 0 ? `<img class="wm-fimg mini" src="${flagPng(s, own)}" alt="">` : ''}</div>`;
             } else if (own >= 0) {
@@ -1661,16 +1847,18 @@ export default {
         const u = s.players[ctx.me];
         const { tid, fromLv, maxLv, lmOnly } = s.pending;
         const t = TILES[tid];
+        const myCol = playerColor(s, ctx.me), myDark = playerDark(s, ctx.me);
         if (maxLv === 4 && (fromLv === 3 || lmOnly)) {
           const lmCost = totalBuildCost(t, fromLv, 4, u);
+          const lmMeta = LANDMARK_META[t.id] || { label: '랜드마크' };
           elDock.innerHTML = `<div class="wm-dock-card act">
-            <b class="wm-dtitle">${flagHtml(t)} ${t.name} 랜드마크 건설 (${lmCost}만원 · 인수 불가!)</b>
+            <b class="wm-dtitle">${flagHtml(t)} ${t.name} · ${lmMeta.label} 건설 (${lmCost}만원 · 인수 불가!)</b>
             <div class="wm-lmprev">
-              <img class="wm-bcard-img lm" src="${bldgPng(4, s, ctx.me)}" alt="랜드마크">
-              <span>황금 랜드마크 완성 시 상대방 인수 불가 + 최고 통행료!</span>
+              <div class="wm-bcard-svg lm">${landmarkHtml(t.id, myCol, myDark)}</div>
+              <span>대표 랜드마크 [${lmMeta.label}] 완성 시 상대방 인수 불가 + 최고 통행료!</span>
             </div>
             <div class="wm-rbtns">
-              <button type="button" class="wm-btn main" data-go="4" ${u.cash < lmCost ? 'disabled' : ''}>🗼 랜드마크 건설! (${lmCost}만)</button>
+              <button type="button" class="wm-btn main" data-go="4" ${u.cash < lmCost ? 'disabled' : ''}>🗼 ${lmMeta.label} 건설! (${lmCost}만)</button>
               <button type="button" class="wm-btn sub" data-go="-9">보류</button>
             </div></div>`;
           elDock.querySelectorAll('[data-go]').forEach((b) => {
@@ -1687,7 +1875,9 @@ export default {
             <div class="wm-chkrow">
               ${items.map((it) => {
                 const defOn = it.req || (it.lv === 1 && u.cash >= it.cost);
-                const imgHtml = it.lv === 0 ? `<img class="wm-bcard-img" src="${flagPng(s, ctx.me)}" alt="땅 구매">` : `<img class="wm-bcard-img" src="${bldgPng(it.lv, s, ctx.me)}" alt="${it.label}">`;
+                const imgHtml = it.lv === 0
+                  ? `<img class="wm-bcard-img" src="${flagPng(s, ctx.me)}" alt="땅 구매">`
+                  : `<div class="wm-bcard-svg">${houseSvg(it.lv, myCol, myDark)}</div>`;
                 return `<label class="wm-chk ${u.cash < it.cost ? 'off' : ''} ${defOn ? 'on' : ''}">
                   ${imgHtml}
                   <div class="wm-chklb"><input type="checkbox" data-clv="${it.lv}" ${defOn ? 'checked' : ''} ${it.req || u.cash < it.cost ? 'disabled' : ''}><span>${it.label}</span></div>
@@ -1728,7 +1918,9 @@ export default {
       } else if (s.phase === 'takeover') {
         const t = TILES[s.pending.tid];
         const curLv = s.levels[t.id] || 0;
-        const tkImg = curLv > 0 ? `<img class="wm-bcard-img" src="${bldgPng(curLv, s, ctx.me)}" alt="${t.name}">` : `<img class="wm-bcard-img" src="${flagPng(s, ctx.me)}" alt="${t.name}">`;
+        const tkImg = curLv > 0
+          ? `<div class="wm-bcard-svg">${houses3SlotHtml(curLv, playerColor(s, ctx.me), playerDark(s, ctx.me))}</div>`
+          : `<img class="wm-bcard-img" src="${flagPng(s, ctx.me)}" alt="${t.name}">`;
         elDock.innerHTML = `<div class="wm-dock-card act">
           <b class="wm-dtitle">🔥 ${flagHtml(t)} ${t.name} 인수하기! (${s.pending.cost}만원)</b>
           <div class="wm-lmprev">${tkImg}<span>인수 즉시 내 색상으로 전환되며, 3단계 도시는 바로 랜드마크 건설 가능!</span></div>
@@ -1884,9 +2076,8 @@ const CSS = `
 #dlg{color:#1E293B}
 .wm-root,.wm-root *{box-sizing:border-box}
 .wm-root{position:relative;flex:1;min-height:0;border-radius:16px;overflow:hidden;
-  background:radial-gradient(circle at 50% 46%,rgba(56,189,248,.34) 0%,rgba(14,116,144,.42) 28%,rgba(22,78,99,.55) 54%,#0f291e 82%,#071510 100%),
-    repeating-linear-gradient(45deg,rgba(255,255,255,.02) 0 18px,transparent 18px 36px);
-  display:flex;flex-direction:column;border:3px solid #fde68a;box-shadow:0 10px 30px rgba(0,0,0,.55);
+  background:radial-gradient(circle at 50% 44%,#1B2A4A 0%,#111C33 58%,#0B1324 100%);
+  display:flex;flex-direction:column;border:2px solid rgba(255,255,255,.16);box-shadow:0 12px 32px rgba(0,0,0,.55);
   font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;color:#fff}
 
 .wm-topbar{position:relative;z-index:6;flex:none;width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 20px;
@@ -1906,16 +2097,14 @@ const CSS = `
 @keyframes wmWarnPulse{from{transform:scale(1)}to{transform:scale(1.05)}}
 
 .wm-board{position:relative;width:100%;height:100%;display:grid;
-  grid-template-columns:1.55fr repeat(7,1fr) 1.55fr;grid-template-rows:1.55fr repeat(7,1fr) 1.55fr;gap:5px;
-  padding:10px;border-radius:18px;background:linear-gradient(145deg,#d6cfc2,#a89f8d);
-  box-shadow:0 16px 0 #57534e,0 24px 36px rgba(0,0,0,.65);border:3px solid #f5f5f4;transform-style:preserve-3d}
+  grid-template-columns:1.55fr repeat(7,1fr) 1.55fr;grid-template-rows:1.55fr repeat(7,1fr) 1.55fr;gap:4px;
+  padding:10px;border-radius:18px;background:#D6CEBE;
+  box-shadow:0 12px 0 #8E8472,0 20px 32px rgba(0,0,0,.48);border:4px solid #F2EDE3;transform-style:preserve-3d}
 
 .wm-tile{position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:center;
-  padding:8px 3px 4px;border-radius:9px;background:linear-gradient(180deg,#fafaf9,#e7e5e4);color:#0f172a;border:1.5px solid #a8a29e;
-  box-shadow:inset 0 2px 0 #fff,0 4px 0 #475569;cursor:default;overflow:visible;min-width:0;min-height:0;transform-style:preserve-3d}
-.wm-tile.owned{border:3.5px solid var(--own);
-  box-shadow:inset 0 0 0 2px rgba(255,255,255,.55),0 0 12px color-mix(in srgb,var(--own) 65%,transparent),0 4px 0 #1e293b;
-  background:linear-gradient(160deg,color-mix(in srgb,var(--own) 68%,#ffffff),color-mix(in srgb,var(--own) 90%,#0f172a))}
+  padding:5px 0 0;border-radius:8px;background:#FAF8F3;color:#1E293B;border:1.5px solid #C8C0B0;
+  box-shadow:0 3px 0 #A89F8E;cursor:default;overflow:visible;min-width:0;min-height:0;transform-style:preserve-3d}
+.wm-tile.owned{border:2px solid var(--ownd);background:var(--own);box-shadow:0 3px 0 var(--ownd)}
 .wm-tile.dest-mark{border:3.5px solid #fde047!important;box-shadow:0 0 0 3px #f97316,0 0 24px 6px #fde047!important;z-index:8;animation:wmDestPulse .55s infinite alternate}
 .wm-tile.gauge-pred{border:3px solid #38bdf8!important;box-shadow:0 0 0 2px #fde047,0 0 18px 4px rgba(56,189,248,.9)!important;z-index:7}
 .wm-tile.sell-ok{cursor:pointer;border:3.5px solid #4ade80!important;box-shadow:0 0 0 2px #fff,0 0 18px 4px rgba(74,222,128,.85)!important;z-index:7;transition:transform .12s}
@@ -1966,29 +2155,39 @@ const CSS = `
 @keyframes wmPick{from{transform:translateY(0);box-shadow:0 0 0 3px #f97316}to{transform:translateY(-6px);box-shadow:0 0 18px 4px #fde047}}
 @keyframes wmTilePop{0%{transform:scale(1)}45%{transform:scale(1.16) translateY(-8px)}100%{transform:scale(1)}}
 
-.wm-bar{position:absolute;top:0;left:0;right:0;height:6px;border-radius:6px 6px 0 0;border-bottom:1.5px solid rgba(255,255,255,.75);z-index:2}
-.wm-tlabel{position:relative;z-index:10;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;pointer-events:none;transform-style:preserve-3d}
-.wm-iso-wrap.iso .wm-tlabel{transform:rotateZ(45deg) rotateX(-28deg) translateZ(12px)}
-.wm-tname{display:inline-flex;align-items:center;justify-content:center;gap:2px;padding:1px 4px;border-radius:5px;
-  background:rgba(255,255,255,.95);box-shadow:0 1px 4px rgba(0,0,0,.38);font-size:10.5px;font-weight:900;color:#0f172a;line-height:1.1;max-width:none}
+.wm-bar{position:absolute;top:0;left:0;right:0;height:4px;border-radius:6px 6px 0 0;z-index:2}
+/* 타일 하단 단일 통합 정보 스트립 (알약 박스·이중 그림자 제거) */
+.wm-tlabel{position:relative;z-index:10;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+  width:100%;padding:2px 2px 3px;border-radius:0 0 6px 6px;background:rgba(255,255,255,.86);pointer-events:none;transform-style:preserve-3d}
+.wm-tile.owned .wm-tlabel{background:rgba(15,23,42,.56)}
+.wm-iso-wrap.iso .wm-tlabel{transform:rotateZ(45deg) rotateX(-28deg) translateZ(10px);width:auto;padding:1px 5px;border-radius:5px}
+.wm-tname{display:inline-flex;align-items:center;justify-content:center;gap:2px;font-size:10.5px;font-weight:900;color:#1E293B;line-height:1.12;max-width:none}
+.wm-tile.owned .wm-tname{color:#FFFFFF;text-shadow:0 1px 2px rgba(15,23,42,.9)}
 .wm-tname.long{font-size:9.5px}
 .wm-tname b{white-space:nowrap;overflow:visible;text-overflow:clip;letter-spacing:-.35px}
-.wm-flag{width:14px;height:10px;object-fit:cover;border-radius:2px;border:1px solid rgba(0,0,0,.3);flex:none}
-.wm-tinfo{font-size:10px;font-weight:900;color:#fef08a;background:rgba(15,23,42,.9);padding:1px 6px;border-radius:6px;
-  border:1px solid rgba(255,255,255,.4);box-shadow:0 1px 3px rgba(0,0,0,.45);line-height:1.15;white-space:nowrap}
-.wm-spimg{width:70%;height:70%;max-width:44px;max-height:44px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
-/* 건물을 각 타일 네모 내부 상단 슬롯에 직접 배치 (외곽 배치 완전 제거) */
-.wm-tbldg{position:relative;flex:1 1 54%;width:100%;min-height:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:4;transform-style:preserve-3d}
+.wm-flag{width:13px;height:9.5px;object-fit:cover;border-radius:1.5px;border:1px solid rgba(0,0,0,.22);flex:none}
+.wm-tinfo{font-size:10px;font-weight:900;color:#334155;line-height:1.15;white-space:nowrap}
+.wm-tile.owned .wm-tinfo{color:#FEF08A;text-shadow:0 1px 2px rgba(15,23,42,.95)}
+.wm-mtag{display:inline-block;margin-left:3px;padding:0 4px;border-radius:4px;background:#F59E0B;color:#1E293B;font-size:8.5px;font-weight:900;text-shadow:none}
+.wm-spimg{width:64%;height:64%;max-width:40px;max-height:40px;object-fit:contain;pointer-events:none}
+/* 타일 내부 상단 건물 슬롯: 3슬롯 고정 주택(좌 소 / 중 중 / 우 대) & 대표 랜드마크 */
+.wm-tbldg{position:relative;flex:1 1 56%;width:100%;min-height:0;padding:2px 3px 0;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;z-index:4;transform-style:preserve-3d}
 .wm-iso-wrap.iso .wm-tbldg{transform:translateZ(10px) rotateZ(45deg) rotateX(-28deg)}
-.wm-b3d{position:relative;display:inline-flex;align-items:center;justify-content:center;filter:drop-shadow(0 3px 3px rgba(0,0,0,.6));animation:wmPop .35s cubic-bezier(.2,1.6,.4,1)}
-.wm-tile.owned .wm-b3d::after{content:"";position:absolute;left:50%;bottom:-2px;width:30px;height:10px;transform:translateX(-50%);border-radius:50%;
-  background:var(--own);border:1.5px solid #fff;box-shadow:0 0 8px var(--own);z-index:-1}
-.wm-bimg{width:46px;height:46px;max-width:74%;max-height:100%;object-fit:contain;display:block;filter:drop-shadow(0 4px 4px rgba(0,0,0,.6))}
-.wm-b3d.lm .wm-bimg{width:54px;height:54px;max-width:82%;filter:drop-shadow(0 0 10px #fde047) drop-shadow(0 5px 5px #000)}
-.wm-fimg{width:34px;height:34px;object-fit:contain;display:block;filter:drop-shadow(0 3px 4px rgba(0,0,0,.65))}
-.wm-fimg.mini{width:22px;height:22px;position:absolute;right:-6px;top:-4px}
+.wm-hrow{display:grid;grid-template-columns:repeat(3,1fr);align-items:end;gap:1px;width:92%;max-width:64px;height:36px}
+.wm-hslot{display:flex;align-items:flex-end;justify-content:center;min-width:0;height:100%}
+.wm-hsvg{display:block;width:100%;height:auto;overflow:visible}
+.wm-hsvg.h1{max-width:17px}.wm-hsvg.h2{max-width:20px}.wm-hsvg.h3{max-width:23px}
+.wm-lmwrap{position:relative;display:inline-flex;align-items:flex-end;justify-content:center;width:54px;height:52px}
+.wm-lmpng,.wm-lmfb,.wm-lmsvg{width:52px;height:52px;object-fit:contain;display:block}
+.wm-lmlock{position:absolute;right:-2px;bottom:0;font-size:10px;line-height:1;padding:2px;border-radius:50%;background:#FEF08A;border:1.5px solid #1E293B;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.wm-bcard-svg{width:56px;height:56px;display:flex;align-items:center;justify-content:center}
+.wm-bcard-svg svg{width:46px;height:46px}
+.wm-bcard-svg.lm{width:64px;height:64px}
+.wm-b3d{position:relative;display:inline-flex;align-items:center;justify-content:center;animation:wmPop .3s cubic-bezier(.2,1.5,.4,1)}
+.wm-fimg{width:30px;height:30px;object-fit:contain;display:block}
+.wm-fimg.mini{width:20px;height:20px;position:absolute;right:-4px;top:-4px}
 .wm-tpair{position:relative}
-.wm-tspot{width:46px;height:46px;max-width:74%;object-fit:contain;display:block;filter:drop-shadow(0 4px 5px rgba(0,0,0,.65))}
+.wm-tspot{width:42px;height:42px;max-width:72%;object-fit:contain;display:block}
 .wm-oic{width:12px;height:12px;object-fit:contain;vertical-align:-2px;margin-right:1px}
 .wm-hic{width:14px;height:14px;object-fit:contain;vertical-align:-2px}
 .wm-tag.angel{background:rgba(255,255,255,.16);border:1px solid #fde047;padding:1px 3px}
@@ -2022,8 +2221,8 @@ const CSS = `
 .wm-c0{top:52px;left:20px}.wm-c1{top:52px;right:20px}.wm-c2{bottom:14px;left:20px}.wm-c3{bottom:14px;right:20px}
 .wm-b3d{display:inline-block;filter:drop-shadow(0 3px 2px rgba(0,0,0,.6));animation:wmPop .35s cubic-bezier(.2,1.6,.4,1)}
 .wm-b3d.lm{filter:drop-shadow(0 0 10px #fde047) drop-shadow(0 5px 4px #000)}
-.wm-b3d.drop-b{animation:wmBldgDrop .46s cubic-bezier(.22,1.35,.36,1)}
-.wm-b3d.drop{animation:wmLmDrop .55s cubic-bezier(.22,1.25,.36,1)}
+.wm-b3d.drop-b,.wm-hrow.drop-b{animation:wmBldgDrop .42s cubic-bezier(.22,1.3,.36,1)}
+.wm-b3d.drop,.wm-lmwrap.drop{animation:wmLmDrop .52s cubic-bezier(.22,1.25,.36,1)}
 @keyframes wmPop{from{transform:scale(0) translateY(-16px)}to{transform:scale(1) translateY(0)}}
 @keyframes wmBldgDrop{0%{opacity:0;transform:translateY(-54px) scale(1.25)}72%{opacity:1;transform:translateY(3px) scale(.94)}100%{transform:translateY(0) scale(1)}}
 @keyframes wmLmDrop{0%{opacity:0;transform:translateY(-90px) scale(1.6)}70%{opacity:1;transform:translateY(4px) scale(.92)}100%{transform:translateY(0) scale(1)}}
@@ -2096,12 +2295,12 @@ const CSS = `
 @keyframes wmCashPop{0%{opacity:0;transform:translateY(6px) scale(.8)}18%{opacity:1;transform:translateY(-4px) scale(1.15)}100%{opacity:0;transform:translateY(-36px) scale(.95)}}
 
 /* 중앙 영역: 세계지도 워터마크 + 입체 골드 프레임 + 턴 배너 · 3D 아이소메트릭 주사위 트레이 · 이벤트 토스트 */
-.wm-pond-hole{position:relative;grid-row:2/9;grid-column:2/9;border-radius:14px;border:6px solid #d4af37;
-  box-shadow:inset 0 0 0 3px #fef08a99,inset 0 0 0 6px #78350f99,inset 0 16px 34px rgba(0,0,0,.6),0 0 24px rgba(253,224,71,.22);
-  background:#082f49;
+.wm-pond-hole{position:relative;grid-row:2/9;grid-column:2/9;border-radius:12px;border:4px solid #C8BFA8;
+  box-shadow:inset 0 8px 20px rgba(0,0,0,.45);
+  background:#15253B;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;pointer-events:none;overflow:hidden;transform-style:preserve-3d}
-.wm-cmap{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;filter:brightness(.82) contrast(1.06);transform:none!important}
-.wm-pond-hole::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(15,23,42,.38) 0%,rgba(15,23,42,.12) 60%,rgba(15,23,42,.34) 100%);pointer-events:none;z-index:1}
+.wm-cmap{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;filter:saturate(.62) brightness(.66) contrast(.92);opacity:.88;transform:none!important}
+.wm-pond-hole::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(15,23,42,.34) 0%,rgba(15,23,42,.22) 65%,rgba(15,23,42,.42) 100%);pointer-events:none;z-index:1}
 .wm-iso-wrap.iso .wm-pond-hole>*:not(.wm-cmap){transform:rotateZ(45deg)}
 .wm-dwrap{position:relative;display:flex;flex-direction:column;align-items:center;padding-bottom:10px}
 .wm-dwrap.toss .wm-dscene{animation:wmDiceToss .78s cubic-bezier(.22,.85,.32,1)}
