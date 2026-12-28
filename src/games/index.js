@@ -14,6 +14,7 @@ export const GAME_FILES = [
   './multtae.js',
   './jar-moon.js',
   './deguri-code.js',
+  './deguri-mask.js',
   './seven-days.js',
   './blood-moon-7.js',
   './world-marble.js',
