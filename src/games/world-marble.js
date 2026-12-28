@@ -2,6 +2,7 @@
 // 강도 연동 주사위 파워 게이지 + 진짜 3D 정육면체 주사위 굴림 + 건물 1~3개 선택 건설 & 랜드마크 건설 + "마이 턴~!" 음성·VFX!
 // 규칙은 화면과 상관없는 순수 함수로 써요 (docs/게임-만들기.md 6번).
 
+const MAX_ROUNDS = 15;
 const START_CASH = 250;
 const SALARY = 30;
 // 모두의 마블식 정돈된 팀 팔레트 (채도 균형 · 고시인성)
@@ -438,6 +439,14 @@ function checkWin(s) {
   if (alive.length <= 1) {
     s.over = true; s.winner = alive[0] ?? 0; s.winReason = '모든 경쟁자 파산! 최후의 승자!'; return true;
   }
+  if (s.round > MAX_ROUNDS) {
+    const ranked = Array.from({ length: s.n }, (_, i) => ({ i, nw: netWorth(s, i), cash: s.players[i].cash }))
+      .sort((a, b) => (b.nw - a.nw) || (b.cash - a.cash));
+    s.over = true;
+    s.winner = ranked[0].i;
+    s.winReason = `${MAX_ROUNDS}라운드 종료! 총자산(현금+건물) ${ranked[0].nw}만원 1위!`;
+    return true;
+  }
   return false;
 }
 
@@ -577,7 +586,7 @@ export default {
   wide: true,
   players: { min: 2, max: 4 },
   rules: [
-    '승리 조건(턴 제한 없음): 최후의 1인 생존(파산 승리) · 트리플 컬러 독점(3색) · 라인 독점(1변 전체) · 관광지 독점(4곳 전체) 중 하나를 달성하면 즉시 승리해요!',
+    '승리 조건(최대 15라운드): 파산 승리(최후의 1인) · 트리플 컬러 독점(3색) · 라인 독점(1변 전체) · 관광지 독점(4곳 전체) 시 즉시 승리! 15라운드 종료 시 보유 현금+건물 총자산 1위가 승리해요.',
     '건설·랜드마크·인수: 일반 도시는 별장→빌딩→호텔→랜드마크(재방문·출발지 도착·인수 직후 건설, 인수 불가) 순으로 건설해요. 상대 일반 도시는 통행료 지불 후 건설 총액 2배로 인수 및 추가 건설이 가능해요.',
     '배수·특수칸: 컬러 독점 ×2, 관광지는 보유 수만큼 통행료 배수 상승(증축·인수 불가). 출발지 도착 시 추가 건설, 올림픽은 개최지 통행료 ×2~×5, 세계여행은 다음 턴 원하는 칸 이동(출발지 통과 월급 지급), 국세청은 보유 자산 10% 납부.',
     '더블·무인도·매각/대출: 더블 시 1회 추가 굴림(3연속 더블은 무인도). 현금 부족 시 자동 매각 없이 수동 매각(건설 총액 50% 환급 + 보유 찬스카드 매각) 또는 게임당 1회 대출(+100만)로 직접 정산해요.',
@@ -1071,7 +1080,7 @@ export default {
     ctx.board.innerHTML = `<style>${CSS}</style>
       <div class="wm-root">
         <div class="wm-topbar">
-          <div class="wm-pill" data-rd>1턴 · 생존 2명</div>
+          <div class="wm-pill" data-rd>1 / 15라운드 · 생존 2명</div>
           <div class="wm-warnbar" data-warnbar hidden></div>
           <div class="wm-tbtns">
             <button type="button" class="wm-tbtn" data-zin title="확대">+</button>
@@ -1668,7 +1677,7 @@ export default {
     function renderArrival(s, isNewEv, turnChanged, cashDiffs) {
       const myTurn = !s.over && s.turn === ctx.me;
       const aliveCnt = s.players.filter((u) => !u.bankrupt).length;
-      elRd.textContent = `${s.round}턴 · 생존 ${aliveCnt}명`;
+      elRd.textContent = `${Math.min(MAX_ROUNDS, s.round)} / ${MAX_ROUNDS}라운드 · 생존 ${aliveCnt}명`;
       elTurnBan.textContent = s.over ? `🏆 ${ctx.names[s.winner]} 승리!` : `${ctx.names[s.turn]}의 턴`;
       elLog.innerHTML = logWithFlags(s.log);
 
