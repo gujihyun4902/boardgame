@@ -76,7 +76,7 @@ export default {
   id: 'deguri-mask',
   name: '데구리 가면무도회',
   desc: '카드에 가면을 씌워서 더 큰 숫자인 척! 친구의 거짓말은 "가면 벗겨!"로 잡고, 진 사람 얼굴엔 놀림 스티커를 붙여요.',
-  author: '지닝',
+  author: '지현',
   minutes: '10분',
   players: { min: 2, max: 6 },
   rules: [
