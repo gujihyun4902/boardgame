@@ -168,6 +168,9 @@ function step(w, dt, bots) {
 const SHOUTS = { L: '⬅️ 왼쪽!', R: '오른쪽! ➡️', T: '🙇 엎드려!', C: '🔥 석탄!', P: '🍙 객실 봐!', U: '🐦 지붕 봐!', E: '👀 앞 봐!', H: '🆘 도와줘!' };
 function input(w, i, a) {
   const p = w.P[i]; if (!p || w.over) return;
+  // 멈춤: 아무나 멈추고 아무나 풀어요. 풀면 3초 세고 출발 (pz.go 가 남은 초, 0이면 멈춰 있는 중)
+  if (a.k === 'ps') { if (a.v) { if (!w.pz || w.pz.go > 0) w.pz = { by: i, go: 0 }; } else if (w.pz && !w.pz.go) w.pz.go = 3; return; }
+  if (w.pz && a.k !== 'br') return;
   if (a.k === 'sh') {
     const s = String(a.v);
     if (!SHOUTS[s] && !/^[012]$/.test(s)) return;
@@ -473,12 +476,16 @@ const THEME = {
 const CSS = `
 .nt{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;position:relative;color:var(--ink);touch-action:none}
 .nt button{touch-action:manipulation}
-.nt-hud{flex:none;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;align-items:center;font-size:12px;font-weight:700;margin:0 3px}
+.nt-hud{flex:none;display:grid;grid-template-columns:auto 1fr 38px;gap:3px 10px;align-items:center;font-size:12px;font-weight:700;margin:0 3px}
 .nt-bar{position:relative;height:14px;background:#10162f;box-shadow:0 0 0 2px #46548c}
 .nt-bar i{position:absolute;left:0;top:0;bottom:0;display:block}
 .nt-tr i{background:linear-gradient(90deg,#4a5fae,#7e93e8)}
 .nt-tr span{position:absolute;top:-3px;width:20px;height:20px;margin-left:-10px}
 .nt-hp i{background:#3ecf7a}.nt-hp.mid i{background:#ffc93c}.nt-hp.low i{background:#e8432e}
+.nt-hud .nt-pb{grid-column:3;grid-row:1/3;height:34px;padding:0;margin:0;display:grid;place-items:center;background:var(--chip)}.nt-pb svg{width:16px;height:16px;display:block}
+.nt-ps{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;gap:12px;justify-content:center;background:#1c2547f2;text-align:center}
+.nt-ps[hidden]{display:none}.nt-ps.go{background:#1c254766;pointer-events:none}
+.nt-ps b{font-size:24px}.nt-ps p{margin:0;font-size:14px;color:var(--soft);line-height:1.5}.nt-ps u{text-decoration:none;font:700 72px var(--font);color:#ffe27a;text-shadow:0 0 0 #191c33,3px 3px 0 #191c33}
 .nt-scene{flex:1;min-height:200px;position:relative;margin:3px;overflow:hidden;background:#111;box-shadow:0 -3px 0 var(--ink),0 3px 0 var(--ink),-3px 0 0 var(--ink),3px 0 0 var(--ink),6px 6px 0 var(--shade)}
 .nt-scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .nt-scene.shake{animation:ntshake .4s}
@@ -555,16 +562,17 @@ function view(ctx) {
   const bots = names.map((_, i) => ctx.isBot(i));
   ctx.theme(THEME);
   ctx.board.innerHTML = `<style>${CSS}</style><div class="nt">
-    <div class="nt-hud"><span class="nt-nm"></span><div class="nt-bar nt-tr"><i></i><span class="s">${SUN}</span><span class="t">${TRAIN}</span></div><span>기차 체력</span><div class="nt-bar nt-hp"><i></i></div></div>
+    <div class="nt-hud"><span class="nt-nm"></span><div class="nt-bar nt-tr"><i></i><span class="s">${SUN}</span><span class="t">${TRAIN}</span></div><span>기차 체력</span><div class="nt-bar nt-hp"><i></i></div>${me < 0 ? '' : '<button class="pb nt-pb" type="button" data-ps="1" aria-label="일시정지"><svg viewBox="0 0 16 16" fill="#f5ecd6"><path d="M2 1h4v14H2zM10 1h4v14h-4z"/></svg></button>'}</div>
     <div class="nt-scene"><canvas></canvas><div class="nt-red"></div><div class="nt-col" hidden>${COLS.map((c, i) => `<button type="button" data-col="${i}" style="background:${CC[i]}">${c}</button>`).join('')}</div><div class="nt-feed"></div><div class="nt-lamp" hidden></div><div class="nt-in" hidden></div></div>
     <div class="nt-act"></div>
     <div class="nt-map">${[3, 0, 1, 2].map((c) => `<button type="button" data-c="${c}"></button>`).join('')}</div>
     <div class="nt-sh"></div>
+    <div class="nt-ps" hidden></div>
     <div class="nt-ov" hidden></div></div>`;
   const $ = (q) => ctx.board.querySelector(q);
   const root = $('.nt'), cv = $('canvas'), g = cv.getContext('2d'), A = painter(g), act = $('.nt-act'), feed = $('.nt-feed'), scene = $('.nt-scene'), ov = $('.nt-ov'), lampEl = $('.nt-lamp');
   let S = null, w = null, host = false, ep = 0, dead = false, raf = 0, lastT = 0, acc = 0, lastSnap = 0, lastOut = 0, sentDone = '';
-  let qs = 0, Q = [], ack = {}, mvc = -1, mvUntil = 0, food = 0, puff = 0, honk = 0, robHit = 0, hits = [], keys = {}, lastFx = 0, shSeen = {}, tickSec = 0, brk = false, W = 360, H = 360, lastRub = 0;
+  let qs = 0, Q = [], ack = {}, mvc = -1, mvUntil = 0, food = 0, puff = 0, honk = 0, robHit = 0, hits = [], keys = {}, lastFx = 0, shSeen = {}, tickSec = 0, brk = false, W = 360, H = 360, lastRub = 0, artT = Date.now() / 1000 % 10000;
 
   // ----- 폰끼리 맞추기 -----
   const setWorld = (nw) => { w = nw; lastSnap = Date.now(); };
@@ -592,13 +600,14 @@ function view(ctx) {
     if (!w || S.phase !== 'play') return;
     if (host) {
       if (!solo && document.hidden) return;
-      const dt = Math.min(0.3, (now - lastT) / 1000); lastT = now; acc += dt;
+      const dt = Math.min(0.3, (now - lastT) / 1000); lastT = now;
+      if (!w.pz) acc += dt; else if (w.pz.go > 0) { w.pz.go -= dt; if (w.pz.go <= 0) w.pz = null; }
       while (acc >= 0.05) { step(w, 0.05, bots); acc -= 0.05; }
       if (now - lastOut > 150) outw();
       if (w.over) { const k = S.run + ':' + w.over; if (sentDone !== k || now - (net.at || 0) > 1200) { sentDone = k; net.at = now; ctx.send({ t: 'done', run: S.run, ok: w.over === 1 ? 1 : 0, hp: Math.round(w.hp), why: w.why || '' }, { quiet: true }); } }
     } else {
       const dt = Math.min(0.3, (now - lastT) / 1000); lastT = now;
-      if (now - lastSnap < 900 && w.t > 0 && !w.over) { w.dist += w.v * dt; } if (now - lastSnap < 900) w.t += dt;
+      if (w.pz) { if (w.pz.go > 0) w.pz.go = Math.max(0.01, w.pz.go - dt); } else if (now - lastSnap < 900 && w.t > 0 && !w.over) { w.dist += w.v * dt; } if (!w.pz && now - lastSnap < 900) w.t += dt;
       if (Q.length && now - (net.q || 0) > 260) { net.q = now; ctx.peek({ q: Q }, 100); }
       if (me >= 0 && !document.hidden && now - lastSnap > 5000 + 2500 * me) takeOver();
     }
@@ -616,14 +625,24 @@ function view(ctx) {
   function frame() {
     if (dead) return; raf = requestAnimationFrame(frame);
     if (!w || !S || S.phase !== 'play') return;
-    const now = Date.now(), T = now / 1000 % 10000, dt = Math.min(0.1, (now - (frame.t || now)) / 1000); frame.t = now;
+    const now = Date.now(), dt = Math.min(0.1, (now - (frame.t || now)) / 1000); frame.t = now;
+    if (!w.pz) artT += dt; const T = artT;
     puff = Math.max(0, puff - dt * 2.6); honk = Math.max(0, honk - dt * 2); robHit = Math.max(0, robHit - dt * 4);
     size(); hits = []; const car = myCar();
     drawScene(g, A, W, H, w, T, { car, me, names, hits, food, puff, honk, robHit });
     hud(car);
   }
+  // 멈춤 화면
+  function paused() {
+    const z = w.pz, go = z ? Math.ceil(z.go) : 0;
+    setIf('ps', z ? z.by + ':' + go : '', () => {
+      const el = $('.nt-ps'); el.hidden = !z; el.classList.toggle('go', go > 0); if (!z) return;
+      el.innerHTML = go ? `<u>${go}</u>` : `<b>잠깐 멈췄어요</b><p>멈춘 사람: ${esc(names[z.by])}</p>${me < 0 ? '' : '<button class="pb nt-go" type="button" data-ps="0">다시 달리기</button><p>아무나 누르면 3초 뒤에 출발해요</p>'}`;
+      ctx.sound(go ? 'step' : 'tap');
+    });
+  }
   function hud(car) {
-    const St = STAGES[w.st];
+    const St = STAGES[w.st]; paused();
     setIf('nm', w.st, () => { $('.nt-nm').textContent = `${w.st + 1}. ${St.nm}`; });
     $('.nt-tr i').style.width = $('.nt-tr .t').style.left = clamp(w.dist / w.goal * 100, 0, 100) + '%'; $('.nt-tr .s').style.left = clamp(w.t / w.lim * 100, 0, 100) + '%';
     const hb = $('.nt-hp'); hb.firstElementChild.style.width = w.hp + '%'; hb.className = 'nt-bar nt-hp' + (w.hp < 35 ? ' low' : w.hp < 70 ? ' mid' : '');
@@ -671,7 +690,7 @@ function view(ctx) {
 
   // ----- 누르기 -----
   act.addEventListener('pointerdown', (e) => {
-    const b = e.target.closest('button'); if (!b || !w) return; e.preventDefault();
+    const b = e.target.closest('button'); if (!b || !w || (w.pz && !b.dataset.hold)) return; e.preventDefault();
     if (b.dataset.hold) { brk = true; doInput({ k: 'br', v: 1 }); ctx.sound('tap'); return; }
     const [k, v] = b.dataset.k.split(':'); ctx.sound(k === 'horn' ? 'roll' : 'tap');
     if (k === 'food') { food = +v; return; }
@@ -680,8 +699,11 @@ function view(ctx) {
   });
   const release = () => { if (brk) { brk = false; doInput({ k: 'br', v: 0 }); } };
   window.addEventListener('pointerup', release); window.addEventListener('pointercancel', release);
+  const onKey = (e) => { if (e.key !== 'Escape' || e.repeat || !w || !S || S.phase !== 'play') return; e.preventDefault(); doInput({ k: 'ps', v: w.pz && !w.pz.go ? 0 : 1 }); };
+  window.addEventListener('keydown', onKey);
   const at = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 360, (e.clientY - r.top) / r.height * H]; };
   function touch(e, rub) {
+    if (!w || w.pz) return;
     const [x, y] = at(e), h = [...hits].reverse().find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h && (!rub || b.a.rub)); if (!h || me < 0) return;
     if (rub && Date.now() - lastRub < 110) return; lastRub = Date.now();
     const { rub: _, ...a } = h.a; doInput(a); if (a.k === 'rob') robHit = 1; if (!rub) ctx.sound('tap');
@@ -690,6 +712,8 @@ function view(ctx) {
   cv.addEventListener('pointermove', (e) => { if (e.buttons) touch(e, true); });
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || me < 0) return; const d = b.dataset;
+    if (d.ps) { doInput({ k: 'ps', v: +d.ps }); return; }
+    if (w && w.pz && S.phase === 'play') return;
     if (d.c !== undefined && w) { if (w.P[me].stun <= 0 && +d.c !== myCar()) { mvc = +d.c; mvUntil = Date.now() + 700; doInput({ k: 'mv', v: mvc }); ctx.sound('step'); } } else if (d.s) doInput({ k: 'sh', v: d.s }); else if (d.col) { doInput({ k: 'col', v: +d.col }); ctx.sound('tap'); } else if (d.l) doInput({ k: 'lamp', v: +d.l });
     else if (d.go) { const sv = load(), st = +d.go; ctx.send({ t: 'go', st, parts: sv.parts.slice(0, st), stars: sv.stars }, { quiet: true }); } else if (d.part) ctx.send({ t: 'part', run: S.run, x: d.part }, { quiet: true }); else if (d.a) ctx.send({ t: d.a, run: S.run }, { quiet: true });
   });
@@ -722,7 +746,7 @@ function view(ctx) {
   raf = requestAnimationFrame(frame);
   const look = () => ({ w, host, ep, S, me });
   if (/[?&]test\b/.test(location.search)) window.__nt = { look, doInput };       // 시험용
-  return { draw, peek: received, dispose() { dead = true; cancelAnimationFrame(raf); window.removeEventListener('pointerup', release); window.removeEventListener('pointercancel', release); } };
+  return { draw, peek: received, dispose() { dead = true; cancelAnimationFrame(raf); window.removeEventListener('pointerup', release); window.removeEventListener('pointercancel', release); window.removeEventListener('keydown', onKey); } };
 }
 
 // ---------- 판 전체 규칙 (순수 함수, 서버에 저장되는 수) ----------
@@ -764,6 +788,7 @@ export default {
     '객실: 손님이 원하는 도시락을 아래에서 고르고 손님을 눌러요. 불이 나면 톡톡 꺼요.',
     '지붕: 갈림길 레버를 당기고 굴뚝의 새를 쫓아요. 터널에선 꼭 엎드려요!',
     '아래 기차 그림을 누르면 칸을 옮겨요. 해가 기차를 앞지르면 늦고 있다는 뜻이에요.',
+    '급한 일이 생기면 오른쪽 위 멈춤 버튼(컴퓨터는 esc)! 아무나 멈추고, 아무나 다시 출발할 수 있어요.',
     '단계를 깰 때마다 부품을 하나 달아요. 기차 체력이 많이 남을수록 별을 많이 받아요.',
   ],
   score: { label: '가장 멀리 간 단계', order: 'high', format: (v) => v + '단계' },
