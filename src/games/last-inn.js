@@ -8,6 +8,8 @@ let D = CASES[0];
 const use = (s) => { D = CASES[s.ep]; return D; };
 const N = 4, PICKS = 3;
 const MINS = { 2: 10, 4: 15, 6: 20 };   // 시간이 정해진 단계(분). 다 되면 저절로 넘어가요
+const ADD = 5, NEED = 3, GRACE = 30;   // 세 명이 누르면 5분 더. 시간이 끝나면 30초 동안 더할지 기다려요
+const totalMs = (s) => ((MINS[s.ph] || 0) + ADD * (s.adds || 0)) * 60000;
 // 단계: -1 사건 고르기, 0 인물 고르기, 1 내 이야기 읽기, 2 첫 이야기, 3 첫 조사, 4 토론, 5 둘째 조사, 6 마지막 토론, 7 투표, 8 진실, 9 끝
 const READY = [1, 2, 4, 6, 8];
 const events = () => D.EVENTS || [], airs = () => D.AIR || [];
@@ -21,11 +23,11 @@ const airPick = (s, k) => { const v = s.air[k]; if (s.ph <= airs()[k].ph && v.le
 
 function fresh(ep) {
   const D = CASES[ep];
-  return { ep, ph: 0, stop: 0, role: [-1, -1, -1, -1], ready: [0, 0, 0, 0], cards: D.CARDS.map(() => ({ o: -1, pub: 0, seen: [] })), notes: [], votes: [null, null, null, null], ev: 0, air: (D.AIR || []).map(() => []), flip: [0, 0, 0, 0] };
+  return { ep, ph: 0, stop: 0, role: [-1, -1, -1, -1], ready: [0, 0, 0, 0], cards: D.CARDS.map(() => ({ o: -1, pub: 0, seen: [] })), notes: [], votes: [null, null, null, null], ev: 0, more: [], adds: 0, air: (D.AIR || []).map(() => []), flip: [0, 0, 0, 0] };
 }
 const setup = () => ({ ...fresh(0), ph: -1 });
 // 다음 단계로. 그 단계에 올 문자가 남았으면 한꺼번에 받아요
-const go = (s) => { delete s.left; while (s.ev < events().length && events()[s.ev].ph <= s.ph) s.ev++; s.ph++; s.ready = [0, 0, 0, 0]; return s; };
+const go = (s) => { delete s.left; while (s.ev < events().length && events()[s.ev].ph <= s.ph) s.ev++; s.ph++; s.ready = [0, 0, 0, 0]; s.more = []; s.adds = 0; return s; };
 
 function play(s0, p, a) {
   if (!a || !(p >= 0 && p < N) || s0.ph > 8) return null;
@@ -39,7 +41,14 @@ function play(s0, p, a) {
     s.stop = a.on ? 1 : 0; s.left = Math.round(a.left); s.by = p; s.stops = (s.stops || 0) + 1; return s;
   }
   if (s.stop) return null;
-  if (a.t === 'time') return a.ph === ph && MINS[ph] ? go(s) : null;
+  if (a.t === 'time') return a.ph === ph && MINS[ph] && (a.n || 0) === s.adds ? go(s) : null;
+  // 5분 더하기: 세 명이 누르면 늘어나요. 다시 누르면 취소
+  if (a.t === 'more') {
+    if (a.ph !== ph || !MINS[ph] || a.n !== s.adds || s.adds >= 8 || !!a.on === s.more.includes(p)) return null;
+    s.more = a.on ? [...s.more, p] : s.more.filter((x) => x !== p);
+    if (s.more.length >= NEED) { s.adds++; s.more = []; s.ready = [0, 0, 0, 0]; if (s.left !== undefined) s.left += ADD * 60; }
+    return s;
+  }
   if (a.t === 'pick') {
     if (ph !== 0 || !int(a.r, N) || s.role.includes(a.r)) return null;
     s.role[p] = a.r;
@@ -165,7 +174,7 @@ const CSS = `
 .li-c.k0 h3,.li-c.k0 .plc{color:#9a3412}.li-c.k1 h3,.li-c.k1 .plc{color:#6b2fa0}.li-c.k2 h3,.li-c.k2 .plc{color:#0f5f8a}.li-c.k3 h3,.li-c.k3 .plc{color:#8a1c4a}.li-c.k4 h3,.li-c.k4 .plc{color:#0b6a5c}.li-c.k5 h3,.li-c.k5 .plc{color:#5b5410}
 .li-c h3 i{display:inline-block;vertical-align:2px;margin-left:8px;font-style:normal;font-size:12px;line-height:20px;font-weight:700;color:#fff;background:#c23b22;border-radius:6px;padding:0 7px;white-space:nowrap}.li-c h3 i.op{background:#2b7a43}.li-c h3 i.se{background:#6b2fa0}
 .li-c .own{color:#b3261e;font-weight:700}.li-c .open{color:#1f6b36;font-weight:700}
-.li-hd span.hot{color:#b3261e;font-weight:700}.li-hd button{border:0;border-radius:9px;background:var(--card);min-height:32px;padding:0 12px;font-size:13px;margin-left:10px}.li-hd button[hidden]{display:none}.li-hd span{margin-left:auto}
+.li-hd span.hot{color:#b3261e;font-weight:700}.li-hd button{border:0;border-radius:9px;background:var(--card);min-height:32px;padding:0 12px;font-size:13px;margin-left:10px}.li-hd button.on{background:var(--ink);color:#fff}.li-hd button[hidden]{display:none}.li-hd span{margin-left:auto}
 .li-msg{background:#fff9ec;border-radius:10px;padding:8px 12px;margin-bottom:8px}.li-msg small{display:block}.li-flip{background:#fff9ec;border-radius:12px;padding:14px;margin-top:14px}
 .li-case{display:flex;gap:12px;align-items:center;width:100%;min-height:84px;text-align:left;border:0;border-radius:12px;background:#fff9ec;padding:10px;margin-bottom:10px}.li-case img,.li-case .lk{width:96px;height:64px;border-radius:8px;object-fit:cover;flex:none;background:var(--line);display:flex;align-items:center;justify-content:center;font-size:24px}.li-case b{display:block;font-size:17px}
 .li{position:relative}.li-over{position:absolute;inset:0;z-index:5;background:#15131ccc;border-radius:12px;display:flex;align-items:center;justify-content:center;padding:16px}.li-over>div{background:var(--card);border-radius:14px;padding:20px;width:100%;max-width:420px}.li-over h2{margin:0 0 6px;font-size:22px}
@@ -199,7 +208,7 @@ function view(ctx) {
   const IMG = (k) => new URL(`../../assets/${D.META.id}/${k}.webp`, import.meta.url).href;
   use({ ep: 0 }); ctx.theme(D.META.theme);
   const bots = names.some((_, i) => ctx.isBot(i)), test = /[?&]inntest\b/.test(location.search);
-  ctx.board.innerHTML = `<style>${CSS}</style><div class="li"><div class="li-hd"><b></b><span></span><button type="button" hidden>멈춤</button></div><div class="li-face" hidden></div><div class="li-main"></div><div class="li-nav"></div><div class="li-chat" hidden><button class="li-bar" type="button" data-a="fold"><b>대화</b><span></span><em hidden></em><i>펴기</i></button><div class="li-talk"></div></div></div>`;
+  ctx.board.innerHTML = `<style>${CSS}</style><div class="li"><div class="li-hd"><b></b><span></span><button type="button" data-a="more" hidden></button><button type="button" data-a="stop" hidden>멈춤</button></div><div class="li-face" hidden></div><div class="li-main"></div><div class="li-nav"></div><div class="li-chat" hidden><button class="li-bar" type="button" data-a="fold"><b>대화</b><span></span><em hidden></em><i>펴기</i></button><div class="li-talk"></div></div></div>`;
   const $ = (q) => ctx.board.querySelector(q), root = $('.li'), main = $('.li-main'), nav = $('.li-nav');
   // 데구리랑 하면 이야기만 미리 알게 돼서 못 하는 게임이 돼요. 그래서 막아요
   if ((bots || me < 0) && !test) {
@@ -218,7 +227,11 @@ function view(ctx) {
   const placeOf = (i) => D.PLACES[Math.floor(i / 4)];
 
   const timed = () => S && !!MINS[S.ph];
-  const leftNow = () => (S.stop ? left : Math.max(0, left - (Date.now() - at)));
+  const raw = () => (S.stop ? left : left - (Date.now() - at)), leftNow = () => Math.max(0, raw());
+  const isUp = () => timed() && !S.stop && raw() <= 0;      // 시간이 끝나서 더할지 기다리는 30초
+  const moreText = () => `${ADD}분 더하기${S.more.length ? ` ${S.more.length}/${NEED}` : ''}`;
+  // 이야기 시간이 끝나면(조사·투표 포함) 대화를 잠가요
+  const hush = () => { if (ctx.chat) ctx.chat.lock(rdOf(S.ph) ? '이야기 시간이 끝났어요. 조사가 끝나면 다시 말할 수 있어요' : S.ph === 7 ? '이야기 시간이 끝났어요. 투표가 끝나면 다시 말할 수 있어요' : isUp() ? `시간이 끝났어요. ${NEED}명이 더하기를 누르면 다시 말할 수 있어요` : null); };
 
   // 넷이 동시에 누르면 번호가 겹쳐 밀릴 수 있어요. 아직 되는 수면 다시 보내요
   async function push(a, quiet) {
@@ -263,7 +276,7 @@ function view(ctx) {
     el.style.left = Math.max(0, Math.min(b.offsetLeft, root.clientWidth - el.offsetWidth)) + 'px';
   }
   // 대화칸: 공용 대화를 붙이고, 이름을 역할 이름과 얼굴로 바꿔 그려요. 지난 말을 읽는 중이면 끌어내리지 않아요
-  const box = $('.li-chat'), talk = $('.li-talk'), bar = $('.li-bar'); let log = [], raw = [], stick = true, keep = 0, miss = 0, list = null, eye = null, drawn = '';
+  const box = $('.li-chat'), talk = $('.li-talk'), bar = $('.li-bar'); let log = [], heard = [], stick = true, keep = 0, miss = 0, list = null, eye = null, drawn = '';
   const wide = () => matchMedia('(min-width:900px)').matches, seen = () => wide() || root.classList.contains('open');
   function talkDraw() {
     if (!list) return;
@@ -287,9 +300,9 @@ function view(ctx) {
   }
   function talkRead() {
     const now = [...list.children].map((e) => e.classList.contains('ct-sys') ? { s: 1, t: e.textContent } : e.classList.contains('me') ? { me: 1, t: e.textContent } : (() => { const n = e.querySelector('.n').textContent; return { n, t: e.querySelector('.t').textContent.slice(n.length) }; })());
-    const key = now.map((m) => JSON.stringify(m)); let k = Math.min(raw.length, key.length);   // 지난번과 겹치는 만큼 빼고 새 말만 이어 붙여요 (공용 대화는 60줄까지만 보여 줘요)
-    while (k && raw.slice(-k).join() !== key.slice(0, k).join()) k--;
-    const add = now.slice(k); raw = key; log = [...log, ...add].slice(-500);
+    const key = now.map((m) => JSON.stringify(m)); let k = Math.min(heard.length, key.length);   // 지난번과 겹치는 만큼 빼고 새 말만 이어 붙여요 (공용 대화는 60줄까지만 보여 줘요)
+    while (k && heard.slice(-k).join() !== key.slice(0, k).join()) k--;
+    const add = now.slice(k); heard = key; log = [...log, ...add].slice(-500);
     if (add.some((m) => m.me)) { stick = true; miss = 0; } else if (!stick || !seen()) miss += add.filter((m) => !m.s).length;
     talkDraw();
   }
@@ -393,7 +406,8 @@ function view(ctx) {
   function clock() {
     const el = $('.li-hd span'), on = timed(), l = on ? Math.ceil(leftNow() / 1000) : 0;
     el.textContent = on ? `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}` : ''; el.className = on && l <= 60 ? 'hot' : '';
-    $('.li-hd button').hidden = !S || S.ph < 0 || S.ph > 7 || !!S.stop;
+    const mb = $('.li-hd [data-a=more]'); mb.hidden = !on || !!S.stop || S.adds >= 8; if (!mb.hidden) { mb.textContent = moreText(); mb.classList.toggle('on', S.more.includes(me)); }
+    $('.li-hd [data-a=stop]').hidden = !S || S.ph < 0 || S.ph > 7 || !!S.stop;
   }
   const TABS = [['now', '진행'], ['book', '내 이야기'], ['cards', '단서'], ['notes', '쪽지']];
   function render(top) {
@@ -410,7 +424,8 @@ function view(ctx) {
     main.scrollTop = !top ? y : tab === 'book' ? bookY : 0;
     if (typing) { const inp = main.querySelector('input'); if (inp) { inp.focus(); inp.setSelectionRange(caret, caret); } }
     const o = $('.li-over'); if (o) o.remove();
-    if (!S.stop && over.length) root.insertAdjacentHTML('beforeend', `<div class="li-over"><div><small>${esc(over[0].n)}</small><h2>${over[0].t}</h2><p><b>${esc(over[0].h)}</b><br>${rich(over[0].x)}</p><button class="li-go" data-a="close">봤어요</button></div></div>`);
+    if (isUp()) root.insertAdjacentHTML('beforeend', `<div class="li-over up"><div><h2>이야기 시간이 끝났어요</h2><p>세 명이 누르면 ${ADD}분 더 이야기할 수 있어요. 아니면 <b class="sec">${Math.max(0, Math.ceil((GRACE * 1000 + raw()) / 1000))}초</b> 뒤에 넘어가요.</p>${S.adds >= 8 ? '' : `<button class="li-go${S.more.includes(me) ? ' off' : ''}" data-a="more">${S.more.includes(me) ? `기다리는 중 ${S.more.length}/${NEED}<br><small>누르면 취소</small>` : moreText()}</button>`}</div></div>`);
+    else if (!S.stop && over.length) root.insertAdjacentHTML('beforeend', `<div class="li-over"><div><small>${esc(over[0].n)}</small><h2>${over[0].t}</h2><p><b>${esc(over[0].h)}</b><br>${rich(over[0].x)}</p><button class="li-go" data-a="close">봤어요</button></div></div>`);
     if (S.stop) root.insertAdjacentHTML('beforeend', `<div class="li-over"><div><h2>잠깐 멈췄어요</h2><p>${esc(names[S.by])} 님이 멈췄어요. 시간도 안 가요. 아무나 다시 시작할 수 있어요.</p><button class="li-go" data-a="go">계속하기</button></div></div>`);
   }
   // 1초마다 남은 시간을 보고, 다 되면 다음으로. 다른 폰과 남은 시간을 가끔 맞춰요
@@ -422,10 +437,11 @@ function view(ctx) {
       if (timed() && !S.stop) {
         const l = leftNow();
         if (!warned && l <= 60000 && l > 0) { warned = true; ctx.toast('1분 남았어요!'); }
-        if (l <= 0 && Date.now() - at - left > me * 700) push({ t: 'time', ph: S.ph }, true);
+        hush(); const u = $('.li-over.up'); if (!!u !== isUp()) render(); else if (u) u.querySelector('.sec').textContent = Math.max(0, Math.ceil((GRACE * 1000 + raw()) / 1000)) + '초';
+        if (raw() < -(GRACE * 1000 + me * 700)) push({ t: 'time', ph: S.ph, n: S.adds }, true);
         const e = events()[S.ev];
-        if (e && e.ph === S.ph && MINS[S.ph] * 60000 - l >= e.at * 1000 + me * 900) push({ t: 'ev', n: S.ev }, true);
-        if (++beat % 20 === 0) ctx.peek({ ph: S.ph, k: S.stops || 0, l: Math.round(l) });
+        if (e && e.ph === S.ph && totalMs(S) - l >= e.at * 1000 + me * 900) push({ t: 'ev', n: S.ev }, true);
+        if (++beat % 20 === 0) ctx.peek({ ph: S.ph, k: S.stops || 0, n: S.adds, l: Math.round(raw()) });
       }
     }
     ctx.later(1000, tick);
@@ -453,7 +469,8 @@ function view(ctx) {
     if (d.who) { info = info === +d.who ? -1 : +d.who; ctx.sound('tap'); return faces(); }
     if (d.a === 'fold') return fold(!root.classList.contains('open'));
     if (d.a === 'new') { stick = true; miss = 0; return talkDraw(); }
-    if (b.parentNode === $('.li-hd')) stop(true);
+    if (d.a === 'more') push({ t: 'more', ph: S.ph, n: S.adds, on: S.more.includes(me) ? 0 : 1 });
+    else if (d.a === 'stop') stop(true);
     else if (d.a === 'go') stop(false);
     else if (d.a === 'close') { over.shift(); render(); }
     else if (d.a === 'flip') push({ t: 'flip' });
@@ -482,11 +499,13 @@ function view(ctx) {
       if (moved) {
         if (tab === 'book') bookY = main.scrollTop;
         if (lastPh !== -9) { tab = 'now'; page = 0; }
-        lastPh = s.ph; warned = false; left = (MINS[s.ph] || 0) * 60000; at = Date.now();
+        lastPh = s.ph; warned = false; left = totalMs(s); at = Date.now();
         if (s.ph < 1) { known.clear(); fresh.clear(); bookPage = bookY = seenNotes = seenCards = 0; vote = [-1, -1, -1, -1]; }
         if (s.ph === 8) setDone(s.ep + 1);
       }
       if (s.left !== undefined && (!o || o.stops !== s.stops)) { left = s.left * 1000; at = Date.now(); }
+      else if (o && !moved && s.adds > o.adds) { left = Math.max(0, left - (s.stop ? 0 : Date.now() - at)) + (s.adds - o.adds) * ADD * 60000; at = Date.now(); warned = false; ctx.sound('tap'); ctx.toast(`${ADD}분 더해졌어요!`); }
+      hush();
       // 새로 온 문자와 카드는 모두의 화면 가운데에 띄워요 (다시 들어왔을 때 지난 것은 빼고)
       if (o && o.ep === s.ep && o.ph >= 0) {
         for (let k = o.ev; k < s.ev; k++) over.push({ n: D.T.box, t: events()[k].from, h: '', x: events()[k].x });
@@ -498,7 +517,7 @@ function view(ctx) {
       const rk = s.ph > 0 ? s.ep + ':' + s.role.join() : ''; if (rk !== lastRole) { lastRole = rk; talkDraw(); }
     },
     // 늦게 들어온 폰도 남은 시간을 맞춰요. 사건 고른 걸 놓친 폰은 같은 걸 눌러 보면 엔진이 지난 수를 다시 받아 와요
-    peek(p, m) { if (S && m && S.ph < 0 && m.ph === 0 && CASES[m.ep]) return void push({ t: 'case', e: m.ep }, true); if (S && m && m.ph === S.ph && !S.stop && m.k === (S.stops || 0) && Number.isFinite(m.l) && m.l >= 0 && m.l < leftNow() - 1500) { left = m.l; at = Date.now(); } },
+    peek(p, m) { if (S && m && S.ph < 0 && m.ph === 0 && CASES[m.ep]) return void push({ t: 'case', e: m.ep }, true); if (S && m && m.ph === S.ph && !S.stop && m.k === (S.stops || 0) && (m.n || 0) === S.adds && Number.isFinite(m.l) && m.l > -GRACE * 1000 && m.l < raw() - 1500) { left = m.l; at = Date.now(); } },
     dispose() { removeEventListener('keydown', onKey, true); if (eye) eye.disconnect(); },
   };
 }
@@ -511,7 +530,7 @@ export default {
     '꼭 네 명이서 해요. 한 사건은 한 사람당 딱 한 번만 할 수 있고, 끝까지 하면 다음 사건이 열려요',
     '각자 인물을 골라 내 이야기를 몰래 읽어요. 한 명은 범인이고, 자기가 범인인 걸 알아요',
     '조사 때마다 단서를 세 장씩 가져가요. 가져간 사람만 볼 수 있고, 공개할지 숨길지는 마음대로예요',
-    '이야기 시간은 10분, 15분, 20분이에요. 시간이 다 되면 저절로 넘어가요. ESC나 멈춤을 누르면 모두 함께 멈춰요',
+    '이야기 시간은 10분, 15분, 20분이에요. 시간이 다 되면 대화가 잠기고, 30초 안에 세 명이 5분 더하기를 누르지 않으면 넘어가요. ESC나 멈춤을 누르면 모두 함께 멈춰요',
     '거짓말해도 돼요. 단, 내 이야기 화면을 그대로 보여 주거나 읽어 주면 안 돼요',
     '마지막에 범인을 투표해요. 범인이 혼자 가장 많은 표를 받으면 셋이 이기고, 아니면 범인이 이겨요',
     '사람마다 목표가 달라요. 이룬 만큼 점수를 받아요 (10점 만점)',
