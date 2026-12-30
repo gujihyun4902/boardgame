@@ -159,7 +159,6 @@ const CSS = `
 .li-spots button.gone{background:#e6dcc9;font-size:13px}
 .li-c{padding:12px 0;border-top:1px solid var(--line)}.li-c:first-of-type{border-top:0}.li-c p{margin:4px 0 8px}
 .li-row{display:flex;flex-wrap:wrap;gap:6px}.li-row button,.li-row span{min-height:44px;border:0;border-radius:9px;background:var(--chip);padding:6px 12px;display:inline-flex;align-items:center;font-size:14px}.li-row button.on{background:var(--ink);color:#fff}
-.li-who{display:flex;gap:8px;margin:0 0 12px}.li-who div{flex:1;min-width:0;text-align:center;font-size:12px;line-height:1.35}.li-who img{width:52px;height:52px;border-radius:50%;object-fit:cover;object-position:50% 10%;display:block;margin:0 auto 4px;background:#26304a}
 .li-n{padding:8px 0;border-top:1px solid var(--line)}.li-form{display:flex;gap:6px;margin:8px 0 12px}.li-form input{flex:1;min-width:0;min-height:46px;font:inherit;font-size:16px;border:1px solid var(--soft);border-radius:9px;padding:0 10px;background:#fff;color:var(--ink)}.li-form button{min-height:46px;border:0;border-radius:9px;background:var(--accent);color:#fff;padding:0 14px;flex:none}
 .li-q{margin-bottom:16px}.li-q b{display:block;margin-bottom:6px}
 /* 단서: 배치는 그대로, 색만 */
@@ -170,6 +169,29 @@ const CSS = `
 .li-msg{background:#fff9ec;border-radius:10px;padding:8px 12px;margin-bottom:8px}.li-msg small{display:block}.li-flip{background:#fff9ec;border-radius:12px;padding:14px;margin-top:14px}
 .li-case{display:flex;gap:12px;align-items:center;width:100%;min-height:84px;text-align:left;border:0;border-radius:12px;background:#fff9ec;padding:10px;margin-bottom:10px}.li-case img,.li-case .lk{width:96px;height:64px;border-radius:8px;object-fit:cover;flex:none;background:var(--line);display:flex;align-items:center;justify-content:center;font-size:24px}.li-case b{display:block;font-size:17px}
 .li{position:relative}.li-over{position:absolute;inset:0;z-index:5;background:#15131ccc;border-radius:12px;display:flex;align-items:center;justify-content:center;padding:16px}.li-over>div{background:var(--card);border-radius:14px;padding:20px;width:100%;max-width:420px}.li-over h2{margin:0 0 6px;font-size:22px}
+/* 얼굴 줄과 대화칸. 넓은 화면은 왼쪽 이야기·오른쪽 대화, 폰은 아래에서 접었다 펴요 */
+body:has(#play:not([hidden]) .li.chat) .ct-bub,.li.chat .ct-hd,.li.chat .ct-quick,.li-face[hidden]{display:none!important}
+#play:has(.li.named) .scorebar{display:none!important}#play:has(.li.named) .ghead{margin-bottom:10px}
+.li-face{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;flex:none}.li-face button{border:0;border-radius:10px;background:var(--card);padding:5px 3px;min-width:0;display:flex;flex-direction:column;align-items:center;line-height:1.25;font-size:13px}
+.li-face button.cur{background:var(--chip)}.li-face img{width:38px;height:38px;border-radius:9px;object-fit:cover;border:2px solid var(--c);flex:none}.li-face span{min-width:0;max-width:100%}.li-face b,.li-face small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.li-face small{font-size:11px}
+.li-info{position:absolute;z-index:4;left:0;width:min(400px,100%);background:var(--card);border:3px solid var(--c);border-radius:14px;padding:14px;display:flex;flex-wrap:wrap;gap:14px;box-shadow:0 8px 24px #15131c55}.li-info img{width:112px;height:112px;border-radius:10px;object-fit:cover;flex:none}.li-info h3{margin:0}.li-info p{margin:6px 0 0}.li-info small{display:block}.li-info>div{flex:1;min-width:0}.li-info label{flex:1 0 100%;font-size:14px;font-weight:700}.li-info textarea{display:block;width:100%;height:112px;resize:vertical;margin-top:6px;border:1px solid var(--soft);border-radius:9px;padding:8px 10px;font:inherit;font-weight:400;font-size:16px;line-height:1.5;background:#fff;color:#25223a;-webkit-user-select:text;user-select:text}.li-face button{position:relative}.li-face u{position:absolute;top:4px;right:4px;text-decoration:none;font-size:11px;line-height:17px;padding:0 5px;border-radius:6px;background:var(--b);color:var(--t)}
+.li-chat{display:flex;flex-direction:column;min-height:0;flex:none;background:var(--card);border-radius:12px;overflow:hidden}.li-bar{border:0;background:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;text-align:left;width:100%;flex:none}.li-bar b{flex:none}.li-bar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.li-bar i{font-style:normal;font-size:13px;color:var(--soft);flex:none}.li-bar em{font-style:normal;background:#c23b22;color:#fff;border-radius:10px;font-size:12px;line-height:20px;padding:0 7px;flex:none}
+.li-talk{flex:1;min-height:0;display:none;position:relative}.li.open .li-talk{display:flex}.li.open .li-chat{height:46%}.li.open .li-bar span,.li.open .li-bar em{visibility:hidden}
+.li-talk .ct-list{gap:0;font-size:16px;padding:0 14px 8px;overscroll-behavior:contain}.li-talk .ct-in{padding:8px 10px 10px}.li-talk .ct-in button{color:#fff;font-size:15px;border:0}
+.li-m{display:grid;grid-template-columns:40px minmax(0,1fr);gap:9px;margin-top:12px;--b:#eee;--t:var(--ink)}.li-m>button{border:0;padding:0;background:none;width:40px;height:40px}.li-m img,.li-m .ltr{width:40px;height:40px;border-radius:10px;object-fit:cover;border:2px solid var(--c);display:block}.li-m .ltr{background:var(--c);color:#fff;text-align:center;line-height:36px;font-weight:700}
+.li-m .nm{display:block;font-size:15px;line-height:1.3;font-weight:700;color:var(--t)}.li-m .nm small{font-weight:400;margin-left:6px}.li-m p{margin:4px 0 0;width:fit-content;max-width:100%;background:var(--b);border-radius:12px;padding:5px 12px;line-height:1.45;color:#25223a}.li-m.me{display:block}.li-m.me p{margin-left:auto;max-width:82%}
+.li .s0{--c:#f0705a;--b:#ffc9bd;--t:#a3331f}.li .s1{--c:#5b7cf0;--b:#dfe6ff;--t:#2f49ac}.li .s2{--c:#35b487;--b:#d3f1e2;--t:#12694b}.li .s3{--c:#eda21f;--b:#ffe8b8;--t:#7d4f00}
+.li-new{position:absolute;left:50%;transform:translateX(-50%);bottom:66px;border:0;border-radius:18px;min-height:36px;padding:0 16px;background:#34405f;color:#fff!important;font-weight:700}.li-new[hidden]{display:none}
+@media (max-width:899px) and (max-height:760px){.li.open .li-face{display:none}}
+@media (min-width:900px){
+#app:has(#play:not([hidden]) .li.chat){max-width:1240px}
+.li.chat{display:grid;grid-template-columns:minmax(380px,460px) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px 14px;font-size:16px}
+.li.chat .li-hd,.li.chat .li-face{grid-column:1/-1}.li.chat .li-hd{grid-row:1}.li.chat .li-face{grid-row:2;gap:12px}.li.chat .li-main{grid-row:3;grid-column:1}.li.chat .li-nav{grid-row:4;grid-column:1}.li.chat .li-chat{grid-row:3/5;grid-column:2;height:auto}
+.li.chat .li-talk{display:flex}.li-bar{pointer-events:none;padding:0 18px;border-bottom:1px solid var(--line)}.li-bar span,.li-bar i,.li-bar em{display:none}
+.li-face button{flex-direction:row;gap:10px;padding:7px;text-align:left;font-size:16px}.li-face img{width:52px;height:52px}.li-face small{font-size:13px}
+.li-talk .ct-list{font-size:18px;padding:0 18px 10px}.li-m{grid-template-columns:46px minmax(0,1fr);gap:11px}.li-m>button,.li-m img,.li-m .ltr{width:46px;height:46px}.li-m .ltr{line-height:42px}.li-m .nm{font-size:16px}
+.li-hd b{font-size:20px}.li-hd span{font-size:20px;font-weight:700}
+}
 `;
 
 function view(ctx) {
@@ -177,17 +199,17 @@ function view(ctx) {
   const IMG = (k) => new URL(`../../assets/${D.META.id}/${k}.webp`, import.meta.url).href;
   use({ ep: 0 }); ctx.theme(D.META.theme);
   const bots = names.some((_, i) => ctx.isBot(i)), test = /[?&]inntest\b/.test(location.search);
-  ctx.board.innerHTML = `<style>${CSS}</style><div class="li"><div class="li-hd"><b></b><span></span><button type="button" hidden>멈춤</button></div><div class="li-main"></div><div class="li-nav"></div></div>`;
+  ctx.board.innerHTML = `<style>${CSS}</style><div class="li"><div class="li-hd"><b></b><span></span><button type="button" hidden>멈춤</button></div><div class="li-face" hidden></div><div class="li-main"></div><div class="li-nav"></div><div class="li-chat" hidden><button class="li-bar" type="button" data-a="fold"><b>대화</b><span></span><em hidden></em><i>펴기</i></button><div class="li-talk"></div></div></div>`;
   const $ = (q) => ctx.board.querySelector(q), root = $('.li'), main = $('.li-main'), nav = $('.li-nav');
   // 데구리랑 하면 이야기만 미리 알게 돼서 못 하는 게임이 돼요. 그래서 막아요
   if ((bots || me < 0) && !test) {
     $('.li-hd b').textContent = bots ? '사람 넷이 필요해요' : '구경은 할 수 없어요';
-    nav.remove();
+    nav.remove(); $('.li-chat').remove();
     main.innerHTML = `<img class="li-pic" src="${IMG('cover')}" alt=""><h3>이 사건은 딱 한 번만 할 수 있어요</h3><p>${bots ? '거짓말하고 떠드는 게임이라 데구리로는 빈자리를 채울 수 없어요. 미리 보면 범인을 알게 돼서 다시 할 수도 없고요.' : '이야기를 알게 되면 나중에 직접 할 수 없어요.'}</p><p>뒤로 나가서 <b>방 만들기</b>로 친구 셋을 불러 주세요. 한 시간 반쯤 걸려요.</p>`;
     return { draw() {} };
   }
 
-  let S = null, tab = 'now', page = 0, pub = 0, vote = [-1, -1, -1, -1], to = -1, text = '', lastPh = -9, lastEp = -1, bookPage = 0, known = new Set(), over = [], fresh = new Set(), bookY = 0, was = null, left = 0, at = Date.now(), warned = false, sharing = -1, seenNotes = 0, seenCards = 0, busy = false;
+  let S = null, tab = 'now', page = 0, pub = 0, vote = [-1, -1, -1, -1], to = -1, text = '', lastPh = -9, lastEp = -1, lastRole = '', bookPage = 0, known = new Set(), over = [], fresh = new Set(), bookY = 0, was = null, left = 0, at = Date.now(), warned = false, sharing = -1, seenNotes = 0, seenCards = 0, busy = false;
   const nameOf = (p) => `${D.ROLES[S.role[p]].name}`;
   const full = (p) => `${nameOf(p)} (${names[p]})`;
   const mine = () => S.cards.map((c, i) => i).filter((i) => S.cards[i].o === me);
@@ -217,7 +239,69 @@ function view(ctx) {
     return ok;
   }
 
-  const who = () => `<div class="li-who">${D.ROLES.map((r, i) => `<div><img src="${IMG(r.key)}" alt=""><b>${r.name}</b><br>${esc(names[roleP(S, i)])}</div>`).join('')}</div>`;
+  // 얼굴 줄: 누르면 처음에 봤던 기본 정보가 나와요
+  const face = $('.li-face'); let info = -1, shown = '';
+  // 사람마다 적는 내 메모. 이 기기에만 저장돼요
+  const memoKey = (p) => `bg_fourlies_memo_${D.META.id}_${D.ROLES[S.role[p]].key}`;
+  const memo = (p) => { try { return localStorage.getItem(memoKey(p)) || ''; } catch { return ''; } };
+  function faces() {
+    const on = S.ph > 0 && !S.role.includes(-1);
+    root.classList.toggle('named', on); face.hidden = !on; if (!on) info = -1;
+    const h = on ? names.map((n, p) => { const x = D.ROLES[S.role[p]]; return `<button type="button" class="s${p}${info === p ? ' cur' : ''}" data-who="${p}"><img src="${IMG(x.key)}" alt=""><span><b>${x.name}</b><small>${esc(n)}${p === me ? ' (나)' : ''}${memo(p).trim() ? '<u>메모</u>' : ''}</small></span></button>`; }).join('') : '';
+    if (face.dataset.h !== h) { face.innerHTML = h; face.dataset.h = h; }
+    const old = $('.li-info'), key = info < 0 ? '' : S.ep + ':' + info + ':' + S.role[info];
+    if (old && key === shown) return;   // 메모를 쓰는 중이면 그대로 둬요
+    if (old) old.remove();
+    shown = key; if (info < 0) return;
+    const x = D.ROLES[S.role[info]];
+    root.insertAdjacentHTML('beforeend', `<div class="li-info s${info}"><img src="${IMG(x.key)}" alt=""><div><h3>${x.name}</h3><small>${esc(names[info])}</small><p><b>${x.tag}</b></p><p>${x.intro}</p></div><label>내 메모 (나만 봐요)<textarea maxlength="2000" placeholder="수상한 점, 했던 말을 적어 두세요"></textarea></label></div>`);
+    const el = $('.li-info'), ta = el.querySelector('textarea'), who = info; ta.value = memo(who);
+    ta.oninput = () => { try { localStorage.setItem(memoKey(who), ta.value); } catch { ctx.toast('이 기기에는 메모를 저장할 수 없어'); } faces(); };
+    ta.onkeydown = (e) => e.stopPropagation();
+    const b = face.children[info], up = b.offsetHeight ? b : $('.li-hd');
+    el.style.top = up.offsetTop + up.offsetHeight + 6 + 'px';
+    el.style.left = Math.max(0, Math.min(b.offsetLeft, root.clientWidth - el.offsetWidth)) + 'px';
+  }
+  // 대화칸: 공용 대화를 붙이고, 이름을 역할 이름과 얼굴로 바꿔 그려요. 지난 말을 읽는 중이면 끌어내리지 않아요
+  const box = $('.li-chat'), talk = $('.li-talk'), bar = $('.li-bar'); let log = [], raw = [], stick = true, keep = 0, miss = 0, list = null, eye = null, drawn = '';
+  const wide = () => matchMedia('(min-width:900px)').matches, seen = () => wide() || root.classList.contains('open');
+  function talkDraw() {
+    if (!list) return;
+    const has = S && S.role && !S.role.includes(-1) && S.ph > 0; let h = '', last = null;
+    for (const m of log) {
+      if (m.s) { h += (last ? '</div></div>' : '') + `<div class="ct-sys">${esc(m.t)}</div>`; last = null; continue; }
+      const p = m.me ? me : names.indexOf(m.n), id = m.me ? '*' : m.n;
+      if (last !== id) {
+        const x = has && p >= 0 ? D.ROLES[S.role[p]] : null;
+        h += (last ? '</div></div>' : '') + `<div class="li-m s${p < 0 ? 1 : p}${m.me ? ' me' : ''}">` + (m.me ? '<div>' : `<button type="button" ${x ? `data-who="${p}"` : 'disabled'}>${x ? `<img src="${IMG(x.key)}" alt="">` : `<span class="ltr">${esc(m.n[0] || '?')}</span>`}</button><div><span class="nm">${x ? `${x.name}<small>${esc(m.n)}</small>` : esc(m.n)}</span>`);
+        last = id;
+      }
+      h += `<p>${esc(m.t)}</p>`;
+    }
+    if (last) h += '</div></div>';
+    list.innerHTML = h; drawn = h; eye.takeRecords();
+    list.scrollTop = stick ? list.scrollHeight : keep;
+    const l = log[log.length - 1], w = l && !l.s ? (l.me ? '나' : has && names.indexOf(l.n) >= 0 ? nameOf(names.indexOf(l.n)) : l.n) + ': ' + l.t : '';
+    bar.querySelector('span').textContent = w; const em = bar.querySelector('em'); em.hidden = !miss || seen(); em.textContent = miss;
+    talk.querySelector('.li-new').hidden = stick || !miss;
+  }
+  function talkRead() {
+    const now = [...list.children].map((e) => e.classList.contains('ct-sys') ? { s: 1, t: e.textContent } : e.classList.contains('me') ? { me: 1, t: e.textContent } : (() => { const n = e.querySelector('.n').textContent; return { n, t: e.querySelector('.t').textContent.slice(n.length) }; })());
+    const key = now.map((m) => JSON.stringify(m)); let k = Math.min(raw.length, key.length);   // 지난번과 겹치는 만큼 빼고 새 말만 이어 붙여요 (공용 대화는 60줄까지만 보여 줘요)
+    while (k && raw.slice(-k).join() !== key.slice(0, k).join()) k--;
+    const add = now.slice(k); raw = key; log = [...log, ...add].slice(-500);
+    if (add.some((m) => m.me)) { stick = true; miss = 0; } else if (!stick || !seen()) miss += add.filter((m) => !m.s).length;
+    talkDraw();
+  }
+  if (ctx.chat && ctx.chat.mount(talk)) {
+    box.hidden = false; root.classList.add('chat'); list = talk.querySelector('.ct-list');
+    talk.insertAdjacentHTML('beforeend', '<button class="li-new" type="button" data-a="new" hidden>새 말 보기 ↓</button>');
+    list.addEventListener('scroll', () => { if (!list.clientHeight) return; keep = list.scrollTop; stick = list.scrollHeight - keep - list.clientHeight < 40; if (stick && miss) { miss = 0; talk.querySelector('.li-new').hidden = true; } }, { passive: true });
+    eye = new MutationObserver(() => { if (list.innerHTML !== drawn) talkRead(); }); eye.observe(list, { childList: true });
+    talkRead();
+  } else box.remove();
+  const fold = (on) => { root.classList.toggle('open', on); bar.querySelector('i').textContent = on ? '접기' : '펴기'; if (on) { stick = true; miss = 0; } info = -1; faces(); talkDraw(); };
+
   const readyBtn = (label) => {
     const left = names.filter((_, p) => !S.ready[p]);
     return S.ready[me] ? `<button class="li-go off" data-a="un">기다리는 중: ${esc(left.join(', '))}<br><small>누르면 취소</small></button>` : `<button class="li-go" data-a="rdy">${label}</button>`;
@@ -262,9 +346,9 @@ function view(ctx) {
     if (ph < 0) return casesHtml();
     if (ph === 0) return `<h3>누가 될까요?</h3><p>마음에 드는 인물을 한 명 골라요. 누가 범인인지는 고른 뒤에 자기 이야기에서 알게 돼요.</p><div class="li-roles">${D.ROLES.map((r, i) => { const p = roleP(S, i); return `<button class="li-role" data-pick="${i}" ${p >= 0 || S.role[me] >= 0 ? 'disabled' : ''}><img src="${IMG(r.key)}" alt=""><div><b>${r.name}</b>${p >= 0 ? `<b>${esc(names[p])}</b>` : ''}${r.tag}<br>${r.intro}</div></button>`; }).join('')}</div><button class="li-go off" style="margin-top:14px" data-a="cases">다른 사건 고르기</button>`;
     if (ph === 1) return `<img class="li-pic" src="${IMG('cover')}" alt=""><h3>몰래 읽어 주세요</h3><p>아래 <b>내 이야기</b>를 끝까지 읽어요. ${D.T.read} 게임 중에도 언제든 다시 볼 수 있어요.</p><p>화면을 남에게 보여 주지 마세요.</p>${readyBtn('다 읽었어요')}`;
-    if (ph === 2) return who() + pager(D.PUBLIC, pub, 'pub') + `<p style="margin-top:14px">${D.T.open} <small>(10분)</small></p>${msgsHtml()}${readyBtn('첫 번째 조사 시작하기')}`;
+    if (ph === 2) return pager(D.PUBLIC, pub, 'pub') + `<p style="margin-top:14px">${D.T.open} <small>(10분)</small></p>${msgsHtml()}${readyBtn('첫 번째 조사 시작하기')}`;
     if (rdOf(ph)) return searchHtml();
-    if (ph === 4 || ph === 6) return who() + airHtml() + `<h3>${ph === 4 ? '무엇을 찾았나요?' : '마지막 토론이에요'}</h3><p>${ph === 4 ? '찾은 단서를 공개하거나, 숨기거나, 한 사람에게만 보여 주세요. 둘이서만 할 말은 쪽지로 보내요. <small>(15분)</small>' : D.T.last + ' <small>(20분)</small>'}</p>${msgsHtml()}${airNow(S) >= 0 && !S.air[airNow(S)].some((v) => v[0] === me) ? '' : readyBtn(ph === 4 ? '두 번째 조사 시작하기' : '투표하러 가기')}${flipHtml()}<details style="margin-top:14px"><summary>사건 다시 보기</summary><div style="margin-top:10px">${pager(D.PUBLIC, pub, 'pub')}</div></details>`;
+    if (ph === 4 || ph === 6) return airHtml() + `<h3>${ph === 4 ? '무엇을 찾았나요?' : '마지막 토론이에요'}</h3><p>${ph === 4 ? '찾은 단서를 공개하거나, 숨기거나, 한 사람에게만 보여 주세요. 둘이서만 할 말은 쪽지로 보내요. <small>(15분)</small>' : D.T.last + ' <small>(20분)</small>'}</p>${msgsHtml()}${airNow(S) >= 0 && !S.air[airNow(S)].some((v) => v[0] === me) ? '' : readyBtn(ph === 4 ? '두 번째 조사 시작하기' : '투표하러 가기')}${flipHtml()}<details style="margin-top:14px"><summary>사건 다시 보기</summary><div style="margin-top:10px">${pager(D.PUBLIC, pub, 'pub')}</div></details>`;
     if (ph === 7) {
       if (S.votes[me]) return `<h3>투표했어요</h3><p>기다리는 중: ${esc(names.filter((_, p) => !S.votes[p]).join(', '))}</p>`;
       return `<p>이제 말은 그만! 각자 몰래 골라요.</p>` + D.QUESTIONS.map((q, i) => { const o = q.o === 'roles' ? D.ROLES.map((r) => r.name) : q.o; return `<div class="li-q"><b>${i + 1}. ${q.q}</b><div class="li-row">${o.map((t, j) => i === 0 && j === S.role[me] ? '' : `<button data-v="${i},${j}" class="${vote[i] === j ? 'on' : ''}">${t}</button>`).join('')}</div></div>`; }).join('') + `<button class="li-go" data-a="vote" ${vote.includes(-1) ? 'disabled' : ''}>이대로 투표하기</button>`;
@@ -281,7 +365,7 @@ function view(ctx) {
     const list = [...D.BOOK[r], { h: '나의 목표', x: r === D.CULPRIT ? '거짓말로 버티세요. 범인이라는 것만은 끝까지 인정하지 마세요.' : '당신은 범인이 아닙니다. 하지만 비밀을 숨기려고 거짓말해도 됩니다.' }];
     if (D.FLIPS) list.splice(-1, 0, { h: '잠깐만요! 카드', x: `토론에서 몰렸을 때 한 번 꺼낼 수 있어요. 모두에게 보여요.\n\n**${D.FLIPS[r].h}**\n${D.FLIPS[r].x}` });
     bookPage = Math.min(bookPage, list.length - 1);
-    return `<small>${D.ROLES[r].name} · ${D.ROLES[r].room} · 나만 보는 화면</small>` + pager(list, bookPage, 'book') + (bookPage === list.length - 1 ? `<div style="margin-top:14px">${goalsHtml(r)}</div>` : '');
+    return `<small>${D.ROLES[r].name} · ${D.ROLES[r].room || D.ROLES[r].tag} · 나만 보는 화면</small>` + pager(list, bookPage, 'book') + (bookPage === list.length - 1 ? `<div style="margin-top:14px">${goalsHtml(r)}</div>` : '');
   }
   function cardsHtml() {
     const m = mine(), v = visible(), can = S.ph >= 3 && S.ph <= 6;
@@ -319,7 +403,7 @@ function view(ctx) {
     const open = !!main.querySelector('details[open]'), y = main.scrollTop;
     if (tab === 'notes') seenNotes = myNotes().length;
     if (tab === 'cards' && S.ph >= 0) { seenCards = visible().length; for (const i of [...mine(), ...visible()]) if (!known.has(i)) { known.add(i); fresh.add(i); } }
-    $('.li-hd b').textContent = S.ph < 0 ? '사건 고르기' : S.ph === 8 ? D.T.truth : PH[S.ph]; clock();
+    $('.li-hd b').textContent = S.ph < 0 ? '사건 고르기' : S.ph === 8 ? D.T.truth : PH[S.ph]; clock(); faces();
     main.innerHTML = { now: nowHtml, book: bookHtml, cards: cardsHtml, notes: notesHtml }[tab]();
     nav.innerHTML = TABS.map(([k, t]) => `<button data-tab="${k}" class="${k === tab ? 'cur' : ''}">${t}${(k === 'notes' && myNotes().length > seenNotes) || (k === 'cards' && visible().length > seenCards) ? '<i></i>' : ''}</button>`).join('');
     const d = main.querySelector('details'); if (d && open) d.open = true;
@@ -350,7 +434,7 @@ function view(ctx) {
   const stop = (on) => push({ t: 'stop', on: on ? 1 : 0, left: Math.round(timed() ? leftNow() / 1000 : 0) });
   const onKey = (e) => {
     if (e.key !== 'Escape' || e.repeat || e.isComposing || !S || S.ph < 0 || S.ph > 7) return;
-    e.preventDefault(); e.stopPropagation(); stop(!S.stop);
+    e.preventDefault(); e.stopPropagation(); if (info >= 0) { info = -1; return faces(); } stop(!S.stop);
   };
   addEventListener('keydown', onKey, true);
 
@@ -363,8 +447,12 @@ function view(ctx) {
     if (await push({ t: 'note', to, x })) { text = ''; const i = main.querySelector('input'); if (i) i.value = ''; }
   };
   root.onclick = (e) => {
+    if (info >= 0 && !e.target.closest('[data-who],.li-info')) { info = -1; faces(); }
     const b = e.target.closest('button'); if (!b || b.disabled || nav.contains(b)) return;
     const d = b.dataset;
+    if (d.who) { info = info === +d.who ? -1 : +d.who; ctx.sound('tap'); return faces(); }
+    if (d.a === 'fold') return fold(!root.classList.contains('open'));
+    if (d.a === 'new') { stick = true; miss = 0; return talkDraw(); }
     if (b.parentNode === $('.li-hd')) stop(true);
     else if (d.a === 'go') stop(false);
     else if (d.a === 'close') { over.shift(); render(); }
@@ -407,10 +495,11 @@ function view(ctx) {
         if (over.length) ctx.sound('tap');
       } else over = [];
       render(moved);
+      const rk = s.ph > 0 ? s.ep + ':' + s.role.join() : ''; if (rk !== lastRole) { lastRole = rk; talkDraw(); }
     },
     // 늦게 들어온 폰도 남은 시간을 맞춰요. 사건 고른 걸 놓친 폰은 같은 걸 눌러 보면 엔진이 지난 수를 다시 받아 와요
     peek(p, m) { if (S && m && S.ph < 0 && m.ph === 0 && CASES[m.ep]) return void push({ t: 'case', e: m.ep }, true); if (S && m && m.ph === S.ph && !S.stop && m.k === (S.stops || 0) && Number.isFinite(m.l) && m.l >= 0 && m.l < leftNow() - 1500) { left = m.l; at = Date.now(); } },
-    dispose() { removeEventListener('keydown', onKey, true); },
+    dispose() { removeEventListener('keydown', onKey, true); if (eye) eye.disconnect(); },
   };
 }
 
