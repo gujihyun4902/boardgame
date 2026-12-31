@@ -188,7 +188,7 @@ body:has(#play:not([hidden]) .li.chat) .ct-bub,.li.chat .ct-hd,.li.chat .ct-quic
 .li-talk{flex:1;min-height:0;display:none;position:relative}.li.open .li-talk{display:flex}.li.open .li-chat{height:46%}.li.open .li-bar span,.li.open .li-bar em{visibility:hidden}
 .li-talk .ct-list{gap:0;font-size:16px;padding:0 14px 8px;overscroll-behavior:contain}.li-talk .ct-in{padding:8px 10px 10px}.li-talk .ct-in button{color:#fff;font-size:15px;border:0}
 .li-m{display:grid;grid-template-columns:40px minmax(0,1fr);gap:9px;margin-top:12px;--b:#eee;--t:var(--ink)}.li-m>button{border:0;padding:0;background:none;width:40px;height:40px}.li-m img,.li-m .ltr{width:40px;height:40px;border-radius:10px;object-fit:cover;border:2px solid var(--c);display:block}.li-m .ltr{background:var(--c);color:#fff;text-align:center;line-height:36px;font-weight:700}
-.li-m .nm{display:block;font-size:15px;line-height:1.3;font-weight:700;color:var(--t)}.li-m .nm small{font-weight:400;margin-left:6px}.li-m p{margin:4px 0 0;width:fit-content;max-width:100%;background:var(--b);border-radius:12px;padding:5px 12px;line-height:1.45;color:#25223a}.li-m.me{display:block}.li-m.me p{margin-left:auto;max-width:82%}.li-m p.cl{background:#fff;border:2px solid var(--c);padding:9px 14px 11px;max-width:min(560px,100%)}.li-m.me p.cl{max-width:min(560px,92%)}.li-m .cl small{display:block;color:var(--t)}.li-m .cl b{display:block;margin-bottom:2px}.li-m .cl span b{display:inline}.li-c[draggable=true]{cursor:grab}.li-chat.drop{box-shadow:inset 0 0 0 3px var(--accent)}
+.li-m .nm{display:block;font-size:15px;line-height:1.3;font-weight:700;color:var(--t)}.li-m .nm small{font-weight:400;margin-left:6px}.li-m p{margin:4px 0 0;width:fit-content;max-width:100%;background:var(--b);border-radius:12px;padding:5px 12px;line-height:1.45;color:#25223a}.li-m.me{display:block}.li-m.me p{margin-left:auto;max-width:82%}.li-m p.cl{background:#fff;border:2px solid var(--c);padding:9px 14px 11px;max-width:min(560px,100%)}.li-m.me p.cl{max-width:min(560px,92%)}.li-m.an{display:block;--c:var(--soft);--t:var(--soft)}.li-m.an p.cl{margin-left:auto;margin-right:auto}.li-m .cl small{display:block;color:var(--t)}.li-m .cl b{display:block;margin-bottom:2px}.li-m .cl span b{display:inline}.li-c[draggable=true]{cursor:grab}.li-chat.drop{box-shadow:inset 0 0 0 3px var(--accent)}
 .li .s0{--c:#f0705a;--b:#ffc9bd;--t:#a3331f}.li .s1{--c:#5b7cf0;--b:#dfe6ff;--t:#2f49ac}.li .s2{--c:#35b487;--b:#d3f1e2;--t:#12694b}.li .s3{--c:#eda21f;--b:#ffe8b8;--t:#7d4f00}
 .li-new{position:absolute;left:50%;transform:translateX(-50%);bottom:66px;border:0;border-radius:18px;min-height:36px;padding:0 16px;background:#34405f;color:#fff!important;font-weight:700}.li-new[hidden]{display:none}
 @media (max-width:899px) and (max-height:760px){.li.open .li-face{display:none}}
@@ -282,6 +282,7 @@ function view(ctx) {
     if (!list) return;
     const has = S && S.role && !S.role.includes(-1) && S.ph > 0; let h = '', last = null;
     for (const m of log) {
+      if (m.a) { h += (last ? '</div></div>' : '') + `<div class="li-m an"><p class="cl"><small>${esc(m.k)}</small><b>${esc(m.h)}</b><span>${rich(m.x)}</span></p></div>`; last = null; continue; }
       if (m.s) { h += (last ? '</div></div>' : '') + `<div class="ct-sys">${esc(m.t)}</div>`; last = null; continue; }
       const p = m.me ? me : names.indexOf(m.n), id = m.me ? '*' : m.n;
       if (last !== id) {
@@ -294,18 +295,18 @@ function view(ctx) {
     if (last) h += '</div></div>';
     list.innerHTML = h; drawn = h; eye.takeRecords();
     list.scrollTop = stick ? list.scrollHeight : keep;
-    const l = log[log.length - 1], w = l && !l.s ? (l.me ? '나' : has && names.indexOf(l.n) >= 0 ? nameOf(names.indexOf(l.n)) : l.n) + ': ' + l.t : '';
+    const l = log[log.length - 1], w = l && l.a ? l.t : l && !l.s ? (l.me ? '나' : has && names.indexOf(l.n) >= 0 ? nameOf(names.indexOf(l.n)) : l.n) + ': ' + l.t : '';
     bar.querySelector('span').textContent = w; const em = bar.querySelector('em'); em.hidden = !miss || seen(); em.textContent = miss;
     talk.querySelector('.li-new').hidden = stick || !miss;
   }
-  // 누가 단서를 보여주면 글 전체를 그 사람 말풍선으로 대화에 넣어요. 한 사람에게만 보여준 건 둘에게만 떠요
+  // 단서를 보여주면 글 전체를 대화에 넣어요. 모두에게 공개한 건 누가 냈는지 안 보여요. 한 사람에게만 보여준 건 둘에게만 떠요
   function talkClues(o, s) {
     if (!list || s.ph < 1) return;
     const add = [];
     s.cards.forEach((c, i) => {
       if (c.o < 0) return; const w = o && o.ep === s.ep && o.ph >= 1 ? o.cards[i] : { pub: 0, seen: [] }, [h, x] = D.CARDS[i];
       const put = (k) => add.push({ n: names[c.o], me: c.o === me, k: `${placeOf(i).name} 단서 · ${k}`, h, x, t: `단서 <${h}>` });
-      if (c.pub && !w.pub) put('모두에게'); else if (!c.pub) c.seen.forEach((p) => { if (!w.seen.includes(p) && (c.o === me || p === me)) put(p === me ? '나에게만' : `${D.ROLES[s.role[p]].name}에게만`); });
+      if (c.pub && !w.pub) add.push({ a: 1, k: `${placeOf(i).name} 단서`, h, x, t: `단서 <${h}>` }); else if (!c.pub) c.seen.forEach((p) => { if (!w.seen.includes(p) && (c.o === me || p === me)) put(p === me ? '나에게만' : `${D.ROLES[s.role[p]].name}에게만`); });
     });
     if (!add.length) return;
     log = [...log, ...add].slice(-500);
@@ -403,7 +404,7 @@ function view(ctx) {
       else if (own) {
         foot = c.seen.length ? `<small class="own">보여 준 사람: ${c.seen.map(nameOf).join(', ')}</small>` : '';
         if (can) foot += `<div class="li-row">${sharing === i ? names.map((_, p) => p === me || c.seen.includes(p) ? '' : `<button data-show="${i},${p}">${nameOf(p)}</button>`).join('') + '<button data-share="-1">취소</button>' : `<button data-pubc="${i}">${list ? '채팅창에 보여주기' : '모두에게 공개'}</button><button data-share="${i}">한 사람에게만</button>`}</div>`;
-      } else foot = `<small class="${c.pub ? 'open' : 'own'}">${c.pub ? nameOf(c.o) + ' 공개' : nameOf(c.o) + ' 몰래 보여 줌'}</small>`;
+      } else foot = `<small class="${c.pub ? 'open' : 'own'}">${c.pub ? '모두에게 공개된 단서' : nameOf(c.o) + ' 몰래 보여 줌'}</small>`;
       return `<div class="li-c k${Math.floor(i / 4) % 6}"${own && !c.pub && can && list ? ` draggable="true" data-drag="${i}"` : ''}><small class="plc">${placeOf(i).name}</small><h3>${t}${fresh.has(i) ? '<i>새 단서</i>' : ''}${c.pub ? '<i class="op">공개</i>' : own ? '' : '<i class="se">몰래 봄</i>'}</h3><p>${rich(x)}</p>${foot}</div>`;
     };
     const fl = [0, 1, 2, 3].filter((p) => S.flip[p]), box = S.ph < 0 ? [] : inbox();
