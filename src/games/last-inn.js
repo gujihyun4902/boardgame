@@ -188,7 +188,7 @@ body:has(#play:not([hidden]) .li.chat) .ct-bub,.li.chat .ct-hd,.li.chat .ct-quic
 .li-talk{flex:1;min-height:0;display:none;position:relative}.li.open .li-talk{display:flex}.li.open .li-chat{height:46%}.li.open .li-bar span,.li.open .li-bar em{visibility:hidden}
 .li-talk .ct-list{gap:0;font-size:16px;padding:0 14px 8px;overscroll-behavior:contain}.li-talk .ct-in{padding:8px 10px 10px}.li-talk .ct-in button{color:#fff;font-size:15px;border:0}
 .li-m{display:grid;grid-template-columns:40px minmax(0,1fr);gap:9px;margin-top:12px;--b:#eee;--t:var(--ink)}.li-m>button{border:0;padding:0;background:none;width:40px;height:40px}.li-m img,.li-m .ltr{width:40px;height:40px;border-radius:10px;object-fit:cover;border:2px solid var(--c);display:block}.li-m .ltr{background:var(--c);color:#fff;text-align:center;line-height:36px;font-weight:700}
-.li-m .nm{display:block;font-size:15px;line-height:1.3;font-weight:700;color:var(--t)}.li-m .nm small{font-weight:400;margin-left:6px}.li-m p{margin:4px 0 0;width:fit-content;max-width:100%;background:var(--b);border-radius:12px;padding:5px 12px;line-height:1.45;color:#25223a}.li-m.me{display:block}.li-m.me p{margin-left:auto;max-width:82%}
+.li-m .nm{display:block;font-size:15px;line-height:1.3;font-weight:700;color:var(--t)}.li-m .nm small{font-weight:400;margin-left:6px}.li-m p{margin:4px 0 0;width:fit-content;max-width:100%;background:var(--b);border-radius:12px;padding:5px 12px;line-height:1.45;color:#25223a}.li-m.me{display:block}.li-m.me p{margin-left:auto;max-width:82%}.li-m p.cl{background:#fff;border:2px solid var(--c);padding:9px 14px 11px;max-width:min(560px,100%)}.li-m.me p.cl{max-width:min(560px,92%)}.li-m .cl small{display:block;color:var(--t)}.li-m .cl b{display:block;margin-bottom:2px}.li-m .cl span b{display:inline}.li-c[draggable=true]{cursor:grab}.li-chat.drop{box-shadow:inset 0 0 0 3px var(--accent)}
 .li .s0{--c:#f0705a;--b:#ffc9bd;--t:#a3331f}.li .s1{--c:#5b7cf0;--b:#dfe6ff;--t:#2f49ac}.li .s2{--c:#35b487;--b:#d3f1e2;--t:#12694b}.li .s3{--c:#eda21f;--b:#ffe8b8;--t:#7d4f00}
 .li-new{position:absolute;left:50%;transform:translateX(-50%);bottom:66px;border:0;border-radius:18px;min-height:36px;padding:0 16px;background:#34405f;color:#fff!important;font-weight:700}.li-new[hidden]{display:none}
 @media (max-width:899px) and (max-height:760px){.li.open .li-face{display:none}}
@@ -289,7 +289,7 @@ function view(ctx) {
         h += (last ? '</div></div>' : '') + `<div class="li-m s${p < 0 ? 1 : p}${m.me ? ' me' : ''}">` + (m.me ? '<div>' : `<button type="button" ${x ? `data-who="${p}"` : 'disabled'}>${x ? `<img src="${IMG(x.key)}" alt="">` : `<span class="ltr">${esc(m.n[0] || '?')}</span>`}</button><div><span class="nm">${x ? `${x.name}<small>${esc(m.n)}</small>` : esc(m.n)}</span>`);
         last = id;
       }
-      h += `<p>${esc(m.t)}</p>`;
+      h += m.x ? `<p class="cl"><small>${esc(m.k)}</small><b>${esc(m.h)}</b><span>${rich(m.x)}</span></p>` : `<p>${esc(m.t)}</p>`;
     }
     if (last) h += '</div></div>';
     list.innerHTML = h; drawn = h; eye.takeRecords();
@@ -297,6 +297,20 @@ function view(ctx) {
     const l = log[log.length - 1], w = l && !l.s ? (l.me ? '나' : has && names.indexOf(l.n) >= 0 ? nameOf(names.indexOf(l.n)) : l.n) + ': ' + l.t : '';
     bar.querySelector('span').textContent = w; const em = bar.querySelector('em'); em.hidden = !miss || seen(); em.textContent = miss;
     talk.querySelector('.li-new').hidden = stick || !miss;
+  }
+  // 누가 단서를 보여주면 글 전체를 그 사람 말풍선으로 대화에 넣어요. 한 사람에게만 보여준 건 둘에게만 떠요
+  function talkClues(o, s) {
+    if (!list || s.ph < 1) return;
+    const add = [];
+    s.cards.forEach((c, i) => {
+      if (c.o < 0) return; const w = o && o.ep === s.ep && o.ph >= 1 ? o.cards[i] : { pub: 0, seen: [] }, [h, x] = D.CARDS[i];
+      const put = (k) => add.push({ n: names[c.o], me: c.o === me, k: `${placeOf(i).name} 단서 · ${k}`, h, x, t: `단서 <${h}>` });
+      if (c.pub && !w.pub) put('모두에게'); else if (!c.pub) c.seen.forEach((p) => { if (!w.seen.includes(p) && (c.o === me || p === me)) put(p === me ? '나에게만' : `${D.ROLES[s.role[p]].name}에게만`); });
+    });
+    if (!add.length) return;
+    log = [...log, ...add].slice(-500);
+    if (add.some((m) => m.me)) { stick = true; miss = 0; } else { if (!stick || !seen()) miss += add.length; if (o) ctx.sound('tap'); }
+    talkDraw();
   }
   function talkRead() {
     const now = [...list.children].map((e) => e.classList.contains('ct-sys') ? { s: 1, t: e.textContent } : e.classList.contains('me') ? { me: 1, t: e.textContent } : (() => { const n = e.querySelector('.n').textContent; return { n, t: e.querySelector('.t').textContent.slice(n.length) }; })());
@@ -361,7 +375,7 @@ function view(ctx) {
     if (ph === 1) return `<img class="li-pic" src="${IMG('cover')}" alt=""><h3>몰래 읽어 주세요</h3><p>아래 <b>내 이야기</b>를 끝까지 읽어요. ${D.T.read} 게임 중에도 언제든 다시 볼 수 있어요.</p><p>화면을 남에게 보여 주지 마세요.</p>${readyBtn('다 읽었어요')}`;
     if (ph === 2) return pager(D.PUBLIC, pub, 'pub') + `<p style="margin-top:14px">${D.T.open} <small>(10분)</small></p>${msgsHtml()}${readyBtn('첫 번째 조사 시작하기')}`;
     if (rdOf(ph)) return searchHtml();
-    if (ph === 4 || ph === 6) return airHtml() + `<h3>${ph === 4 ? '무엇을 찾았나요?' : '마지막 토론이에요'}</h3><p>${ph === 4 ? '찾은 단서를 공개하거나, 숨기거나, 한 사람에게만 보여 주세요. 둘이서만 할 말은 쪽지로 보내요. <small>(15분)</small>' : D.T.last + ' <small>(20분)</small>'}</p>${msgsHtml()}${airNow(S) >= 0 && !S.air[airNow(S)].some((v) => v[0] === me) ? '' : readyBtn(ph === 4 ? '두 번째 조사 시작하기' : '투표하러 가기')}${flipHtml()}<details style="margin-top:14px"><summary>사건 다시 보기</summary><div style="margin-top:10px">${pager(D.PUBLIC, pub, 'pub')}</div></details>`;
+    if (ph === 4 || ph === 6) return airHtml() + `<h3>${ph === 4 ? '무엇을 찾았나요?' : '마지막 토론이에요'}</h3><p>${ph === 4 ? '찾은 단서를 채팅창에 보여주거나, 숨기거나, 한 사람에게만 보여 주세요. 둘이서만 할 말은 쪽지로 보내요. <small>(15분)</small>' : D.T.last + ' <small>(20분)</small>'}</p>${msgsHtml()}${airNow(S) >= 0 && !S.air[airNow(S)].some((v) => v[0] === me) ? '' : readyBtn(ph === 4 ? '두 번째 조사 시작하기' : '투표하러 가기')}${flipHtml()}<details style="margin-top:14px"><summary>사건 다시 보기</summary><div style="margin-top:10px">${pager(D.PUBLIC, pub, 'pub')}</div></details>`;
     if (ph === 7) {
       if (S.votes[me]) return `<h3>투표했어요</h3><p>기다리는 중: ${esc(names.filter((_, p) => !S.votes[p]).join(', '))}</p>`;
       return `<p>이제 말은 그만! 각자 몰래 골라요.</p>` + D.QUESTIONS.map((q, i) => { const o = q.o === 'roles' ? D.ROLES.map((r) => r.name) : q.o; return `<div class="li-q"><b>${i + 1}. ${q.q}</b><div class="li-row">${o.map((t, j) => i === 0 && j === S.role[me] ? '' : `<button data-v="${i},${j}" class="${vote[i] === j ? 'on' : ''}">${t}</button>`).join('')}</div></div>`; }).join('') + `<button class="li-go" data-a="vote" ${vote.includes(-1) ? 'disabled' : ''}>이대로 투표하기</button>`;
@@ -388,9 +402,9 @@ function view(ctx) {
       if (own && c.pub) foot = '<small class="open">모두에게 공개했어요</small>';
       else if (own) {
         foot = c.seen.length ? `<small class="own">보여 준 사람: ${c.seen.map(nameOf).join(', ')}</small>` : '';
-        if (can) foot += `<div class="li-row">${sharing === i ? names.map((_, p) => p === me || c.seen.includes(p) ? '' : `<button data-show="${i},${p}">${nameOf(p)}</button>`).join('') + '<button data-share="-1">취소</button>' : `<button data-pubc="${i}">모두에게 공개</button><button data-share="${i}">한 사람에게만</button>`}</div>`;
+        if (can) foot += `<div class="li-row">${sharing === i ? names.map((_, p) => p === me || c.seen.includes(p) ? '' : `<button data-show="${i},${p}">${nameOf(p)}</button>`).join('') + '<button data-share="-1">취소</button>' : `<button data-pubc="${i}">${list ? '채팅창에 보여주기' : '모두에게 공개'}</button><button data-share="${i}">한 사람에게만</button>`}</div>`;
       } else foot = `<small class="${c.pub ? 'open' : 'own'}">${c.pub ? nameOf(c.o) + ' 공개' : nameOf(c.o) + ' 몰래 보여 줌'}</small>`;
-      return `<div class="li-c k${Math.floor(i / 4) % 6}"><small class="plc">${placeOf(i).name}</small><h3>${t}${fresh.has(i) ? '<i>새 단서</i>' : ''}${c.pub ? '<i class="op">공개</i>' : own ? '' : '<i class="se">몰래 봄</i>'}</h3><p>${rich(x)}</p>${foot}</div>`;
+      return `<div class="li-c k${Math.floor(i / 4) % 6}"${own && !c.pub && can && list ? ` draggable="true" data-drag="${i}"` : ''}><small class="plc">${placeOf(i).name}</small><h3>${t}${fresh.has(i) ? '<i>새 단서</i>' : ''}${c.pub ? '<i class="op">공개</i>' : own ? '' : '<i class="se">몰래 봄</i>'}</h3><p>${rich(x)}</p>${foot}</div>`;
     };
     const fl = [0, 1, 2, 3].filter((p) => S.flip[p]), box = S.ph < 0 ? [] : inbox();
     return `<h3>내가 가진 단서 ${m.length}</h3>${m.map((i) => one(i, true)).join('') || '<p>아직 없어요. 조사 때 가져와요.</p>'}<h3 style="margin-top:18px">남이 보여 준 단서 ${v.length}</h3>${v.map((i) => one(i, false)).join('') || '<p>아직 없어요.</p>'}` +
@@ -455,6 +469,13 @@ function view(ctx) {
   addEventListener('keydown', onKey, true);
 
   nav.onclick = (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; if (tab === 'book') bookY = main.scrollTop; if (tab === 'cards' && b.dataset.tab !== 'cards') fresh.clear(); tab = b.dataset.tab; sharing = -1; ctx.sound('tap'); render(true); };
+  // 단서를 대화칸으로 끌어다 놓아도 보여줘요
+  let drag = -1;
+  main.ondragstart = (e) => { const c = e.target.closest && e.target.closest('[data-drag]'); if (!c) return; drag = +c.dataset.drag; e.dataTransfer.setData('text/plain', ''); e.dataTransfer.effectAllowed = 'move'; };
+  main.ondragend = () => { drag = -1; box.classList.remove('drop'); };
+  box.ondragover = (e) => { if (drag < 0) return; e.preventDefault(); box.classList.add('drop'); };
+  box.ondragleave = (e) => { if (!box.contains(e.relatedTarget)) box.classList.remove('drop'); };
+  box.ondrop = (e) => { if (drag < 0) return; e.preventDefault(); const c = drag; drag = -1; box.classList.remove('drop'); push({ t: 'pub', c }); };
   main.oninput = (e) => { if (e.target.tagName === 'INPUT') text = e.target.value; };
   main.onsubmit = async (e) => {
     e.preventDefault();
@@ -515,6 +536,7 @@ function view(ctx) {
       } else over = [];
       render(moved);
       const rk = s.ph > 0 ? s.ep + ':' + s.role.join() : ''; if (rk !== lastRole) { lastRole = rk; talkDraw(); }
+      talkClues(o, s);
     },
     // 늦게 들어온 폰도 남은 시간을 맞춰요. 사건 고른 걸 놓친 폰은 같은 걸 눌러 보면 엔진이 지난 수를 다시 받아 와요
     peek(p, m) { if (S && m && S.ph < 0 && m.ph === 0 && CASES[m.ep]) return void push({ t: 'case', e: m.ep }, true); if (S && m && m.ph === S.ph && !S.stop && m.k === (S.stops || 0) && (m.n || 0) === S.adds && Number.isFinite(m.l) && m.l > -GRACE * 1000 && m.l < raw() - 1500) { left = m.l; at = Date.now(); } },
