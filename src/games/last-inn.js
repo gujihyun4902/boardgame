@@ -201,14 +201,54 @@ body:has(#play:not([hidden]) .li.chat) .ct-bub,.li.chat .ct-hd,.li.chat .ct-quic
 .li-talk .ct-list{font-size:18px;padding:0 18px 10px}.li-m{grid-template-columns:46px minmax(0,1fr);gap:11px}.li-m>button,.li-m img,.li-m .ltr{width:46px;height:46px}.li-m .ltr{line-height:42px}.li-m .nm{font-size:16px}
 .li-hd b{font-size:20px}.li-hd span{font-size:20px;font-weight:700}
 }
+
+/* 표 화면: 회사 프로그램처럼 보이는 겉모습. PC에서 켠 사람 화면에만 나와요 */
+.xl-only,.li-hd button.xl-on{display:none}
+@media (min-width:900px){.li-hd button.xl-on{display:block}
+.li.xl .xl-only{display:flex}.li.xl .xl-on,.li.xl img,.li.xl .li-bar,.li.xl .ltr,.li.xl .li-m>button,.li.xl .lk{display:none!important}
+.li.xl.xl{position:fixed;inset:0;z-index:9;display:grid;gap:0;grid-template-columns:36px minmax(360px,38%) 36px minmax(0,1fr);grid-template-rows:auto auto auto 24px 24px minmax(0,1fr) auto;background:#fff;color:#111;font:13px/24px "Malgun Gothic","맑은 고딕",sans-serif;--card:#fff;--ink:#111;--soft:#667066;--line:#dfe3df;--chip:#fff;--accent:#1f6b45}
+.xl-top,.xl-rib,.xl-fx{grid-column:1/-1}.xl-top{grid-row:1;background:#1f6b45;color:#fff;padding:4px 14px;justify-content:space-between;cursor:pointer}.xl-rib{grid-row:2;gap:22px;padding:4px 14px;background:#f5f6f5;border-bottom:1px solid #d5d8d5}.xl-rib .on{color:#1f6b45;font-weight:700;box-shadow:inset 0 -2px #1f6b45}.xl-rib i{flex:1}.li .xl-rib button{border:0;background:none;padding:0;color:#444}.li .xl-rib button.on{color:#1f6b45}
+.xl-fx{grid-row:3;border-bottom:1px solid #cfd3cf}.xl-fx b{width:64px;text-align:center;font-weight:400;border-right:1px solid #cfd3cf}.xl-fx span{padding:0 10px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xl-c{grid-row:4;background:#f0f2f0;border-bottom:1px solid #cfd3cf;color:#6a706a;overflow:hidden;min-width:0}.xl-c i{font-style:normal;flex:none;width:72px;text-align:center;border-right:1px solid #dcdfdc}.xl-c i:first-child{width:36px}.xl-c.a{grid-column:1/3}.xl-c.b{grid-column:3/5;border-left:2px solid #b9beb9}
+.xl-n{background:#f0f2f0;border-right:1px solid #cfd3cf;color:#6a706a;overflow:hidden;min-height:0;position:relative}.li.xl .xl-n{display:block}.xl-n i{position:absolute;left:0;right:0;top:0;font-style:normal;text-align:center;white-space:pre}.xl-n.a{grid-area:6/1}.xl-n.o{grid-area:5/1;border-bottom:1px solid #dcdfdc}.xl-n.b{grid-area:5/3/7/4;border-left:2px solid #b9beb9}
+.li.xl.xl .li-face{grid-area:5/2;gap:0;border-bottom:1px solid #e4e7e4;font-size:13px}.li.xl .li-face button{border-radius:0;padding:0 7px;font-size:13px;line-height:24px;height:24px;overflow:hidden;box-shadow:inset -1px 0 #e4e7e4;display:block}.li.xl .li-face span{display:flex;gap:5px;align-items:baseline}.li.xl .li-face small{font-size:12px}.li.xl .li-face u{top:4px;right:3px;font-size:10px;line-height:16px;padding:0 3px;border-radius:2px;background:#e5efe8;color:#1f6b45}.li.xl .li-face button.cur{background:#fff7cf}
+.li.xl.xl .li-main{grid-area:6/2;border-radius:0;padding:0}.li.xl.xl .li-main:first-child{grid-row:5/7}.li.xl .li-main,.li.xl .li-talk .ct-list{background-image:linear-gradient(to bottom,transparent 23px,#e4e7e4 23px),linear-gradient(to right,transparent 71px,#e4e7e4 71px);background-size:100% 24px,72px 100%;background-attachment:local,local;background-color:#fff}
+.li.xl h3{font-size:13px;line-height:24px;margin:0;background:#e5efe8;padding:0 7px;color:#111!important}.li.xl .li-main p,.li.xl .li-goal{margin:0 0 24px;background:#fff;padding:0 7px;box-shadow:inset 0 0 0 .5px #dfe3df}.li.xl small,.li.xl .plc{font-size:12px;color:#667066!important}.li.xl .li-goal{margin:0;border:0}.li.xl .li-main>small,.li.xl .li-c>small{display:block;padding:0 7px;background:#fff}.li.xl .li-main [style*=margin]{margin-top:24px!important}
+.li.xl .li-c{border:0;padding:0 0 24px}.li.xl .li-c p{margin:0}.li.xl .li-c h3 i{line-height:16px;font-size:11px;font-weight:400;border-radius:2px;background:#fff7cf;color:#665a12;vertical-align:0}.li.xl .li-place{margin-bottom:24px}.li.xl .li-q{margin-bottom:24px}.li.xl .li-q>b{margin:0;background:#e5efe8;padding:0 7px}.li.xl .li-msg,.li.xl .li-flip{background:#fff;border-radius:0;padding:0;margin:0 0 24px;box-shadow:inset 0 0 0 .5px #cfd6cf}.li.xl .li-msg>*,.li.xl .li-flip>*{padding-left:7px;padding-right:7px}.li.xl .li-msg p,.li.xl .li-flip p{margin:0}.li.xl summary{background:#fff;padding:0 7px}.li.xl .li-n{border:0;padding:0 7px 24px;background:#fff}
+.li.xl .li-spots,.li.xl .li-row,.li.xl .li-pg,.li.xl .li-roles{gap:0;margin:0}.li.xl .li-roles{grid-template-columns:1fr}.li.xl .li-row{display:grid;grid-template-columns:1fr 1fr}.li.xl .li-main button:not(.li-go),.li.xl .li-row span{min-height:24px;border-radius:0;background:#fff;box-shadow:inset 0 0 0 .5px #cfd6cf;padding:0 7px;font-size:13px;line-height:24px;text-align:left;font-weight:400;justify-content:flex-start}.li.xl .li-main button:not(.li-go):not(:disabled):hover{background:#eef6f0}.li.xl .li-main .li-row button.on{background:#fff7cf;color:#111;font-weight:700}.li.xl .li-main .li-spots .gone{background:#f5f6f5;color:#667066;font-size:12px}.li.xl .li-main .li-spots .gone br{display:none}.li.xl .li-role div{padding:0}.li.xl .li-role b,.li.xl .li-case b{font-size:13px}.li.xl .li-main .li-case{margin:0 0 24px;border-radius:0;background:#fff;min-height:48px;padding:0 7px;box-shadow:inset 0 0 0 .5px #cfd6cf}
+.li.xl .li-go{min-height:24px;border-radius:0;padding:0 7px;background:#dcebe1;color:#111!important;text-align:left;box-shadow:inset 0 0 0 .5px #9fc0ab}.li.xl .li-go.off{background:#f0f2f0}.li.xl .li-form{gap:0;margin:0 0 24px}.li.xl .li-form input{min-height:24px;height:24px;font-size:13px;border:1px solid #cfd6cf;border-radius:0;padding:0 7px}.li.xl .li-main .li-form button{flex:none;color:#111}
+.li.xl.xl .li-chat{grid-area:5/4/7/5;border-radius:0}.li.xl .li-talk .ct-list{padding:0 0 24px;font-size:13px}.li.xl .li-m{display:block;margin:0 0 24px}.li.xl .li-m .nm{font-size:13px;line-height:24px;padding:0 7px;color:#111}.li.xl .li-m .nm small{margin-left:5px;font-size:12px}.li.xl .li-m .nm::after{content:':'}.li.xl .li-m p{margin:0;border:0;border-radius:0;background:#fff;color:#111;padding:0 7px;line-height:24px;max-width:min(504px,84%);box-shadow:inset 0 0 0 .5px #d3d8d3}.li.xl .li-m.me p{margin-left:auto;background:#fffbdc;box-shadow:inset 0 0 0 .5px #e6dfae}.li.xl .li-m p.cl{width:504px;margin-left:0;background:#f4f9f5;box-shadow:inset 0 0 0 1px #8fb39d}.li.xl .li-m.me p.cl{margin-left:auto}.li.xl .li-m .cl b{margin:0}.li.xl .li-m .cl small{color:#52705d!important}.li.xl .ct-sys{font-size:12px;line-height:24px;padding:0 7px;margin:0;text-align:left;color:#777}
+.li.xl .li-talk .ct-in{padding:0;border-top:1px solid #cfd3cf;gap:0;margin:0}.li.xl .li-talk .ct-in input{border:0;border-radius:0;background:#fff;font:inherit;padding:4px 7px;min-height:32px;height:32px;box-shadow:none}.li.xl .li-talk .ct-in button{border-radius:0;background:#f5f6f5;color:#444;font:inherit;padding:0 14px;min-height:32px;height:32px;box-shadow:none;border-left:1px solid #cfd3cf}.li.xl .ct-lock::first-letter{font-size:0}.li.xl .ct-lock{font:inherit;color:#667066;background:#f5f6f5;border-top:1px solid #cfd3cf;padding:4px 7px;text-align:left}.li.xl .li-new{border-radius:0;background:#1f6b45;min-height:28px;bottom:44px;font-weight:400}
+.li.xl.xl .li-nav{grid-area:7/1/8/3;display:flex;gap:0;background:#eef0ee;border-top:1px solid #cfd3cf}.li.xl .li-nav button{min-height:30px;border-radius:0;background:none;color:#444;font-size:13px;padding:0 20px;border-right:1px solid #cfd3cf}.li.xl .li-nav button.cur{background:#fff;color:#1f6b45}.li.xl .li-nav i{width:6px;height:6px;top:5px;right:7px;background:#1f6b45}
+.li.xl.xl .li-hd{grid-area:7/3/8/5;background:#eef0ee;border-top:1px solid #cfd3cf;padding:0 10px;justify-content:flex-end;gap:12px}.li.xl .li-hd b,.li.xl .li-hd span{font-size:13px;font-weight:400;margin:0;color:#444}.li.xl .li-hd span.hot{color:#b3261e}.li.xl .li-hd button{background:none;border-radius:0;padding:0;margin:0;font-size:13px;color:#444;min-height:30px}
+.li.xl .li-info{border:1px solid #9aa39a;border-radius:0;padding:10px;gap:8px;box-shadow:2px 2px 6px #0003}.li.xl .li-info p{margin:0}.li.xl .li-info textarea{font-size:13px;border-radius:0;line-height:24px}
+.li.xl .li-over{border-radius:0;background:#0002}.li.xl .li-over>div{border-radius:0;border:1px solid #9aa39a;padding:14px;box-shadow:2px 2px 8px #0003}.li.xl .li-over h2{font-size:14px;margin:0}
+.li.xl.xl-dim .li-main p,.li.xl.xl-dim .li-m p,.li.xl.xl-dim .li-n{color:#1111111f}.li.xl.xl-dim p:hover,.li.xl.xl-dim .li-n:hover{color:#111!important}.li.xl.xl-dim .li-m p *{opacity:.14}.li.xl.xl-dim .li-m p:hover *{opacity:1}
+body.li-off .dim{background:#0002}body.li-off .dlg canvas,body.li-off .dlg svg,body.li-off .dlg img{display:none}body.li-off .dlg *{font-family:inherit}body.li-off .dlg .btn{background:#f5f6f5;color:#222;border:1px solid #9aa39a;border-radius:0;box-shadow:none;font-size:13px;font-weight:400;min-height:32px}body.li-off .dlg .btn.main{background:#dcebe1}body.li-off .dlg .win *{color:#1f6b45}body.li-off .toast,body.li-off .dlg{font-family:"Malgun Gothic","맑은 고딕",sans-serif;background:#fff;color:#222;border:1px solid #9aa39a;border-radius:0;box-shadow:2px 2px 6px #0003;font-size:13px}
+}
+.li-boss{position:fixed;inset:0;z-index:99999;background:#fff;color:#111;font:13px/24px "Malgun Gothic","맑은 고딕",sans-serif;display:flex;flex-direction:column;overflow:hidden;cursor:default}.li-boss>div{display:flex;flex:none}.li-boss .g{display:grid;flex:1;min-height:0;overflow:hidden;grid-template-columns:36px 150px repeat(4,130px) 1fr;grid-auto-rows:24px;align-content:start}.li-boss .g>*{border-right:1px solid #e4e7e4;border-bottom:1px solid #e4e7e4;padding:0 8px;white-space:nowrap}.li-boss .g .n{background:#f0f2f0;color:#6a706a;text-align:center;padding:0}.li-boss .g .m{text-align:right;font-variant-numeric:tabular-nums}.li-boss .g .h{background:#e5efe8;font-weight:700}.li-boss .tb{background:#eef0ee;border-top:1px solid #cfd3cf}.li-boss .tb span{padding:3px 20px;border-right:1px solid #cfd3cf}.li-boss .tb .on{background:#fff;color:#1f6b45;font-weight:700}
 `;
+
+// 표 화면의 장식 줄과, 급할 때 덮는 진짜 같은 비용 표
+const XLRIB = ['파일', '홈', '삽입', '수식', '데이터', '검토'].map((t, i) => `<span${i === 1 ? ' class="on"' : ''}>${t}</span>`).join('');
+const XLTOP = '<span>4분기 비용 정리</span><span>자동 저장됨</span>', XLNO = (a) => Array.from({ length: 900 }, (_, i) => i + a).join('\n');
+const XLCOL = (s) => '<i>&nbsp;</i>' + [...s].map((c) => `<i>${c}</i>`).join('');
+const XLBARS = `<div class="xl-only xl-top" title="누르면 비용 표만 보여요 (F2)">${XLTOP}</div><div class="xl-only xl-rib">${XLRIB}<i></i><button type="button" data-a="dim">흐리게</button><button type="button" data-a="xl">원래 화면</button></div><div class="xl-only xl-fx"><b>B2</b><span></span></div><div class="xl-only xl-c a">${XLCOL('ABCDEFGHIJ')}</div><div class="xl-only xl-c b">${XLCOL('KLMNOPQRSTUVWXYZ')}</div><div class="xl-only xl-n o"><i>1</i></div><div class="xl-only xl-n a"><i>${XLNO(2)}</i></div><div class="xl-only xl-n b"><i>${XLNO(1)}</i></div>`;
+function bossHtml() {
+  const F = (n) => n.toLocaleString('ko-KR'), W = ['사무용품', '택배비', '회의비', '교통비', '통신비', '인쇄비', '소모품', '교육비', '수리비', '도서 구입'].map((w, i) => { const a = [84000 + i * 17300, 91000 + (i * 7 % 10) * 12100, 78000 + (i * 3 % 10) * 20900]; return [w, ...a, a[0] + a[1] + a[2]]; });
+  const sum = [1, 2, 3, 4].map((j) => W.reduce((a, x) => a + x[j], 0)), n = (t) => `<span class="n">${t}</span>`;
+  let g = ['', ...'ABCDEF'].map(n).join('') + n(1) + ['항목', '10월', '11월', '12월', '합계', '비고'].map((c) => `<span class="h">${c}</span>`).join('');
+  [...W, ['합계', ...sum]].forEach((x, i) => { g += n(i + 2) + `<span>${x[0]}</span>` + x.slice(1).map((v) => `<span class="m">${F(v)}</span>`).join('') + `<span>${i === 2 ? '영수증 확인' : ''}</span>`; });
+  for (let i = 13; i < 70; i++) g += n(i) + '<span></span>'.repeat(6);
+  return `<div class="xl-top">${XLTOP}</div><div class="xl-rib">${XLRIB}</div><div class="xl-fx"><b>E12</b><span>=SUM(E2:E11)</span></div><div class="g">${g}</div><div class="tb"><span class="on">4분기</span><span>3분기</span><span>2분기</span></div>`;
+}
 
 function view(ctx) {
   const { me, names } = ctx;
   const IMG = (k) => new URL(`../../assets/${D.META.id}/${k}.webp`, import.meta.url).href;
   use({ ep: 0 }); ctx.theme(D.META.theme);
   const bots = names.some((_, i) => ctx.isBot(i)), test = /[?&]inntest\b/.test(location.search);
-  ctx.board.innerHTML = `<style>${CSS}</style><div class="li"><div class="li-hd"><b></b><span></span><button type="button" data-a="more" hidden></button><button type="button" data-a="stop" hidden>멈춤</button></div><div class="li-face" hidden></div><div class="li-main"></div><div class="li-nav"></div><div class="li-chat" hidden><button class="li-bar" type="button" data-a="fold"><b>대화</b><span></span><em hidden></em><i>펴기</i></button><div class="li-talk"></div></div></div>`;
+  ctx.board.innerHTML = `<style>${CSS}</style><div class="li"><div class="li-hd"><b></b><span></span><button type="button" data-a="more" hidden></button><button type="button" data-a="stop" hidden>멈춤</button><button type="button" class="xl-on" data-a="xl">회사 화면</button></div>${XLBARS}<div class="li-face" hidden></div><div class="li-main"></div><div class="li-nav"></div><div class="li-chat" hidden><button class="li-bar" type="button" data-a="fold"><b>대화</b><span></span><em hidden></em><i>펴기</i></button><div class="li-talk"></div></div></div>`;
   const $ = (q) => ctx.board.querySelector(q), root = $('.li'), main = $('.li-main'), nav = $('.li-nav');
   // 데구리랑 하면 이야기만 미리 알게 돼서 못 하는 게임이 돼요. 그래서 막아요
   if ((bots || me < 0) && !test) {
@@ -224,6 +264,14 @@ function view(ctx) {
   const mine = () => S.cards.map((c, i) => i).filter((i) => S.cards[i].o === me);
   const visible = () => S.cards.map((c, i) => i).filter((i) => S.cards[i].o !== me && (S.cards[i].pub || S.cards[i].seen.includes(me)));
   const myNotes = () => S.notes.filter((n) => n.f === me || n.to === me);
+  // 표 화면 켜고 끄기 (이 기기에만 기억). 창 제목과 그림도 같이 바꿔요
+  const XK = 'bg_fourlies_office', wideQ = matchMedia('(min-width:900px)'), tabIcon = document.querySelector('link[rel="icon"]'), was0 = [document.title, tabIcon && tabIcon.getAttribute('href')];
+  let xl = false, xlWant = false, boss = null; try { xlWant = localStorage.getItem(XK) === '1'; } catch { /* 저장이 막힌 기기 */ }
+  const snd = (k) => { if (!xl && !boss) ctx.sound(k); };
+  const mask = () => { const on = xl || !!boss; document.title = on ? '4분기 비용 정리' : was0[0]; if (tabIcon) tabIcon.setAttribute('href', on ? 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="2" fill="#1f6b45"/><path d="M3 4h10v8H3zM3 8h10M8 4v8" fill="none" stroke="#fff"/></svg>') : was0[1]); };
+  const office = () => { xl = xlWant && wideQ.matches; root.classList.toggle('xl', xl); document.body.classList.toggle('li-off', xl); info = -1; mask(); if (S) { render(); talkDraw(); } rows(); };
+  const rows = () => { if (!xl) return; root.querySelector('.xl-n.a i').style.transform = `translateY(${-main.scrollTop}px)`; if (list) root.querySelector('.xl-n.b i').style.transform = `translateY(${-list.scrollTop}px)`; };
+  const flip = () => { if (boss) { boss.remove(); boss = null; } else { if (document.activeElement) document.activeElement.blur(); boss = document.createElement('div'); boss.className = 'li-boss'; boss.innerHTML = bossHtml(); boss.ondblclick = flip; document.body.append(boss); } mask(); };
   const placeOf = (i) => D.PLACES[Math.floor(i / 4)];
 
   const timed = () => S && !!MINS[S.ph];
@@ -310,7 +358,7 @@ function view(ctx) {
     });
     if (!add.length) return;
     log = [...log, ...add].slice(-500);
-    if (add.some((m) => m.me)) { stick = true; miss = 0; } else { if (!stick || !seen()) miss += add.length; if (o) ctx.sound('tap'); }
+    if (add.some((m) => m.me)) { stick = true; miss = 0; } else { if (!stick || !seen()) miss += add.length; if (o) snd('tap'); }
     talkDraw();
   }
   function talkRead() {
@@ -424,7 +472,7 @@ function view(ctx) {
     const mb = $('.li-hd [data-a=more]'); mb.hidden = !on || !!S.stop || S.adds >= 8; if (!mb.hidden) { mb.textContent = moreText(); mb.classList.toggle('on', S.more.includes(me)); }
     $('.li-hd [data-a=stop]').hidden = !S || S.ph < 0 || S.ph > 7 || !!S.stop;
   }
-  const TABS = [['now', '진행'], ['book', '내 이야기'], ['cards', '단서'], ['notes', '쪽지']];
+  const TABS = [['now', '진행', '요약'], ['book', '내 이야기', '담당 업무'], ['cards', '단서', '자료'], ['notes', '쪽지', '전달']], XPH = ['담당 배정', '업무 확인', '1차 회의', '1차 자료 수집', '2차 회의', '2차 자료 수집', '3차 회의', '최종 확인', '결과 보고', '끝'];
   function render(top) {
     if (!S) return;
     const typing = document.activeElement && main.contains(document.activeElement) && document.activeElement.tagName === 'INPUT';
@@ -432,9 +480,9 @@ function view(ctx) {
     const open = !!main.querySelector('details[open]'), y = main.scrollTop;
     if (tab === 'notes') seenNotes = myNotes().length;
     if (tab === 'cards' && S.ph >= 0) { seenCards = visible().length; for (const i of [...mine(), ...visible()]) if (!known.has(i)) { known.add(i); fresh.add(i); } }
-    $('.li-hd b').textContent = S.ph < 0 ? '사건 고르기' : S.ph === 8 ? D.T.truth : PH[S.ph]; clock(); faces();
+    $('.li-hd b').textContent = xl ? (S.ph < 0 ? '파일 고르기' : XPH[S.ph]) : S.ph < 0 ? '사건 고르기' : S.ph === 8 ? D.T.truth : PH[S.ph]; clock(); faces();
     main.innerHTML = { now: nowHtml, book: bookHtml, cards: cardsHtml, notes: notesHtml }[tab]();
-    nav.innerHTML = TABS.map(([k, t]) => `<button data-tab="${k}" class="${k === tab ? 'cur' : ''}">${t}${(k === 'notes' && myNotes().length > seenNotes) || (k === 'cards' && visible().length > seenCards) ? '<i></i>' : ''}</button>`).join('');
+    nav.innerHTML = TABS.map(([k, t, x]) => `<button data-tab="${k}" class="${k === tab ? 'cur' : ''}">${xl ? x : t}${(k === 'notes' && myNotes().length > seenNotes) || (k === 'cards' && visible().length > seenCards) ? '<i></i>' : ''}</button>`).join('');
     const d = main.querySelector('details'); if (d && open) d.open = true;
     main.scrollTop = !top ? y : tab === 'book' ? bookY : 0;
     if (typing) { const inp = main.querySelector('input'); if (inp) { inp.focus(); inp.setSelectionRange(caret, caret); } }
@@ -462,14 +510,17 @@ function view(ctx) {
     ctx.later(1000, tick);
   };
   ctx.later(1000, tick);
+  wideQ.addEventListener('change', office); main.addEventListener('scroll', rows, { passive: true }); if (list) list.addEventListener('scroll', rows, { passive: true });
   const stop = (on) => push({ t: 'stop', on: on ? 1 : 0, left: Math.round(timed() ? leftNow() / 1000 : 0) });
   const onKey = (e) => {
+    if (e.key === 'F2' && wideQ.matches) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) flip(); return; }
+    if (boss) { e.preventDefault(); e.stopPropagation(); return; }      // 덮어 둔 동안 친 글자가 대화로 가지 않게
     if (e.key !== 'Escape' || e.repeat || e.isComposing || !S || S.ph < 0 || S.ph > 7) return;
     e.preventDefault(); e.stopPropagation(); if (info >= 0) { info = -1; return faces(); } stop(!S.stop);
   };
   addEventListener('keydown', onKey, true);
 
-  nav.onclick = (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; if (tab === 'book') bookY = main.scrollTop; if (tab === 'cards' && b.dataset.tab !== 'cards') fresh.clear(); tab = b.dataset.tab; sharing = -1; ctx.sound('tap'); render(true); };
+  nav.onclick = (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; if (tab === 'book') bookY = main.scrollTop; if (tab === 'cards' && b.dataset.tab !== 'cards') fresh.clear(); tab = b.dataset.tab; sharing = -1; snd('tap'); render(true); };
   // 단서를 대화칸으로 끌어다 놓아도 보여줘요
   let drag = -1;
   main.ondragstart = (e) => { const c = e.target.closest && e.target.closest('[data-drag]'); if (!c) return; drag = +c.dataset.drag; e.dataTransfer.setData('text/plain', ''); e.dataTransfer.effectAllowed = 'move'; };
@@ -486,9 +537,12 @@ function view(ctx) {
   };
   root.onclick = (e) => {
     if (info >= 0 && !e.target.closest('[data-who],.li-info')) { info = -1; faces(); }
+    if (xl) { if (e.target.closest('.xl-top')) return flip(); const c = e.target.closest('p'); if (c) root.querySelector('.xl-fx span').textContent = c.innerText.replace(/\s+/g, ' '); }
     const b = e.target.closest('button'); if (!b || b.disabled || nav.contains(b)) return;
     const d = b.dataset;
-    if (d.who) { info = info === +d.who ? -1 : +d.who; ctx.sound('tap'); return faces(); }
+    if (d.who) { info = info === +d.who ? -1 : +d.who; snd('tap'); return faces(); }
+    if (d.a === 'xl') { xlWant = !xlWant; try { localStorage.setItem(XK, xlWant ? '1' : '0'); } catch { /* 저장이 막힌 기기 */ } return office(); }
+    if (d.a === 'dim') return void b.classList.toggle('on', root.classList.toggle('xl-dim'));
     if (d.a === 'fold') return fold(!root.classList.contains('open'));
     if (d.a === 'new') { stick = true; miss = 0; return talkDraw(); }
     if (d.a === 'more') push({ t: 'more', ph: S.ph, n: S.adds, on: S.more.includes(me) ? 0 : 1 });
@@ -526,22 +580,23 @@ function view(ctx) {
         if (s.ph === 8) setDone(s.ep + 1);
       }
       if (s.left !== undefined && (!o || o.stops !== s.stops)) { left = s.left * 1000; at = Date.now(); }
-      else if (o && !moved && s.adds > o.adds) { left = Math.max(0, left - (s.stop ? 0 : Date.now() - at)) + (s.adds - o.adds) * ADD * 60000; at = Date.now(); warned = false; ctx.sound('tap'); ctx.toast(`${ADD}분 더해졌어요!`); }
+      else if (o && !moved && s.adds > o.adds) { left = Math.max(0, left - (s.stop ? 0 : Date.now() - at)) + (s.adds - o.adds) * ADD * 60000; at = Date.now(); warned = false; snd('tap'); ctx.toast(`${ADD}분 더해졌어요!`); }
       hush();
       // 새로 온 문자와 카드는 모두의 화면 가운데에 띄워요 (다시 들어왔을 때 지난 것은 빼고)
       if (o && o.ep === s.ep && o.ph >= 0) {
         for (let k = o.ev; k < s.ev; k++) over.push({ n: D.T.box, t: events()[k].from, h: '', x: events()[k].x });
         s.flip.forEach((f, p) => { if (f && !o.flip[p]) over.push({ n: full(p), t: '잠깐만요!', h: D.FLIPS[s.role[p]].h, x: D.FLIPS[s.role[p]].x }); });
         airs().forEach((a, k) => { const c = airPick(s, k); if (c >= 0 && s.ph >= a.ph && (o.ph < a.ph || airPick(o, k) < 0)) over.push({ n: '우리가 물은 것', t: a.o[c], h: '', x: a.a[c] }); });
-        if (over.length) ctx.sound('tap');
+        if (over.length) snd('tap');
       } else over = [];
       render(moved);
       const rk = s.ph > 0 ? s.ep + ':' + s.role.join() : ''; if (rk !== lastRole) { lastRole = rk; talkDraw(); }
       talkClues(o, s);
+      if (!o && xlWant) office(); else rows();
     },
     // 늦게 들어온 폰도 남은 시간을 맞춰요. 사건 고른 걸 놓친 폰은 같은 걸 눌러 보면 엔진이 지난 수를 다시 받아 와요
     peek(p, m) { if (S && m && S.ph < 0 && m.ph === 0 && CASES[m.ep]) return void push({ t: 'case', e: m.ep }, true); if (S && m && m.ph === S.ph && !S.stop && m.k === (S.stops || 0) && (m.n || 0) === S.adds && Number.isFinite(m.l) && m.l > -GRACE * 1000 && m.l < raw() - 1500) { left = m.l; at = Date.now(); } },
-    dispose() { removeEventListener('keydown', onKey, true); if (eye) eye.disconnect(); },
+    dispose() { removeEventListener('keydown', onKey, true); wideQ.removeEventListener('change', office); xl = false; if (boss) boss.remove(); boss = null; mask(); document.body.classList.remove('li-off'); if (eye) eye.disconnect(); },
   };
 }
 
